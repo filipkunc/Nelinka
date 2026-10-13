@@ -1,0 +1,25 @@
+[package]
+name = "nelinka"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Nelinka: a textured 2D platformer and integrated level editor"
+
+[dependencies]
+glam = { version = "=0.27.0", features = ["serde"] }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.149"
+macroquad = { version = "=0.4.16", default-features = false, optional = true }
+
+[features]
+default = ["desktop"]
+desktop = ["dep:macroquad"]
+
+[[bin]]
+name = "nelinka"
+required-features = ["desktop"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+

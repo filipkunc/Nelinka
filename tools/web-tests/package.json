@@ -1,0 +1,6 @@
+{
+  "name": "nelinka-browser-checks",
+  "private": true,
+  "scripts": { "test": "node smoke.cjs" },
+  "devDependencies": { "@playwright/test": "1.60.0" }
+}

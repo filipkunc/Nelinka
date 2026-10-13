@@ -1,0 +1,8 @@
+/target/
+/dist/
+/level.json
+/level.json.tmp
+/screenshots/
+/tools/web-tests/node_modules/
+/level.*.tmp
+
