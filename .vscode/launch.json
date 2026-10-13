@@ -1,0 +1,49 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Nelinka: Editor",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "build",
+                    "--locked",
+                    "--manifest-path",
+                    "${workspaceFolder}/Cargo.toml",
+                    "--bin",
+                    "nelinka"
+                ],
+                "filter": {
+                    "name": "nelinka",
+                    "kind": "bin"
+                }
+            },
+            "args": [],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Nelinka: Play",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "build",
+                    "--locked",
+                    "--manifest-path",
+                    "${workspaceFolder}/Cargo.toml",
+                    "--bin",
+                    "nelinka"
+                ],
+                "filter": {
+                    "name": "nelinka",
+                    "kind": "bin"
+                }
+            },
+            "args": [
+                "--play"
+            ],
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}

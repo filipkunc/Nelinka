@@ -1,9 +1,12 @@
-use crate::document::{Level, TileKind};
-use glam::Vec2;
+use crate::{
+    document::{Level, MAX_DEPTH, Material, Surface},
+    geometry::Polygon,
+};
+use glam::{Vec2, vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Selection {
-    Platform(u32),
+    Surface(u32),
     Treat(u32),
     Spawn,
     Exit,
@@ -11,12 +14,69 @@ pub enum Selection {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
     Select,
-    Tile(TileKind),
+    Shape(Material),
     Erase,
-    Platform,
+    RampUp,
+    RampDown,
     Treat,
     Spawn,
     Exit,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SurfaceHandle {
+    Start,
+    End,
+    Thickness,
+}
+
+/// Creation presets all produce the same shape and expose the same handles.
+pub fn make_surface(tool: Tool, id: u32, start: Vec2, end: Vec2) -> Option<Surface> {
+    let click = start.distance(end) < 8.;
+    let lo = start.min(end);
+    let size = if click {
+        vec2(128., 64.)
+    } else {
+        (end - start).abs()
+    };
+    let width = size.x.clamp(32., 8192.);
+    let depth = size.y.clamp(8., MAX_DEPTH);
+    let (material, a, b, depth, one_way) = match tool {
+        Tool::Shape(material) => (
+            material,
+            lo,
+            lo + vec2(width, 0.),
+            if click && material == Material::Wood {
+                24.
+            } else {
+                depth
+            },
+            material == Material::Wood,
+        ),
+        Tool::RampUp => (
+            Material::Grass,
+            lo + vec2(0., width * 0.5),
+            lo + vec2(width, 0.),
+            depth,
+            false,
+        ),
+        Tool::RampDown => (
+            Material::Grass,
+            lo,
+            lo + vec2(width, width * 0.5),
+            depth,
+            false,
+        ),
+        _ => return None,
+    };
+    Some(Surface {
+        id,
+        a,
+        b,
+        depth,
+        material,
+        one_way,
+    })
 }
 
 pub struct Editor {
@@ -38,8 +98,8 @@ impl Editor {
             level,
             selection: None,
             tool: Tool::Select,
-            camera: Vec2::new(750., 300.),
-            zoom: 0.75,
+            camera: Vec2::ZERO,
+            zoom: 1.4,
             snap: true,
             undo: vec![],
             redo: vec![],
@@ -71,6 +131,7 @@ impl Editor {
     pub fn cancel(&mut self) {
         if let Some(before) = self.before.take() {
             self.level = before;
+            self.selection = None;
         }
     }
     pub fn undo(&mut self) {
@@ -100,10 +161,100 @@ impl Editor {
             p
         }
     }
+    pub fn handle_at(&self, p: Vec2, tolerance: f32) -> Option<SurfaceHandle> {
+        let Selection::Surface(id) = self.selection? else {
+            return None;
+        };
+        let surface = self.level.surfaces.iter().find(|s| s.id == id)?;
+        surface
+            .handles()
+            .iter()
+            .position(|h| h.distance(p) <= tolerance)
+            .map(|i| {
+                [
+                    SurfaceHandle::Start,
+                    SurfaceHandle::End,
+                    SurfaceHandle::Thickness,
+                ][i]
+            })
+    }
+    pub fn resize_surface(&mut self, original: &Surface, handle: SurfaceHandle, delta: Vec2) {
+        let Some(s) = self.level.surfaces.iter_mut().find(|s| s.id == original.id) else {
+            return;
+        };
+        *s = original.clone();
+        match handle {
+            SurfaceHandle::Thickness => s.depth = (original.depth + delta.y).clamp(8., MAX_DEPTH),
+            SurfaceHandle::Start => {
+                s.a = original.a + delta;
+                s.a.x = s.a.x.clamp(s.b.x - 8192., s.b.x - 32.);
+                s.a.y = s.a.y.clamp(
+                    s.b.y - (s.b.x - s.a.x) * 1.74,
+                    s.b.y + (s.b.x - s.a.x) * 1.74,
+                );
+            }
+            SurfaceHandle::End => {
+                s.b = original.b + delta;
+                s.b.x = s.b.x.clamp(s.a.x + 32., s.a.x + 8192.);
+                s.b.y = s.b.y.clamp(
+                    s.a.y - (s.b.x - s.a.x) * 1.74,
+                    s.a.y + (s.b.x - s.a.x) * 1.74,
+                );
+            }
+        }
+    }
+    pub fn pick(&self, p: Vec2, tolerance: f32) -> Option<Selection> {
+        if self.handle_at(p, tolerance).is_some() {
+            return self.selection;
+        }
+
+        if p.distance(self.level.spawn) < 20. {
+            return Some(Selection::Spawn);
+        }
+        if p.distance(self.level.exit) < 20. {
+            return Some(Selection::Exit);
+        }
+        for t in self.level.treats.iter().rev() {
+            if p.distance(t.position) < 13. + tolerance {
+                return Some(Selection::Treat(t.id));
+            }
+        }
+        for platform in self.level.surfaces.iter().rev() {
+            let poly = Polygon::from_surface(platform);
+            let close = poly
+                .points
+                .iter()
+                .zip(poly.points.iter().cycle().skip(1))
+                .any(|(a, b)| {
+                    let edge = *b - *a;
+                    let t = ((p - *a).dot(edge) / edge.length_squared()).clamp(0., 1.);
+                    p.distance(a.lerp(*b, t)) <= tolerance
+                });
+            if poly.contains(p) || close {
+                return Some(Selection::Surface(platform.id));
+            }
+        }
+        None
+    }
+
+    /// Caller owns the stroke transaction, so sweeping several objects is one undo.
+    pub fn erase_at(&mut self, p: Vec2, tolerance: f32) {
+        let hit = self.pick(p, tolerance);
+        match hit {
+            Some(Selection::Surface(id)) => self.level.surfaces.retain(|item| item.id != id),
+            Some(Selection::Treat(id)) => self.level.treats.retain(|item| item.id != id),
+            _ => {}
+        }
+        if matches!(hit, Some(Selection::Surface(_) | Selection::Treat(_))) && self.selection == hit
+        {
+            self.selection = None;
+        }
+    }
+
     pub fn delete_selection(&mut self) {
         self.begin();
         match self.selection {
-            Some(Selection::Platform(id)) => self.level.platforms.retain(|p| p.id != id),
+            Some(Selection::Surface(id)) => self.level.surfaces.retain(|p| p.id != id),
             Some(Selection::Treat(id)) => self.level.treats.retain(|p| p.id != id),
             _ => {}
         }
@@ -114,14 +265,14 @@ impl Editor {
         self.begin();
         let id = self.level.next_id();
         match self.selection {
-            Some(Selection::Platform(old)) => {
-                if let Some(p) = self.level.platforms.iter().find(|p| p.id == old) {
+            Some(Selection::Surface(old)) => {
+                if let Some(p) = self.level.surfaces.iter().find(|p| p.id == old) {
                     let mut p = p.clone();
                     p.id = id;
                     p.a += Vec2::splat(32.);
                     p.b += Vec2::splat(32.);
-                    self.level.platforms.push(p);
-                    self.selection = Some(Selection::Platform(id));
+                    self.level.surfaces.push(p);
+                    self.selection = Some(Selection::Surface(id));
                 }
             }
             Some(Selection::Treat(old)) => {

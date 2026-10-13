@@ -2,9 +2,9 @@ use crate::{render::*, storage};
 use macroquad::prelude::*;
 use nelinka::document::Material;
 use nelinka::{
+    camera::FollowCamera,
     document::*,
     editor::*,
-    geometry::Polygon,
     simulation::{DT, Game, Input},
 };
 
@@ -15,13 +15,15 @@ enum Drag {
         start: Vec2,
         a: Vec2,
         b: Vec2,
-        endpoint: Option<usize>,
+        surface: Option<Surface>,
+        handle: Option<SurfaceHandle>,
     },
-    Paint {
-        last: (i32, i32),
+    Erase {
+        last: Vec2,
     },
-    NewPlatform {
+    NewSurface {
         start: Vec2,
+        tool: Tool,
     },
 }
 
@@ -31,7 +33,8 @@ pub struct App {
     renderer: Renderer,
     drag: Option<Drag>,
     last_mouse: Vec2,
-    play_camera: Vec2,
+    play_camera: FollowCamera,
+    play_zoom: f32,
     test_position: Vec2,
     accumulator: f32,
     status: String,
@@ -46,7 +49,7 @@ impl App {
             Ok(l) => (l, "Loaded your saved level".into()),
             Err(_) => (
                 demo,
-                "Ready. Paint a hillside, then press Tab to play.".into(),
+                "Ready. Drag a terrain shape, then press Tab to play.".into(),
             ),
         };
         let mut app = Self {
@@ -56,14 +59,14 @@ impl App {
             renderer: Renderer::new(),
             drag: None,
             last_mouse: Vec2::ZERO,
-            play_camera: Vec2::ZERO,
+            play_camera: FollowCamera::default(),
+            play_zoom: 1.5,
             accumulator: 0.,
             status,
             grid: true,
             collisions: false,
         };
-        app.editor.zoom = ((screen_width() - PANEL * 2. - 48.) / 2000.).clamp(0.25, 0.85);
-        app.editor.camera = vec2(900., 300.);
+        app.editor.camera = app.editor.level.spawn + vec2(100., -80.);
         if play {
             app.start(false);
         }
@@ -72,16 +75,27 @@ impl App {
     fn view(&self) -> View {
         View {
             center: if self.game.is_some() {
-                self.play_camera
+                self.play_camera.center
             } else {
                 self.editor.camera
             },
             zoom: if self.game.is_some() {
-                0.85
+                self.play_zoom
             } else {
                 self.editor.zoom
             },
         }
+    }
+    fn look_ahead(zoom: f32) -> f32 {
+        ((screen_width() - PANEL * 2.) * 0.2 / zoom).clamp(35., 140.)
+    }
+    fn visible_height(zoom: f32) -> f32 {
+        (screen_height() - TOP - 36.).max(0.) / zoom
+    }
+    fn delete_selected(&mut self) {
+        self.finish_drag();
+        self.editor.delete_selection();
+        self.status = "Removed selection. Ctrl+Z restores it.".into();
     }
     fn start(&mut self, here: bool) {
         self.finish_drag();
@@ -89,7 +103,11 @@ impl App {
             &self.editor.level,
             if here { Some(self.test_position) } else { None },
         );
-        self.play_camera = g.position + vec2(220., -70.);
+        self.play_camera.reset(
+            &g.render_pose(1.),
+            Self::look_ahead(self.play_zoom),
+            Self::visible_height(self.play_zoom),
+        );
         self.game = Some(g);
         self.accumulator = 0.;
         self.status = "Playtest snapshot. Tab returns to your untouched document.".into();
@@ -163,9 +181,17 @@ impl App {
         if is_key_pressed(KeyCode::F3) {
             self.collisions = !self.collisions;
         }
+        if self.game.is_some() && View::canvas_contains(mouse) {
+            self.play_zoom = (self.play_zoom * (mouse_wheel().1 * 0.12).exp()).clamp(0.5, 2.5);
+        }
         if let Some(g) = &mut self.game {
             if is_key_pressed(KeyCode::R) {
                 g.restart();
+                self.play_camera.reset(
+                    &g.render_pose(1.),
+                    Self::look_ahead(self.play_zoom),
+                    Self::visible_height(self.play_zoom),
+                );
                 self.accumulator = 0.;
             }
             let input = Input {
@@ -180,10 +206,12 @@ impl App {
                 g.step(input);
                 self.accumulator -= DT;
             }
-            let target = g.position + vec2(160. * g.facing, -80.);
-            self.play_camera = self
-                .play_camera
-                .lerp(target, 1. - (-get_frame_time().min(0.1) * 5.).exp());
+            self.play_camera.update(
+                &g.render_pose(self.accumulator / DT),
+                Self::look_ahead(self.play_zoom),
+                Self::visible_height(self.play_zoom),
+                get_frame_time(),
+            );
         } else {
             if ctrl && is_key_pressed(KeyCode::S) {
                 self.save();
@@ -208,8 +236,7 @@ impl App {
                 self.editor.duplicate_selection();
             }
             if is_key_pressed(KeyCode::Delete) || is_key_pressed(KeyCode::Backspace) {
-                self.finish_drag();
-                self.editor.delete_selection();
+                self.delete_selected();
             }
             if is_key_pressed(KeyCode::G) {
                 self.grid = !self.grid;
@@ -220,9 +247,9 @@ impl App {
             if !ctrl {
                 for (key, tool) in [
                     (KeyCode::V, Tool::Select),
-                    (KeyCode::B, Tool::Tile(TileKind::Grass)),
+                    (KeyCode::B, Tool::Shape(Material::Grass)),
                     (KeyCode::E, Tool::Erase),
-                    (KeyCode::P, Tool::Platform),
+                    (KeyCode::P, Tool::Shape(Material::Wood)),
                     (KeyCode::C, Tool::Treat),
                 ] {
                     if is_key_pressed(key) {
@@ -256,7 +283,9 @@ impl App {
         self.renderer.scene(
             level,
             view,
-            self.game.as_ref(),
+            self.game
+                .as_ref()
+                .map(|g| (g, g.render_pose(self.accumulator / DT))),
             if self.game.is_none() {
                 self.editor.selection
             } else {
@@ -271,92 +300,68 @@ impl App {
         self.ui();
         self.last_mouse = mouse;
     }
-    fn pick(&self, p: Vec2) -> Option<Selection> {
-        if p.distance(self.editor.level.spawn) < 28. {
-            return Some(Selection::Spawn);
-        }
-        if p.distance(self.editor.level.exit) < 35. {
-            return Some(Selection::Exit);
-        }
-        for t in self.editor.level.treats.iter().rev() {
-            if p.distance(t.position) < 22. {
-                return Some(Selection::Treat(t.id));
-            }
-        }
-        for platform in self.editor.level.platforms.iter().rev() {
-            if Polygon::platform(platform).contains(p)
-                || p.distance(platform.a) < 12. / self.editor.zoom
-                || p.distance(platform.b) < 12. / self.editor.zoom
-            {
-                return Some(Selection::Platform(platform.id));
-            }
-        }
-        None
-    }
     fn pointer(&mut self, mouse: Vec2) {
         let p = self.view().world(mouse);
         let snapped = self.editor.snapped(p);
-        let cell = ((p.x / TILE).floor() as i32, (p.y / TILE).floor() as i32);
         let left = is_mouse_button_pressed(MouseButton::Left);
         let right = is_mouse_button_pressed(MouseButton::Right);
         if self.drag.is_none() && (left || right) {
             self.editor.begin();
-            if right || matches!(self.editor.tool, Tool::Tile(_) | Tool::Erase) {
-                self.drag = Some(Drag::Paint { last: cell });
-                self.paint(cell, right);
+            if right || self.editor.tool == Tool::Erase {
+                self.editor.erase_at(p, 8. / self.editor.zoom);
+                self.drag = Some(Drag::Erase { last: p });
             } else {
                 match self.editor.tool {
                     Tool::Select => {
-                        self.editor.selection = self.pick(p);
+                        self.editor.selection = self.editor.pick(p, 12. / self.editor.zoom);
                         if let Some(selection) = self.editor.selection {
+                            let surface = if let Selection::Surface(id) = selection {
+                                self.editor
+                                    .level
+                                    .surfaces
+                                    .iter()
+                                    .find(|s| s.id == id)
+                                    .cloned()
+                            } else {
+                                None
+                            };
                             let (a, b) = match selection {
-                                Selection::Platform(id) => {
-                                    let s = self
-                                        .editor
-                                        .level
-                                        .platforms
-                                        .iter()
-                                        .find(|s| s.id == id)
-                                        .unwrap();
+                                Selection::Surface(_) => {
+                                    let s = surface.as_ref().unwrap();
                                     (s.a, s.b)
                                 }
                                 Selection::Treat(id) => {
-                                    let p = self
+                                    let t = self
                                         .editor
                                         .level
                                         .treats
                                         .iter()
-                                        .find(|s| s.id == id)
-                                        .unwrap()
-                                        .position;
-                                    (p, p)
+                                        .find(|t| t.id == id)
+                                        .unwrap();
+                                    (t.position, t.position)
                                 }
                                 Selection::Spawn => {
                                     (self.editor.level.spawn, self.editor.level.spawn)
                                 }
                                 Selection::Exit => (self.editor.level.exit, self.editor.level.exit),
                             };
-                            let endpoint = if matches!(selection, Selection::Platform(_)) {
-                                if p.distance(a) < 12. / self.editor.zoom {
-                                    Some(0)
-                                } else if p.distance(b) < 12. / self.editor.zoom {
-                                    Some(1)
-                                } else {
-                                    None
-                                }
-                            } else {
-                                None
-                            };
+                            let handle = self.editor.handle_at(p, 12. / self.editor.zoom);
                             self.drag = Some(Drag::Object {
                                 selection,
                                 start: snapped,
                                 a,
                                 b,
-                                endpoint,
+                                surface,
+                                handle,
                             });
                         }
                     }
-                    Tool::Platform => self.drag = Some(Drag::NewPlatform { start: snapped }),
+                    tool @ (Tool::Shape(_) | Tool::RampUp | Tool::RampDown) => {
+                        self.drag = Some(Drag::NewSurface {
+                            start: snapped,
+                            tool,
+                        });
+                    }
                     Tool::Treat => {
                         let id = self.editor.level.next_id();
                         self.editor.level.treats.push(Treat {
@@ -373,29 +378,27 @@ impl App {
                         self.editor.level.exit = snapped;
                         self.editor.selection = Some(Selection::Exit);
                     }
-                    _ => {}
+                    Tool::Erase => {}
                 }
             }
         }
         if let Some(drag) = self.drag.clone() {
             match drag {
-                Drag::Paint { last } => {
-                    if is_mouse_button_down(MouseButton::Left)
-                        || is_mouse_button_down(MouseButton::Right)
+                Drag::Erase { last } => {
+                    if last.distance(p) > 0.5
+                        && (is_mouse_button_down(MouseButton::Left)
+                            || is_mouse_button_down(MouseButton::Right))
                     {
-                        let count = (cell.0 - last.0)
-                            .abs()
-                            .max((cell.1 - last.1).abs())
-                            .clamp(1, 500);
-                        for i in 0..=count {
-                            let t = i as f32 / count as f32;
-                            let c = (
-                                (last.0 as f32 + (cell.0 - last.0) as f32 * t).round() as i32,
-                                (last.1 as f32 + (cell.1 - last.1) as f32 * t).round() as i32,
+                        let count = (last.distance(p) / (8. / self.editor.zoom))
+                            .ceil()
+                            .clamp(1., 1000.) as usize;
+                        for i in 1..=count {
+                            self.editor.erase_at(
+                                last.lerp(p, i as f32 / count as f32),
+                                8. / self.editor.zoom,
                             );
-                            self.paint(c, is_mouse_button_down(MouseButton::Right));
                         }
-                        self.drag = Some(Drag::Paint { last: cell });
+                        self.drag = Some(Drag::Erase { last: p });
                     }
                 }
                 Drag::Object {
@@ -403,80 +406,70 @@ impl App {
                     start,
                     a,
                     b,
-                    endpoint,
+                    surface,
+                    handle,
                 } => {
                     if is_mouse_button_down(MouseButton::Left) {
                         let delta = snapped - start;
-                        match selection {
-                            Selection::Platform(id) => {
-                                if let Some(platform) =
-                                    self.editor.level.platforms.iter_mut().find(|p| p.id == id)
-                                {
-                                    platform.a = if endpoint == Some(1) { a } else { a + delta };
-                                    platform.b = if endpoint == Some(0) { b } else { b + delta };
+                        if let (Some(original), Some(handle)) = (surface.as_ref(), handle) {
+                            self.editor.resize_surface(original, handle, delta);
+                        } else {
+                            match selection {
+                                Selection::Surface(id) => {
+                                    if let Some(s) =
+                                        self.editor.level.surfaces.iter_mut().find(|s| s.id == id)
+                                    {
+                                        s.a = a + delta;
+                                        s.b = b + delta;
+                                    }
                                 }
-                            }
-                            Selection::Treat(id) => {
-                                if let Some(t) =
-                                    self.editor.level.treats.iter_mut().find(|p| p.id == id)
-                                {
-                                    t.position = a + delta;
+                                Selection::Treat(id) => {
+                                    if let Some(t) =
+                                        self.editor.level.treats.iter_mut().find(|t| t.id == id)
+                                    {
+                                        t.position = a + delta;
+                                    }
                                 }
+                                Selection::Spawn => self.editor.level.spawn = a + delta,
+                                Selection::Exit => self.editor.level.exit = a + delta,
                             }
-                            Selection::Spawn => self.editor.level.spawn = a + delta,
-                            Selection::Exit => self.editor.level.exit = a + delta,
                         }
                     }
                 }
-                Drag::NewPlatform { start } if is_mouse_button_released(MouseButton::Left) => {
-                    let (a, b) = if start.x < snapped.x {
-                        (start, snapped)
-                    } else {
-                        (snapped, start)
-                    };
-                    if b.x - a.x >= 32. {
-                        let id = self.editor.level.next_id();
-                        self.editor.level.platforms.push(Platform {
-                            id,
-                            a,
-                            b,
-                            depth: 28.,
-                            material: Material::Wood,
-                            one_way: true,
-                        });
-                        self.editor.selection = Some(Selection::Platform(id));
+                Drag::NewSurface { start, tool } if is_mouse_button_released(MouseButton::Left) => {
+                    let id = self.editor.level.next_id();
+                    if let Some(surface) = make_surface(tool, id, start, snapped) {
+                        self.editor.level.surfaces.push(surface);
+                        self.editor.selection = Some(Selection::Surface(id));
+                        self.editor.tool = Tool::Select;
+                        self.status="Shape selected. Round handles: ends. Square handle: thickness. Drag body to move.".into();
                     }
                 }
                 _ => {}
             }
         }
     }
-    fn paint(&mut self, cell: (i32, i32), erase: bool) {
-        let kind = if erase {
-            None
-        } else {
-            match self.editor.tool {
-                Tool::Tile(kind) => Some(kind),
-                _ => None,
-            }
-        };
-        if cell.0.abs_diff(0) <= 1500 && cell.1.abs_diff(0) <= 1500 {
-            self.editor.level.paint(cell.0, cell.1, kind);
-        }
-    }
     fn ghost(&self, view: View, mouse: Vec2) {
         if !View::canvas_contains(mouse) {
             return;
         }
-        let p = view.world(mouse);
-        if matches!(self.editor.tool, Tool::Tile(_) | Tool::Erase) {
-            let p = view.screen((p / TILE).floor() * TILE);
-            draw_rectangle_lines(p.x, p.y, TILE * view.zoom, TILE * view.zoom, 2., INK);
-        }
-        if let Some(Drag::NewPlatform { start }) = self.drag {
-            let a = view.screen(start);
-            let b = view.screen(self.editor.snapped(p));
-            draw_line(a.x, a.y, b.x, b.y, 6., Color::from_hex(0x6f5132));
+        let p = self.editor.snapped(view.world(mouse));
+        let (start, tool) = if let Some(Drag::NewSurface { start, tool }) = self.drag {
+            (start, tool)
+        } else {
+            (p, self.editor.tool)
+        };
+        if let Some(shape) = make_surface(tool, 0, start, p) {
+            let polygon = nelinka::geometry::Polygon::from_surface(&shape);
+            for (a, b) in polygon
+                .points
+                .iter()
+                .zip(polygon.points.iter().cycle().skip(1))
+            {
+                let a = view.screen(*a);
+                let b = view.screen(*b);
+                draw_line(a.x, a.y, b.x, b.y, 2., INK);
+            }
         }
     }
     fn ui(&mut self) {
@@ -507,7 +500,7 @@ impl App {
             if self.game.is_some() {
                 "PLAYTEST / isolated snapshot"
             } else {
-                "EDITOR / textured terrain & objects"
+                "EDITOR / terrain shapes & objects"
             },
             PANEL + 18.,
             54.,
@@ -515,30 +508,25 @@ impl App {
             MUTED,
         );
         let play = self.game.is_some();
-        if button(
+        // Apply play-mode changes after drawing. The controls below read the same
+        // snapshot of `self.game` as the scene already drawn for this frame.
+        let toggle_play = button(
             if play { "Stop  [Tab]" } else { "Play  [Tab]" },
             Rect::new(w - 210., 18., 190., 42.),
             true,
-        ) {
-            if play {
-                self.stop();
-            } else {
-                self.start(false);
-            }
-        }
-        if button("Test here [F6]", Rect::new(w - 390., 18., 168., 42.), false) && !play {
-            self.start(true);
-        }
+        );
+        let test_here =
+            button("Test here [F6]", Rect::new(w - 390., 18., 168., 42.), false) && !play;
         label("TOOLS", 20., TOP + 26., 14., MUTED);
         if !play {
             let tools = [
                 ("Select / move     V", Tool::Select),
-                ("Grass tile          B", Tool::Tile(TileKind::Grass)),
-                ("Soil tile", Tool::Tile(TileKind::Soil)),
-                ("Slope up     /", Tool::Tile(TileKind::Rise)),
-                ("Slope down", Tool::Tile(TileKind::Fall)),
+                ("Grass shape       B", Tool::Shape(Material::Grass)),
+                ("Soil shape", Tool::Shape(Material::Soil)),
+                ("Wood shape       P", Tool::Shape(Material::Wood)),
+                ("Ramp up  27 deg", Tool::RampUp),
+                ("Ramp down  27 deg", Tool::RampDown),
                 ("Erase                 E", Tool::Erase),
-                ("Platform            P", Tool::Platform),
                 ("Treat                  C", Tool::Treat),
                 ("Start position", Tool::Spawn),
                 ("Home / exit", Tool::Exit),
@@ -546,7 +534,7 @@ impl App {
             for (i, (name, tool)) in tools.into_iter().enumerate() {
                 if button(
                     name,
-                    Rect::new(16., TOP + 42. + i as f32 * 28., 192., 25.),
+                    Rect::new(16., TOP + 42. + i as f32 * 24., 192., 22.),
                     self.editor.tool == tool,
                 ) {
                     self.finish_drag();
@@ -618,7 +606,7 @@ impl App {
             self.collisions = !self.collisions;
         }
         label(
-            &format!("Zoom  {:.0}%", self.editor.zoom * 100.),
+            &format!("Zoom  {:.0}%", self.view().zoom * 100.),
             x,
             h - 64.,
             16.,
@@ -627,6 +615,15 @@ impl App {
         let limit = ((w - 32.) / 7.5) as usize;
         let message: String = self.status.chars().take(limit).collect();
         label(&message, 16., h - 13., 15., PAPER);
+        if toggle_play {
+            if play {
+                self.stop();
+            } else {
+                self.start(false);
+            }
+        } else if test_here {
+            self.start(true);
+        }
     }
     fn inspector(&mut self, x: f32, y: f32, play: bool) {
         if play {
@@ -635,16 +632,16 @@ impl App {
             return;
         }
         match self.editor.selection {
-            Some(Selection::Platform(id)) => {
+            Some(Selection::Surface(id)) => {
                 let p = self
                     .editor
                     .level
-                    .platforms
+                    .surfaces
                     .iter()
                     .find(|p| p.id == id)
                     .unwrap()
                     .clone();
-                label(&format!("PLATFORM #{id}"), x, y, 20., PAPER);
+                label(&format!("TERRAIN #{id}"), x, y, 20., PAPER);
                 label(
                     &format!("A   {:.0}, {:.0}", p.a.x, p.a.y),
                     x,
@@ -669,13 +666,12 @@ impl App {
                     17.,
                     PAPER,
                 );
-                label("Drag an endpoint to tilt.", x, y + 118., 15., MUTED);
-                let wood = p.material == Material::Wood;
+                label("Square handle: thickness.", x, y + 118., 15., MUTED);
                 let material = button(
-                    if wood {
-                        "Material: wood"
-                    } else {
-                        "Material: grass"
+                    match p.material {
+                        Material::Grass => "Material: grass",
+                        Material::Soil => "Material: soil",
+                        Material::Wood => "Material: wood",
                     },
                     Rect::new(x - 2., y + 134., 192., 28.),
                     false,
@@ -690,7 +686,7 @@ impl App {
                     false,
                 );
                 label(
-                    &format!("Depth  {:.0} px", p.depth),
+                    &format!("Thickness  {:.0}", p.depth),
                     x,
                     y + 226.,
                     17.,
@@ -703,33 +699,37 @@ impl App {
                     let p = self
                         .editor
                         .level
-                        .platforms
+                        .surfaces
                         .iter_mut()
                         .find(|p| p.id == id)
                         .unwrap();
                     if material {
-                        p.material = if wood {
-                            Material::Grass
-                        } else {
-                            Material::Wood
+                        p.material = match p.material {
+                            Material::Grass => Material::Soil,
+                            Material::Soil => Material::Wood,
+                            Material::Wood => Material::Grass,
                         };
                     }
                     if way {
                         p.one_way = !p.one_way;
                     }
                     if minus {
-                        p.depth = (p.depth - 4.).max(8.);
+                        p.depth = (p.depth - 16.).max(8.);
                     }
                     if plus {
-                        p.depth = (p.depth + 4.).min(256.);
+                        p.depth = (p.depth + 16.).min(MAX_DEPTH);
                     }
                     let _ = self.editor.commit();
                 }
-                if button("Duplicate", Rect::new(x - 2., y + 280., 132., 28.), false) {
+                if button("Duplicate", Rect::new(x - 2., y + 274., 192., 28.), false) {
                     self.editor.duplicate_selection();
                 }
-                if button("Delete", Rect::new(x + 138., y + 280., 54., 28.), false) {
-                    self.editor.delete_selection();
+                if button(
+                    "Delete  [Del]",
+                    Rect::new(x - 2., y + 308., 192., 28.),
+                    false,
+                ) {
+                    self.delete_selected();
                 }
             }
             Some(selected) => {
@@ -748,23 +748,23 @@ impl App {
                 if matches!(selected, Selection::Treat(_))
                     && button("Delete", Rect::new(x - 2., y + 65., 192., 32.), false)
                 {
-                    self.editor.delete_selection();
+                    self.delete_selected();
                 }
             }
             None => {
                 label("Make a little adventure.", x, y, 17., PAPER);
                 for (i, line) in [
-                    "Paint terrain with tiles.",
-                    "Drag to draw a platform.",
-                    "Select its endpoints",
-                    "to change the slope.",
+                    "Drag to create a shape.",
+                    "Grass, soil, wood or ramp.",
+                    "V selects existing objects.",
+                    "Square handle: thickness.",
                     "",
-                    "Place treats and a home.",
+                    "E / right-click erases.",
                     "Play from the start,",
                     "or press F6 at the cursor.",
                     "",
                     "Esc cancels a drag.",
-                    "G toggles the grid.",
+                    "Wheel: zoom",
                     "F3 shows collision.",
                 ]
                 .iter()

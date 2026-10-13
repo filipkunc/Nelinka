@@ -1,6 +1,7 @@
 use crate::{
     document::{Level, TILE},
     geometry::Polygon,
+    presentation::RenderPose,
 };
 use glam::{Vec2, vec2};
 use std::collections::HashMap;
@@ -22,12 +23,7 @@ pub struct World {
 }
 impl World {
     pub fn new(level: &Level) -> Self {
-        let polygons: Vec<_> = level
-            .tiles
-            .iter()
-            .map(Polygon::tile)
-            .chain(level.platforms.iter().map(Polygon::platform))
-            .collect();
+        let polygons: Vec<_> = level.surfaces.iter().map(Polygon::from_surface).collect();
         let mut bins: HashMap<_, Vec<_>> = HashMap::new();
         for (i, p) in polygons.iter().enumerate() {
             let (lo, hi) = p.bounds();
@@ -72,13 +68,19 @@ pub struct Game {
     pub position: Vec2,
     pub velocity: Vec2,
     pub grounded: bool,
+    /// Cosmetic pose follows the supporting surface; collision stays axis-aligned.
+    pub ground_angle: f32,
+    pub ground_visual_y: f32,
     pub facing: f32,
+    /// Grounded travel only: the walk phase pauses in the air and against walls.
     pub distance: f32,
     pub collected: Vec<bool>,
     pub won: bool,
     pub time: f32,
     pub landing_age: f32,
-    pub landed_platform: Option<u32>,
+    /// Monotonic event counter so presentation can reset even after many steps.
+    pub respawn_count: u64,
+    previous_pose: RenderPose,
     spawn: Vec2,
     was_jump: bool,
     coyote: f32,
@@ -87,40 +89,57 @@ pub struct Game {
 impl Game {
     pub fn new(level: &Level, start: Option<Vec2>) -> Self {
         let spawn = start.unwrap_or(level.spawn) - vec2(0., HALF.y);
-        Self {
+        let mut game = Self {
             level: level.clone(),
             world: World::new(level),
             position: spawn,
             velocity: Vec2::ZERO,
             grounded: false,
+            ground_angle: 0.,
+            ground_visual_y: spawn.y + HALF.y,
             facing: 1.,
             distance: 0.,
             collected: vec![false; level.treats.len()],
             won: false,
             time: 0.,
             landing_age: 10.,
-            landed_platform: None,
+            respawn_count: 0,
+            previous_pose: RenderPose::default(),
             spawn,
             was_jump: false,
             coyote: 0.,
             jump_buffer: 0.,
-        }
+        };
+        game.previous_pose = RenderPose::capture(&game);
+        game
     }
     pub fn restart(&mut self) {
         let feet = self.spawn + vec2(0., HALF.y);
         *self = Self::new(&self.level, Some(feet));
     }
     pub fn respawn(&mut self) {
+        self.respawn_count += 1;
         self.position = self.spawn;
         self.velocity = Vec2::ZERO;
         self.grounded = false;
         self.coyote = 0.;
         self.jump_buffer = 0.;
+        self.distance = 0.;
+        self.ground_angle = 0.;
+        self.ground_visual_y = self.feet().y;
+        self.landing_age = 10.;
+        self.previous_pose = RenderPose::capture(self);
+    }
+    /// Render one fixed step behind simulation, filling every display frame.
+    pub fn render_pose(&self, alpha: f32) -> RenderPose {
+        self.previous_pose
+            .interpolate(RenderPose::capture(self), alpha)
     }
     pub fn feet(&self) -> Vec2 {
         self.position + vec2(0., HALF.y)
     }
     pub fn step(&mut self, input: Input) {
+        self.previous_pose = RenderPose::capture(self);
         if self.won {
             return;
         }
@@ -158,48 +177,69 @@ impl Game {
         let delta = self.velocity * DT;
         let steps = (delta.abs().max_element() / 3.).ceil().max(1.) as usize;
         let old_position = self.position;
-        self.grounded = false;
+        let mut supported = previously_grounded && !jumped;
         let mut ground_index = None;
         for _ in 0..steps {
             let before = self.position;
             self.position += self.velocity * DT / steps as f32;
             let candidates = self.world.nearby(self.position);
+            self.grounded = false;
+            ground_index = None;
+
+            // Resolve walkable top surfaces vertically BEFORE side faces. A SAT
+            // normal push on a 45-degree floor halves horizontal travel and lets
+            // the side of the next tile catch the character at a joined seam.
+            if self.velocity.y >= 0. {
+                let mut floor: Option<(f32, usize)> = None;
+                for &index in &candidates {
+                    let poly = &self.world.polygons[index];
+                    let Some(y) = poly.support_y(self.position.x, HALF.x) else {
+                        continue;
+                    };
+                    let old_y = poly.support_y(before.x, HALF.x).unwrap_or_else(|| {
+                        poly.surface(before.x.clamp(poly.points[0].x, poly.points[1].x))
+                            .unwrap()
+                    });
+                    let from_above = before.y + HALF.y <= old_y + 0.05;
+                    let reach = if supported { 9. } else { 0. };
+                    if from_above
+                        && self.feet().y + reach >= y
+                        && floor.is_none_or(|(best, _)| y < best)
+                    {
+                        floor = Some((y, index));
+                    }
+                }
+                if let Some((y, index)) = floor {
+                    self.position.y = y - HALF.y;
+                    self.velocity.y = 0.;
+                    self.grounded = true;
+                    ground_index = Some(index);
+                }
+            }
+
+            // Remaining penetrations are walls, ceilings, or a spawn inside a
+            // solid. One-way surfaces have already been handled from above.
             for _ in 0..4 {
                 let mut contact = false;
                 for &index in &candidates {
                     let poly = &self.world.polygons[index];
                     if poly.one_way {
-                        if self.velocity.y < 0. {
-                            continue;
-                        }
-                        let x = self.position.x.clamp(poly.points[0].x, poly.points[1].x);
-                        if self.position.x + HALF.x <= poly.points[0].x
-                            || self.position.x - HALF.x >= poly.points[1].x
-                        {
-                            continue;
-                        }
-                        let y = poly.surface(x).unwrap();
-                        let previous_x = before.x.clamp(poly.points[0].x, poly.points[1].x);
-                        let previous_y = poly.surface(previous_x).unwrap();
-                        if before.y + HALF.y <= previous_y + 3. && self.feet().y >= y {
-                            self.position.y = y - HALF.y;
-                            self.velocity.y = 0.;
-                            self.grounded = true;
-                            ground_index = Some(index);
-                        }
                         continue;
                     }
                     if let Some(push) = poly.separation(self.position, HALF) {
                         let normal = push.normalize_or_zero();
-                        self.position += push + normal * 0.001;
                         if normal.y < -0.5 {
+                            self.position.y += push.y / (normal.y * normal.y) - 0.001;
                             self.grounded = true;
                             ground_index = Some(index);
                             self.velocity.y = self.velocity.y.min(0.);
-                        } else if normal.y > 0.5 {
-                            self.velocity.y = self.velocity.y.max(0.);
                         } else {
-                            self.velocity.x = 0.;
+                            self.position += push + normal * 0.001;
+                            if normal.y > 0.5 {
+                                self.velocity.y = self.velocity.y.max(0.);
+                            } else {
+                                self.velocity.x = 0.;
+                            }
                         }
                         contact = true;
                     }
@@ -208,44 +248,25 @@ impl Game {
                     break;
                 }
             }
+            supported = self.grounded;
         }
-        // Follow descending slopes instead of briefly becoming airborne at every seam.
-        if previously_grounded && !jumped && self.velocity.y >= 0. {
-            let feet = self.feet();
-            let mut best_gap = 9.;
-            let mut snap = None;
-            for i in self.world.nearby(self.position) {
-                let poly = &self.world.polygons[i];
-                let samples = if poly.one_way {
-                    [feet.x; 3]
-                } else {
-                    [feet.x - HALF.x + 0.1, feet.x, feet.x + HALF.x - 0.1]
-                };
-                for x in samples {
-                    if let Some(y) = poly.surface(x) {
-                        let gap = y - feet.y;
-                        if gap >= -0.05 && gap < best_gap {
-                            best_gap = gap;
-                            snap = Some((y, i));
-                        }
-                    }
-                }
-            }
-            if let Some((y, i)) = snap {
-                self.position.y = y - HALF.y;
-                self.velocity.y = 0.;
-                self.grounded = true;
-                ground_index = Some(i);
-            }
+        self.ground_visual_y = self.feet().y;
+        let mut angle = 0.;
+        if let Some(index) = ground_index {
+            let poly = &self.world.polygons[index];
+            let edge = poly.points[1] - poly.points[0];
+            angle = edge.y.atan2(edge.x);
+            self.ground_visual_y = poly
+                .surface(self.position.x.clamp(poly.points[0].x, poly.points[1].x))
+                .unwrap();
         }
+        self.ground_angle += (angle - self.ground_angle) * (1. - (-18. * DT).exp());
         if !previously_grounded && self.grounded {
             self.landing_age = 0.;
-            self.landed_platform = ground_index
-                .and_then(|i| i.checked_sub(self.level.tiles.len()))
-                .and_then(|i| self.level.platforms.get(i))
-                .map(|p| p.id);
         }
-        self.distance += (self.position.x - old_position.x).abs();
+        if previously_grounded && self.grounded && !jumped {
+            self.distance += (self.position.x - old_position.x).abs();
+        }
         for (i, treat) in self.level.treats.iter().enumerate() {
             if self.position.distance(treat.position) < 38. {
                 self.collected[i] = true;

@@ -1,5 +1,6 @@
 mod app;
 mod render;
+mod scenery;
 mod storage;
 use macroquad::prelude::*;
 

@@ -1,5 +1,5 @@
 // Miniquad's explicitly registered bridge. No network or server-side storage.
-const levelKey = 'nelinka-workshop-level-v1';
+const levelKey = 'nelinka-workshop-level-v2';
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 miniquad_add_plugin({
   name: 'nelinka_storage', version: 1,

@@ -1,9 +1,12 @@
+use crate::scenery::Scenery;
 use macroquad::prelude::*;
+use nelinka::animation::walk_pose;
 use nelinka::document::Material;
 use nelinka::{
     document::*,
     editor::Selection,
-    geometry::{Polygon, strip_quads},
+    geometry::{Polygon, clip_rect, exposed_top, texture_pieces},
+    presentation::RenderPose,
     simulation::Game,
 };
 
@@ -37,8 +40,15 @@ impl View {
     }
 }
 
+struct TextureMapping {
+    region: [f32; 4],
+    origin: Vec2,
+    tangent: Vec2,
+    fade_depth: Option<f32>,
+}
+
 pub struct Renderer {
-    atlas: Texture2D,
+    scenery: Scenery,
     actions: Texture2D,
     walk: Texture2D,
 }
@@ -53,131 +63,78 @@ impl Renderer {
             );
             font
         });
-        // Original procedural atlas. Each material has a 64 px cell; texture coordinates
-        // stay inside half-texel gutters when repeating a strip.
-        let mut pixels = vec![0u8; 192 * 64 * 4];
-        for y in 0..64 {
-            for x in 0..192 {
-                let cell = x / 64;
-                let local = x % 64;
-                let noise = ((local * 73 + y * 29 + local * y * 7) % 17) as f32 / 255.;
-                let grass = (y as f32) < 9. + (local as f32 * 0.47).sin() * 3.;
-                let base = match cell {
-                    0 if grass => [0.36, 0.55, 0.24],
-                    2 => {
-                        let line =
-                            (y + ((local as f32 * 0.13).sin() * 3.) as i32).rem_euclid(13) < 2;
-                        if line {
-                            [0.36, 0.23, 0.14]
-                        } else {
-                            [0.55, 0.37, 0.22]
-                        }
-                    }
-                    _ => {
-                        if (local * 3 + y * 11) % 47 < 3 {
-                            [0.54, 0.38, 0.24]
-                        } else {
-                            [0.65, 0.47, 0.30]
-                        }
-                    }
-                };
-                let i = (y as usize * 192 + x as usize) * 4;
-                for c in 0..3 {
-                    pixels[i + c] = ((base[c] + noise) * 255.).min(255.) as u8;
-                }
-                pixels[i + 3] = 255;
-            }
-        }
-        let atlas = Texture2D::from_rgba8(192, 64, &pixels);
-        atlas.set_filter(FilterMode::Linear);
+        let scenery = Scenery::new();
         let actions = Texture2D::from_file_with_format(
             include_bytes!("../assets/nelinka-actions.png"),
             Some(ImageFormat::Png),
         );
         let walk = Texture2D::from_file_with_format(
-            include_bytes!("../assets/nelinka-walk.png"),
+            include_bytes!("../assets/nelinka-walk-v2.png"),
             Some(ImageFormat::Png),
         );
         actions.set_filter(FilterMode::Linear);
         walk.set_filter(FilterMode::Linear);
         Self {
-            atlas,
+            scenery,
             actions,
             walk,
         }
     }
-    fn polygon(&self, points: &[Vec2], uvs: &[Vec2], cell: usize, view: View, tint: Color) {
-        let vertices = points
-            .iter()
-            .zip(uvs)
-            .map(|(p, uv)| {
-                let p = view.screen(*p);
-                Vertex::new(
-                    p.x,
-                    p.y,
-                    0.,
-                    (cell as f32 * 64. + 0.5 + uv.x * 63.) / 192.,
-                    (0.5 + uv.y * 63.) / 64.,
-                    tint,
-                )
-            })
-            .collect();
-        let indices = (1..points.len() - 1)
-            .flat_map(|i| [0, i as u16, i as u16 + 1])
-            .collect();
-        draw_mesh(&Mesh {
-            vertices,
-            indices,
-            texture: Some(self.atlas.clone()),
-        });
-    }
-    fn strip(&self, a: Vec2, b: Vec2, depth: f32, cell: usize, view: View, bend: f32) {
-        for (mut quad, u) in strip_quads(a, b, depth, 64.) {
-            for p in &mut quad {
-                let t = (p.x - a.x) / (b.x - a.x);
-                p.y += (t * std::f32::consts::PI).sin() * bend;
-            }
-            self.polygon(
-                &quad,
-                &[vec2(0., 0.), vec2(u, 0.), vec2(u, 1.), vec2(0., 1.)],
-                cell,
-                view,
-                WHITE,
-            );
+    fn material(&self, points: &[Vec2], mapping: TextureMapping, view: View) {
+        let TextureMapping {
+            region: [sx, sy, sw, sh],
+            origin,
+            tangent,
+            fade_depth,
+        } = mapping;
+        // Two source pixels per world unit in BOTH axes, for every material.
+        let repeat = vec2(sw, sh) * 0.5;
+        let lo = view.world(vec2(PANEL - 40., TOP - 40.));
+        let hi = view.world(vec2(screen_width() - PANEL + 40., screen_height() + 40.));
+        let points = clip_rect(points, lo, hi);
+        for piece in texture_pieces(&points, origin, tangent, repeat) {
+            let vertices = piece
+                .points
+                .iter()
+                .zip(&piece.uv)
+                .map(|(world, uv)| {
+                    let alpha = fade_depth.map_or(1., |depth| {
+                        let top = origin.y + (world.x - origin.x) * tangent.y / tangent.x;
+                        (1. - (world.y - top) / depth).clamp(0., 1.)
+                    });
+                    let p = view.screen(*world);
+                    Vertex::new(
+                        p.x,
+                        p.y,
+                        0.,
+                        (sx + 0.5 + uv.x * (sw - 1.)) / self.scenery.terrain.width(),
+                        (sy + 0.5 + uv.y * (sh - 1.)) / self.scenery.terrain.height(),
+                        Color::new(1., 1., 1., alpha),
+                    )
+                })
+                .collect();
+            let indices = (1..piece.points.len() - 1)
+                .flat_map(|i| [0, i as u16, i as u16 + 1])
+                .collect();
+            draw_mesh(&Mesh {
+                vertices,
+                indices,
+                texture: Some(self.scenery.terrain.clone()),
+            });
         }
     }
     pub fn scene(
         &self,
         level: &Level,
         view: View,
-        game: Option<&Game>,
+        game: Option<(&Game, RenderPose)>,
         selection: Option<Selection>,
         grid: bool,
         collisions: bool,
     ) {
-        clear_background(Color::from_hex(0xcadbc9));
-        // Quiet landscape behind the editable geometry.
-        for i in -5..15 {
-            let x = i as f32 * 260.;
-            let p = view.screen(vec2(x, 580.));
-            draw_ellipse(
-                p.x,
-                p.y,
-                330. * view.zoom,
-                270. * view.zoom,
-                0.,
-                Color::from_hex(0xb4c9b1),
-            );
-            let p = view.screen(vec2(x + 110., 700.));
-            draw_ellipse(
-                p.x,
-                p.y,
-                240. * view.zoom,
-                300. * view.zoom,
-                0.,
-                Color::from_hex(0x9ab89d),
-            );
-        }
+        self.scenery.background(view);
+        let time = game.map_or(0., |(_, pose)| pose.time);
+        let polygons: Vec<_> = level.surfaces.iter().map(Polygon::from_surface).collect();
         if grid {
             let lo = view.world(vec2(PANEL, TOP));
             let hi = view.world(vec2(screen_width() - PANEL, screen_height() - 36.));
@@ -192,49 +149,60 @@ impl Renderer {
                 draw_line(a.x, a.y, b.x, b.y, 1., Color::new(0.2, 0.35, 0.25, 0.13));
             }
         }
-        let lo = view.world(vec2(PANEL - 64., TOP - 64.));
-        let hi = view.world(vec2(screen_width() - PANEL + 64., screen_height() + 64.));
-        for tile in &level.tiles {
-            let o = vec2(tile.x as f32, tile.y as f32) * TILE;
-            if o.x + TILE < lo.x || o.x > hi.x || o.y + TILE < lo.y || o.y > hi.y {
-                continue;
-            }
-            let p = Polygon::tile(tile);
-            let uv: Vec<_> = p.points.iter().map(|p| (*p - o) / TILE).collect();
-            let cell = if tile.kind == TileKind::Grass { 0 } else { 1 };
-            self.polygon(&p.points, &uv, cell, view, WHITE);
-            if matches!(tile.kind, TileKind::Rise | TileKind::Fall) {
-                self.strip(p.points[0], p.points[1], 10., 0, view, 0.);
-            }
-        }
-        for platform in &level.platforms {
-            let bend = game
-                .filter(|g| g.landed_platform == Some(platform.id))
-                .map_or(0., |g| {
-                    if g.landing_age < 0.45 {
-                        (g.landing_age * 20.).sin() * (1. - g.landing_age / 0.45) * 7.
-                    } else {
-                        0.
-                    }
-                });
-            self.strip(
-                platform.a,
-                platform.b,
-                platform.depth,
-                if platform.material == Material::Wood {
-                    2
-                } else {
-                    0
+        let lo = view.world(vec2(PANEL - 120., TOP - 180.));
+        let hi = view.world(vec2(screen_width() - PANEL + 120., screen_height() + 120.));
+        // Draw all bodies first, with soil aligned in world space. Wood follows
+        // an orthonormal frame along the top edge, so changing depth cannot shear it.
+        for (i, surface) in level.surfaces.iter().enumerate() {
+            let wood = surface.material == Material::Wood;
+            self.material(
+                &polygons[i].points,
+                TextureMapping {
+                    region: self.scenery.atlas.terrain[if wood { 2 } else { 1 }],
+                    origin: if wood { surface.a } else { Vec2::ZERO },
+                    tangent: if wood { surface.b - surface.a } else { Vec2::X },
+                    fade_depth: None,
                 },
                 view,
-                bend,
             );
         }
-        for (i, t) in level.treats.iter().enumerate() {
-            if game.is_some_and(|g| g.collected[i]) {
+        for (i, surface) in level.surfaces.iter().enumerate() {
+            if surface.material != Material::Grass {
                 continue;
             }
-            let bob = game.map_or(0., |g| (g.time * 3. + i as f32).sin() * 4.);
+            for (a, b) in exposed_top(i, &polygons) {
+                if b.x < lo.x || a.x > hi.x || a.y.min(b.y) > hi.y || a.y.max(b.y) < lo.y {
+                    continue;
+                }
+                // A narrow grass-edge region, sampled at the same pixel density.
+                let cap_depth = surface.depth.min(28.);
+                self.material(
+                    &[a, b, b + vec2(0., cap_depth), a + vec2(0., cap_depth)],
+                    TextureMapping {
+                        region: [0., 160., 512., 96.],
+                        origin: a,
+                        tangent: b - a,
+                        fade_depth: Some(cap_depth),
+                    },
+                    view,
+                );
+                // Limit decoration work to the visible part of a long ground shape.
+                let len = b.x - a.x;
+                let left = a.lerp(b, ((lo.x - a.x) / len).clamp(0., 1.));
+                let right = a.lerp(b, ((hi.x - a.x) / len).clamp(0., 1.));
+                self.scenery.edge(a, b, view, time);
+                for x in (left.x / 64.).ceil() as i32..(right.x / 64.).floor() as i32 {
+                    let p = a.lerp(b, (x as f32 * 64. - a.x) / len);
+                    let q = a.lerp(b, ((x + 1) as f32 * 64. - a.x) / len);
+                    self.scenery.flowers(p, q, view, time);
+                }
+            }
+        }
+        for (i, t) in level.treats.iter().enumerate() {
+            if game.is_some_and(|(g, _)| g.collected[i]) {
+                continue;
+            }
+            let bob = game.map_or(0., |(_, pose)| (pose.time * 3. + i as f32).sin() * 4.);
             let p = view.screen(t.position + vec2(0., bob));
             draw_circle(p.x, p.y, 13. * view.zoom, Color::from_hex(0xe2a947));
             draw_circle_lines(
@@ -252,38 +220,33 @@ impl Renderer {
             );
         }
         self.flag(level.exit, view, Color::from_hex(0xce7961), "HOME");
-        if let Some(g) = game {
-            self.puppy(g.feet(), view, Some(g));
+        if let Some((_, pose)) = game {
+            self.puppy(pose.feet, view, Some(&pose));
         } else {
             self.flag(level.spawn, view, Color::from_hex(0x467f75), "START");
             self.puppy(level.spawn, view, None);
         }
         if collisions {
-            for p in level
-                .tiles
-                .iter()
-                .map(Polygon::tile)
-                .chain(level.platforms.iter().map(Polygon::platform))
-            {
+            for p in &polygons {
                 for (a, b) in p.points.iter().zip(p.points.iter().cycle().skip(1)) {
                     let a = view.screen(*a);
                     let b = view.screen(*b);
                     draw_line(a.x, a.y, b.x, b.y, 1.5, Color::from_hex(0x1c9c9d));
                 }
             }
-            if let Some(g) = game {
-                let p = view.screen(g.position - nelinka::simulation::HALF);
+            if let Some((_, pose)) = game {
+                let p = view.screen(pose.position - nelinka::simulation::HALF);
                 let size = nelinka::simulation::HALF * 2. * view.zoom;
                 draw_rectangle_lines(p.x, p.y, size.x, size.y, 2., MAGENTA);
             }
         }
         if let Some(selected) = selection {
             let points: Vec<Vec2> = match selected {
-                Selection::Platform(id) => level
-                    .platforms
+                Selection::Surface(id) => level
+                    .surfaces
                     .iter()
                     .find(|p| p.id == id)
-                    .map(|p| vec![p.a, p.b])
+                    .map(|p| p.handles().to_vec())
                     .unwrap_or_default(),
                 Selection::Treat(id) => level
                     .treats
@@ -294,15 +257,37 @@ impl Renderer {
                 Selection::Spawn => vec![level.spawn],
                 Selection::Exit => vec![level.exit],
             };
-            if points.len() == 2 {
+            if let Selection::Surface(id) = selected
+                && let Some(surface) = level.surfaces.iter().find(|s| s.id == id)
+            {
+                let polygon = Polygon::from_surface(surface);
+                for (a, b) in polygon
+                    .points
+                    .iter()
+                    .zip(polygon.points.iter().cycle().skip(1))
+                {
+                    let a = view.screen(*a);
+                    let b = view.screen(*b);
+                    draw_line(a.x, a.y, b.x, b.y, 1.5, INK);
+                }
+                let a = view.screen(surface.a.lerp(surface.b, 0.5));
+                let b = view.screen(surface.handles()[2]);
+                draw_line(a.x, a.y, b.x, b.y, 1., Color::new(0.05, 0.1, 0.1, 0.5));
+            }
+            if points.len() >= 2 {
                 let a = view.screen(points[0]);
                 let b = view.screen(points[1]);
                 draw_line(a.x, a.y, b.x, b.y, 2., INK);
             }
-            for p in points {
+            for (i, p) in points.into_iter().enumerate() {
                 let p = view.screen(p);
-                draw_circle(p.x, p.y, 7., INK);
-                draw_circle(p.x, p.y, 4., ACCENT);
+                if i == 2 {
+                    draw_rectangle(p.x - 7., p.y - 7., 14., 14., INK);
+                    draw_rectangle(p.x - 4., p.y - 4., 8., 8., ACCENT);
+                } else {
+                    draw_circle(p.x, p.y, 7., INK);
+                    draw_circle(p.x, p.y, 4., ACCENT);
+                }
             }
         }
     }
@@ -318,37 +303,22 @@ impl Renderer {
         );
         draw_text(label, p.x - 15. * z, p.y + 20. * z, 14. * z, color);
     }
-    fn puppy(&self, feet: Vec2, view: View, game: Option<&Game>) {
-        const WALK: [[f32; 4]; 8] = [
-            [28., 227., 365., 195.],
-            [397., 224., 368., 197.],
-            [768., 220., 346., 210.],
-            [1132., 214., 389., 167.],
-            [24., 615., 369., 185.],
-            [406., 627., 355., 178.],
-            [771., 618., 364., 187.],
-            [1151., 617., 371., 192.],
-        ];
-        let running = game.is_some_and(|g| g.grounded && g.velocity.x.abs() > 20.);
-        let (texture, crop) = if running {
-            (
-                &self.walk,
-                WALK[(game.unwrap().distance / 15.) as usize % 8],
-            )
+    fn puppy(&self, feet: Vec2, view: View, game: Option<&RenderPose>) {
+        let pose = walk_pose(game.map_or(0., |g| g.distance));
+        let grounded = game.is_none_or(|g| g.grounded);
+        let (texture, crop, width, height) = if grounded {
+            (&self.walk, pose.crop, pose.size[0], pose.size[1])
         } else {
-            (
-                &self.actions,
-                if game.is_some_and(|g| !g.grounded && g.velocity.y < -30.) {
-                    [661., 168., 553., 372.]
-                } else if game.is_some_and(|g| !g.grounded && g.velocity.y > 30.) {
-                    [22., 779., 602., 272.]
-                } else {
-                    [41., 208., 583., 317.]
-                },
-            )
+            let crop = if game.is_some_and(|g| g.velocity.y < -30.) {
+                [661., 168., 553., 372.]
+            } else {
+                [22., 779., 602., 272.]
+            };
+            (&self.actions, crop, crop[2] * 0.16, crop[3] * 0.16)
         };
-        let height = if running { 49. } else { crop[3] * 0.16 };
-        let width = crop[2] * (height / crop[3]);
+        let angle = game.map_or(0., |g| g.ground_angle);
+        let tangent = vec2(angle.cos(), angle.sin());
+        let normal = vec2(-angle.sin(), angle.cos());
         let facing = game.map_or(1., |g| g.facing);
         let squash = game.map_or(0., |g| {
             if g.landing_age < 0.22 {
@@ -377,7 +347,7 @@ impl Renderer {
                     (v - 1.) * height * (1. - squash),
                 );
                 let bend = (u * std::f32::consts::PI).sin() * squash * 8. * (1. - v);
-                let p = view.screen(feet + local + vec2(0., bend));
+                let p = view.screen(feet + tangent * local.x + normal * (local.y + bend));
                 vertices.push(Vertex::new(
                     p.x,
                     p.y,
