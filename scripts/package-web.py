@@ -19,6 +19,14 @@ for name in ['nelinka.wasm', 'mq_js_bundle.js', 'storage.js', 'player.js', 'play
     shutil.copy2(root / 'dist' / name, release / name)
 shutil.copy2(root / 'web' / 'player.html', release / 'index.html')
 shutil.copy2(root / 'web' / 'index.html', release / 'workshop.html')
+# The website keeps a stable entry URL. Version asset requests so a browser
+# cannot combine cached files from the previous release with the new index.
+for name in ['index.html', 'workshop.html']:
+    page = release / name
+    html = page.read_text()
+    for asset in ['mq_js_bundle.js', 'storage.js', 'player.js', 'player.css', 'nelinka.wasm']:
+        html = html.replace(asset, f'{asset}?v={commit[:12]}')
+    page.write_text(html)
 credits = release / 'credits'
 credits.mkdir()
 for pattern in ['*PROVENANCE.txt', '*LICENSE*', 'CREDITS.md']:

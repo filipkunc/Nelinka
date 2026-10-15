@@ -999,11 +999,6 @@ impl App {
             self.editing_sign = false;
             return;
         }
-        if is_key_pressed(KeyCode::Enter) {
-            self.finish_drag();
-            self.editing_sign = false;
-            return;
-        }
         if let Some(o) = self.editor.level.objects.iter_mut().find(|o| o.id == id) {
             if is_key_pressed(KeyCode::Backspace) {
                 o.text.pop();
@@ -1013,6 +1008,12 @@ impl App {
                     o.text.push(c);
                 }
             }
+        }
+        // Characters and Enter can arrive between the same two rendered frames.
+        // Consume the text queue before committing that edit.
+        if is_key_pressed(KeyCode::Enter) {
+            self.finish_drag();
+            self.editing_sign = false;
         }
     }
     fn object_inspector(&mut self, id: u32, x: f32, y: f32) {
