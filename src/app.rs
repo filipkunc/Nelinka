@@ -1,6 +1,7 @@
 use crate::{render::*, storage};
 use macroquad::prelude::*;
 use nelinka::document::Material;
+use nelinka::objects::{Object, ObjectHandle, ObjectKind};
 use nelinka::{
     camera::FollowCamera,
     document::*,
@@ -10,6 +11,15 @@ use nelinka::{
 
 #[derive(Clone)]
 enum Drag {
+    ResizeObject {
+        original: Object,
+        handle: ObjectHandle,
+        start: Vec2,
+    },
+    NewWater {
+        start: Vec2,
+        kind: ObjectKind,
+    },
     Object {
         selection: Selection,
         start: Vec2,
@@ -40,6 +50,8 @@ pub struct App {
     status: String,
     grid: bool,
     collisions: bool,
+    object_page: Option<usize>,
+    editing_sign: bool,
 }
 impl App {
     pub fn new(play: bool) -> Self {
@@ -65,6 +77,8 @@ impl App {
             status,
             grid: true,
             collisions: false,
+            object_page: None,
+            editing_sign: false,
         };
         app.editor.camera = app.editor.level.spawn + vec2(100., -80.);
         if play {
@@ -153,6 +167,21 @@ impl App {
         }
     }
     pub fn frame(&mut self) {
+        if self.editing_sign {
+            self.sign_input();
+            let view = self.view();
+            self.renderer.scene(
+                &self.editor.level,
+                view,
+                None,
+                self.editor.selection,
+                self.grid,
+                self.collisions,
+            );
+            self.ui();
+            return;
+        }
+        while get_char_pressed().is_some() {}
         let mouse: Vec2 = mouse_position().into();
         let ctrl = is_key_down(KeyCode::LeftControl)
             || is_key_down(KeyCode::RightControl)
@@ -195,6 +224,7 @@ impl App {
                 self.accumulator = 0.;
             }
             let input = Input {
+                bark: is_key_down(KeyCode::E),
                 direction: (is_key_down(KeyCode::Right) || is_key_down(KeyCode::D)) as u8 as f32
                     - (is_key_down(KeyCode::Left) || is_key_down(KeyCode::A)) as u8 as f32,
                 jump: is_key_down(KeyCode::Space)
@@ -330,6 +360,16 @@ impl App {
                                     let s = surface.as_ref().unwrap();
                                     (s.a, s.b)
                                 }
+                                Selection::Object(id) => {
+                                    let o = self
+                                        .editor
+                                        .level
+                                        .objects
+                                        .iter()
+                                        .find(|o| o.id == id)
+                                        .unwrap();
+                                    (o.position, o.position)
+                                }
                                 Selection::Treat(id) => {
                                     let t = self
                                         .editor
@@ -346,14 +386,34 @@ impl App {
                                 Selection::Exit => (self.editor.level.exit, self.editor.level.exit),
                             };
                             let handle = self.editor.handle_at(p, 12. / self.editor.zoom);
-                            self.drag = Some(Drag::Object {
-                                selection,
-                                start: snapped,
-                                a,
-                                b,
-                                surface,
-                                handle,
-                            });
+                            self.drag = if let Some(handle) =
+                                self.editor.object_handle_at(p, 12. / self.editor.zoom)
+                            {
+                                let Selection::Object(id) = selection else {
+                                    unreachable!()
+                                };
+                                Some(Drag::ResizeObject {
+                                    original: self
+                                        .editor
+                                        .level
+                                        .objects
+                                        .iter()
+                                        .find(|o| o.id == id)
+                                        .unwrap()
+                                        .clone(),
+                                    handle,
+                                    start: snapped,
+                                })
+                            } else {
+                                Some(Drag::Object {
+                                    selection,
+                                    start: snapped,
+                                    a,
+                                    b,
+                                    surface,
+                                    handle,
+                                })
+                            };
                         }
                     }
                     tool @ (Tool::Shape(_) | Tool::RampUp | Tool::RampDown) => {
@@ -361,6 +421,20 @@ impl App {
                             start: snapped,
                             tool,
                         });
+                    }
+                    Tool::Object(kind @ (ObjectKind::Water | ObjectKind::Waterfall)) => {
+                        self.drag = Some(Drag::NewWater {
+                            start: snapped,
+                            kind,
+                        });
+                    }
+                    Tool::Object(kind) => {
+                        self.editor.place_object(kind, snapped);
+                        self.editor.tool = Tool::Select;
+                        self.status = format!(
+                            "{} placed. Drag to move; adjust settings in the inspector.",
+                            kind.name()
+                        );
                     }
                     Tool::Treat => {
                         let id = self.editor.level.next_id();
@@ -384,6 +458,23 @@ impl App {
         }
         if let Some(drag) = self.drag.clone() {
             match drag {
+                Drag::ResizeObject {
+                    original,
+                    handle,
+                    start,
+                } => {
+                    self.editor
+                        .resize_object(&original, handle, snapped - start);
+                }
+                Drag::NewWater { start, kind } if is_mouse_button_released(MouseButton::Left) => {
+                    let object = water_shape(self.editor.level.next_id(), kind, start, snapped);
+                    self.editor.selection = Some(Selection::Object(object.id));
+                    self.editor.level.objects.push(object);
+                    self.editor.tool = Tool::Select;
+                    self.status =
+                        "Drag square handles to resize; drag body to move. N toggles snapping."
+                            .into();
+                }
                 Drag::Erase { last } => {
                     if last.distance(p) > 0.5
                         && (is_mouse_button_down(MouseButton::Left)
@@ -430,6 +521,13 @@ impl App {
                                         t.position = a + delta;
                                     }
                                 }
+                                Selection::Object(id) => {
+                                    if let Some(o) =
+                                        self.editor.level.objects.iter_mut().find(|o| o.id == id)
+                                    {
+                                        o.position = a + delta;
+                                    }
+                                }
                                 Selection::Spawn => self.editor.level.spawn = a + delta,
                                 Selection::Exit => self.editor.level.exit = a + delta,
                             }
@@ -454,11 +552,19 @@ impl App {
             return;
         }
         let p = self.editor.snapped(view.world(mouse));
+        if let Some(Drag::NewWater { start, kind }) = self.drag {
+            self.renderer
+                .object_preview(&water_shape(0, kind, start, p), view);
+            return;
+        }
         let (start, tool) = if let Some(Drag::NewSurface { start, tool }) = self.drag {
             (start, tool)
         } else {
             (p, self.editor.tool)
         };
+        if let Tool::Object(kind) = tool {
+            self.renderer.object_preview(&Object::new(0, kind, p), view);
+        }
         if let Some(shape) = make_surface(tool, 0, start, p) {
             let polygon = nelinka::geometry::Polygon::from_surface(&shape);
             for (a, b) in polygon
@@ -479,6 +585,18 @@ impl App {
         draw_rectangle(0., TOP, PANEL, h - TOP, INK);
         draw_rectangle(w - PANEL, TOP, PANEL, h - TOP, INK);
         draw_rectangle(0., h - 36., w, 36., Color::from_hex(0x142025));
+        if self.editing_sign {
+            label("EDIT SIGN", 20., 32., 24., PAPER);
+            self.inspector(w - PANEL + 18., TOP + 64., false);
+            label(
+                "Type text. Enter saves the edit; Esc cancels it.",
+                PANEL + 18.,
+                54.,
+                17.,
+                ACCENT,
+            );
+            return;
+        }
         label("NELINKA", 20., 32., 26., PAPER);
         label("WORLD WORKSHOP", 20., 56., 13., MUTED);
         label(
@@ -519,7 +637,7 @@ impl App {
             button("Test here [F6]", Rect::new(w - 390., 18., 168., 42.), false) && !play;
         label("TOOLS", 20., TOP + 26., 14., MUTED);
         if !play {
-            let tools = [
+            let terrain_tools = [
                 ("Select / move     V", Tool::Select),
                 ("Grass shape       B", Tool::Shape(Material::Grass)),
                 ("Soil shape", Tool::Shape(Material::Soil)),
@@ -531,6 +649,16 @@ impl App {
                 ("Start position", Tool::Spawn),
                 ("Home / exit", Tool::Exit),
             ];
+            let tools: Vec<_> = if let Some(page) = self.object_page {
+                ObjectKind::ALL
+                    .iter()
+                    .skip(page * 8)
+                    .take(if page == 0 { 8 } else { 9 })
+                    .map(|kind| (kind.name(), Tool::Object(*kind)))
+                    .collect()
+            } else {
+                terrain_tools.to_vec()
+            };
             for (i, (name, tool)) in tools.into_iter().enumerate() {
                 if button(
                     name,
@@ -540,6 +668,31 @@ impl App {
                     self.finish_drag();
                     self.editor.tool = tool;
                 }
+            }
+            if button(
+                if self.object_page.is_some() {
+                    "Terrain"
+                } else {
+                    "Objects"
+                },
+                Rect::new(16., TOP + 286., 92., 28.),
+                self.object_page.is_some(),
+            ) {
+                self.finish_drag();
+                self.object_page = if self.object_page.is_some() {
+                    None
+                } else {
+                    Some(0)
+                };
+            }
+            if let Some(page) = self.object_page
+                && button(
+                    if page == 0 { "More >" } else { "< Back" },
+                    Rect::new(116., TOP + 286., 92., 28.),
+                    false,
+                )
+            {
+                self.object_page = Some(1 - page);
             }
             let y = TOP + 338.;
             if button("Undo", Rect::new(16., y, 92., 30.), false) {
@@ -567,14 +720,24 @@ impl App {
             ) {
                 self.editor.snap = !self.editor.snap;
             }
+            if h > 700. && button("Objects tour", Rect::new(16., y + 120., 192., 30.), false) {
+                self.finish_drag();
+                self.editor.begin();
+                self.editor.level = Level::from_json(include_str!("../levels/objects-tour.json"))
+                    .expect("Validated object tour");
+                self.editor.selection = None;
+                let _ = self.editor.commit();
+                self.editor.camera = self.editor.level.spawn + vec2(100., -80.);
+                self.status = "Objects tour loaded. Undo restores your level; Tab to play.".into();
+            }
             if h > 640. {
                 label("Wheel: zoom / MMB: pan", 20., h - 67., 14., MUTED);
             }
         } else {
             label("Move        A / D", 20., TOP + 60., 19., PAPER);
             label("Jump         Space", 20., TOP + 92., 19., PAPER);
-            label("Restart      R", 20., TOP + 124., 19., PAPER);
-            label("Edit           Tab", 20., TOP + 156., 19., PAPER);
+            label("Bark          E", 20., TOP + 124., 19., PAPER);
+            label("R: restart / Tab: edit", 20., TOP + 156., 17., PAPER);
             let g = self.game.as_ref().unwrap();
             let collected = g.collected.iter().filter(|v| **v).count();
             label(
@@ -584,8 +747,30 @@ impl App {
                 19.,
                 ACCENT,
             );
-            label("Collect every treat,", 20., TOP + 255., 16., MUTED);
-            label("then find the home flag.", 20., TOP + 278., 16., MUTED);
+            let (rescued, total) = g.rescued();
+            label(
+                &if total > 0 {
+                    format!("DUCKLINGS    {rescued} / {total}")
+                } else {
+                    "Collect every treat,".into()
+                },
+                20.,
+                TOP + 255.,
+                16.,
+                MUTED,
+            );
+            label(
+                if g.has_key() {
+                    "KEY FOUND"
+                } else {
+                    "E: calm nearby enemies"
+                },
+                20.,
+                TOP + 310.,
+                16.,
+                ACCENT,
+            );
+            label("then find the doghouse.", 20., TOP + 278., 16., MUTED);
             if g.won {
                 label("HOME AT LAST!", 20., TOP + 340., 23., ACCENT);
                 label("R to explore again", 20., TOP + 368., 16., PAPER);
@@ -629,6 +814,33 @@ impl App {
         if play {
             label("The document is safe.", x, y, 17., PAPER);
             label("Stop to keep editing.", x, y + 27., 17., MUTED);
+            if let Some(game) = &self.game {
+                if let Some(sign) = game.level.objects.iter().find(|o| {
+                    o.kind == ObjectKind::Sign && game.position.distance(o.position) < 180.
+                }) {
+                    label("NEARBY SIGN", x, y + 80., 14., ACCENT);
+                    for (i, line) in sign.text.chars().collect::<Vec<_>>().chunks(23).enumerate() {
+                        label(
+                            &line.iter().collect::<String>(),
+                            x,
+                            y + 110. + i as f32 * 23.,
+                            16.,
+                            PAPER,
+                        );
+                    }
+                }
+                label(
+                    if game.checkpoint.is_some() {
+                        "Checkpoint reached"
+                    } else {
+                        "No checkpoint yet"
+                    },
+                    x,
+                    y + 330.,
+                    16.,
+                    MUTED,
+                );
+            }
             return;
         }
         match self.editor.selection {
@@ -732,6 +944,7 @@ impl App {
                     self.delete_selected();
                 }
             }
+            Some(Selection::Object(id)) => self.object_inspector(id, x, y),
             Some(selected) => {
                 label(
                     match selected {
@@ -775,4 +988,174 @@ impl App {
             }
         }
     }
+    fn sign_input(&mut self) {
+        let Some(Selection::Object(id)) = self.editor.selection else {
+            self.editing_sign = false;
+            return;
+        };
+        if is_key_pressed(KeyCode::Escape) {
+            self.editor.cancel();
+            self.editing_sign = false;
+            return;
+        }
+        if is_key_pressed(KeyCode::Enter) {
+            self.finish_drag();
+            self.editing_sign = false;
+            return;
+        }
+        if let Some(o) = self.editor.level.objects.iter_mut().find(|o| o.id == id) {
+            if is_key_pressed(KeyCode::Backspace) {
+                o.text.pop();
+            }
+            while let Some(c) = get_char_pressed() {
+                if !c.is_control() && o.text.len() + c.len_utf8() <= 160 {
+                    o.text.push(c);
+                }
+            }
+        }
+    }
+    fn object_inspector(&mut self, id: u32, x: f32, y: f32) {
+        let Some(object) = self
+            .editor
+            .level
+            .objects
+            .iter()
+            .find(|o| o.id == id)
+            .cloned()
+        else {
+            return;
+        };
+        label(object.kind.name(), x, y, 21., PAPER);
+        label(&format!("Object #{id}"), x, y + 25., 14., MUTED);
+        if self.editing_sign {
+            label("Type your sign text.", x, y + 64., 16., ACCENT);
+            label("Enter: done / Esc: cancel", x, y + 90., 14., MUTED);
+            for (i, line) in object
+                .text
+                .chars()
+                .collect::<Vec<_>>()
+                .chunks(23)
+                .enumerate()
+            {
+                label(
+                    &line.iter().collect::<String>(),
+                    x,
+                    y + 125. + i as f32 * 22.,
+                    15.,
+                    PAPER,
+                );
+            }
+            return;
+        }
+        let mut edited = object.clone();
+        let rows = if object.kind.enemy() {
+            vec![("Patrol", object.travel.x), ("Speed", object.speed)]
+        } else if matches!(
+            object.kind,
+            ObjectKind::MovingLog | ObjectKind::LeafLift | ObjectKind::FlowerBridge
+        ) {
+            vec![
+                ("Width", object.size.x),
+                ("Travel X", object.travel.x),
+                ("Travel Y", object.travel.y),
+                ("Period", object.period),
+            ]
+        } else if object.kind.platform()
+            || matches!(
+                object.kind,
+                ObjectKind::Gate | ObjectKind::Water | ObjectKind::Waterfall
+            )
+        {
+            vec![("Width", object.size.x), ("Height", object.size.y)]
+        } else {
+            vec![]
+        };
+        let rows: Vec<_> = rows
+            .into_iter()
+            .filter(|(name, _)| object.kind != ObjectKind::FlowerBridge || *name != "Period")
+            .collect();
+        for (i, (name, value)) in rows.iter().enumerate() {
+            let row = y + 62. + i as f32 * 44.;
+            label(&format!("{name} {value:.0}"), x, row + 18., 16., PAPER);
+            let less = button("-", Rect::new(x + 120., row, 30., 26.), false);
+            let more = button("+", Rect::new(x + 156., row, 30., 26.), false);
+            if less || more {
+                let delta = if more { 1. } else { -1. };
+                match *name {
+                    "Width" => edited.size.x = (value + 16. * delta).clamp(8., 2048.),
+                    "Height" => edited.size.y = (value + 16. * delta).clamp(8., 2048.),
+                    "Patrol" => edited.travel.x = (value + 16. * delta).clamp(0., 2048.),
+                    "Speed" => edited.speed = (value + 10. * delta).clamp(0., 400.),
+                    "Travel X" => edited.travel.x = (value + 16. * delta).clamp(-2048., 2048.),
+                    "Travel Y" => edited.travel.y = (value + 16. * delta).clamp(-2048., 2048.),
+                    "Period" => edited.period = (value + delta * 0.5).clamp(1., 60.),
+                    _ => {}
+                }
+            }
+        }
+        if edited != object {
+            self.editor.begin();
+            *self
+                .editor
+                .level
+                .objects
+                .iter_mut()
+                .find(|o| o.id == id)
+                .unwrap() = edited;
+            if let Err(error) = self.editor.commit() {
+                self.status = error;
+            }
+        }
+        let row = y + 70. + rows.len() as f32 * 44.;
+        if button("Duplicate", Rect::new(x - 2., row, 192., 28.), false) {
+            self.editor.duplicate_selection();
+        }
+        if button(
+            "Delete [Del]",
+            Rect::new(x - 2., row + 34., 192., 28.),
+            false,
+        ) {
+            self.delete_selected();
+        }
+        if object.kind == ObjectKind::Sign
+            && button(
+                "Edit sign text",
+                Rect::new(x - 2., row + 68., 192., 28.),
+                false,
+            )
+        {
+            self.editor.begin();
+            self.editing_sign = true;
+        }
+        let hint = match object.kind {
+            ObjectKind::FlowerBridge => "Bark near bell to bloom.",
+            ObjectKind::Gate => "Collect a key to open.",
+            ObjectKind::Checkpoint => "Touch while grounded.",
+            ObjectKind::Water => "Drag squares to resize.",
+            ObjectKind::Waterfall => "Scenery; add water below.",
+            ObjectKind::LeafLift | ObjectKind::MovingLog => "Drag gold end to set travel.",
+            ObjectKind::Mushroom => "Land on cap to bounce.",
+            ObjectKind::Duckling => "Rescue all to reach home.",
+            ObjectKind::SinkingStone => "Warns, sinks, then rises.",
+            k if k.enemy() => "E: bark to calm nearby.",
+            _ => "Drag to reposition.",
+        };
+        label(hint, x, row + 112., 14., MUTED);
+        if !object.handles().is_empty() {
+            label("Squares: size / N: snap", x, row + 134., 14., MUTED);
+        }
+    }
+}
+
+/// A click keeps useful defaults; dragging authors a rectangle in either direction.
+fn water_shape(id: u32, kind: ObjectKind, start: Vec2, end: Vec2) -> Object {
+    let mut object = Object::new(id, kind, start);
+    if start.distance(end) >= 8. {
+        let lo = start.min(end);
+        object.size = (end - start)
+            .abs()
+            .clamp(Vec2::splat(8.), Vec2::splat(2048.));
+        object.position = lo + vec2(object.size.x * 0.5, 0.);
+    }
+    object
 }

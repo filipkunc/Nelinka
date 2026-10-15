@@ -30,7 +30,7 @@ const key = 'nelinka-workshop-level-v2';
       await page.mouse.up();await settle();
     };
     await page.locator('#glcanvas').focus();await settle();
-    const original = await save(); assert.equal(original.version,2);
+    const original = await save(); assert.equal(original.version,4);
 
     // A dragged block is one editable surface and one undo transaction.
     await press('b'); await drag([500,260],[630,260]);

@@ -109,6 +109,7 @@ fn whole_stroke_is_one_undo_and_play_is_isolated() {
         Input {
             direction: 1.,
             jump: true,
+            bark: false,
         },
     );
     assert_eq!(e.level, edited);
@@ -176,6 +177,7 @@ fn floor_walls_and_ceiling_are_solid() {
         Input {
             direction: 1.,
             jump: false,
+            bark: false,
         },
     );
     assert!(g.grounded);
@@ -189,6 +191,7 @@ fn floor_walls_and_ceiling_are_solid() {
         g.step(Input {
             direction: 0.,
             jump: true,
+            bark: false,
         });
         min_y = min_y.min(g.position.y);
     }
@@ -207,10 +210,12 @@ fn jumps_have_variable_height_and_no_air_jump() {
         high.step(Input {
             direction: 0.,
             jump: true,
+            bark: false,
         });
         low.step(Input {
             direction: 0.,
             jump: i < 4,
+            bark: false,
         });
         high_y = high_y.min(high.position.y);
         low_y = low_y.min(low.position.y);
@@ -230,6 +235,7 @@ fn walk_up_and_down_joined_slopes() {
         g.step(Input {
             direction: 1.,
             jump: false,
+            bark: false,
         });
         top = top.min(g.feet().y);
     }
@@ -255,6 +261,7 @@ fn one_way_platform_allows_jump_through_then_landing() {
         g.step(Input {
             direction: 0.,
             jump: true,
+            bark: false,
         });
         min = min.min(g.feet().y);
     }
@@ -271,6 +278,7 @@ fn replay_is_repeatable_and_restart_restores_snapshot() {
         let input = Input {
             direction: 1.,
             jump: i % 90 < 35,
+            bark: false,
         };
         a.step(input);
         b.step(input);
@@ -294,12 +302,14 @@ fn gait_tracks_ground_travel_and_pauses_in_air_and_at_walls() {
         Input {
             direction: 1.,
             jump: false,
+            bark: false,
         },
     );
     assert!((game.distance - (game.position.x - start)).abs() < 0.01);
     game.step(Input {
         direction: 1.,
         jump: true,
+        bark: false,
     });
     assert!(!game.grounded);
     let phase = game.distance;
@@ -309,6 +319,7 @@ fn gait_tracks_ground_travel_and_pauses_in_air_and_at_walls() {
         Input {
             direction: 1.,
             jump: true,
+            bark: false,
         },
     );
     assert!(!game.grounded);
@@ -329,6 +340,7 @@ fn gait_tracks_ground_travel_and_pauses_in_air_and_at_walls() {
         Input {
             direction: 1.,
             jump: false,
+            bark: false,
         },
     );
     let phase = game.distance;
@@ -338,6 +350,7 @@ fn gait_tracks_ground_travel_and_pauses_in_air_and_at_walls() {
         Input {
             direction: 1.,
             jump: false,
+            bark: false,
         },
     );
     assert!(
@@ -404,6 +417,7 @@ fn slopes_keep_speed_and_contact_across_seams_in_both_directions() {
                 game.step(Input {
                     direction,
                     jump: false,
+                    bark: false,
                 });
                 assert!(
                     game.grounded,
@@ -577,7 +591,7 @@ fn level_format_has_one_terrain_collection_and_rejects_the_prototype() {
     let level = Level::demo();
     let json = level.to_json().unwrap();
     let value: serde_json::Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(value["version"], 2);
+    assert_eq!(value["version"], VERSION);
     assert!(value.get("surfaces").is_some());
     assert!(value.get("tiles").is_none());
     assert!(value.get("platforms").is_none());

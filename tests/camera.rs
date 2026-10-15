@@ -23,6 +23,7 @@ fn releasing_horizontal_input_during_a_fall_does_not_slide_the_dog_back() {
             let input = Input {
                 direction: if (frame as f32) < fps * 0.45 { 1. } else { 0. },
                 jump: false,
+                bark: false,
             };
             accumulator += elapsed;
             let before = game.position;
@@ -60,6 +61,7 @@ fn pit_respawn_resets_the_view_in_the_same_render_frame() {
         let input = Input {
             direction: if frame < 27 { 1. } else { 0. },
             jump: false,
+            bark: false,
         };
         // Several simulation steps may follow the respawn before presentation.
         for _ in 0..4 {

@@ -1,7 +1,10 @@
 mod app;
+mod effects;
+mod object_render;
 mod render;
 mod scenery;
 mod storage;
+mod water;
 use macroquad::prelude::*;
 
 fn window() -> Conf {

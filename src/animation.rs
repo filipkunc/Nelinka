@@ -18,10 +18,10 @@ pub fn walk_pose(distance: f32) -> WalkPose {
     WalkPose {
         crop: [
             (frame % 4) as f32 * 384.,
-            if frame < 4 { 200. } else { 642. },
+            if frame < 4 { 200. } else { 643. },
             384.,
-            224.,
+            228.,
         ],
-        size: [384. * WALK_SCALE, 224. * WALK_SCALE],
+        size: [384. * WALK_SCALE, 228. * WALK_SCALE],
     }
 }

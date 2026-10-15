@@ -1,0 +1,565 @@
+{
+  "version": 4,
+  "name": "Objects tour \u2014 bark, bounce and rescue",
+  "spawn": [
+    100,
+    448
+  ],
+  "exit": [
+    3140,
+    448
+  ],
+  "surfaces": [
+    {
+      "id": 0,
+      "a": [
+        -256,
+        448
+      ],
+      "b": [
+        1050,
+        448
+      ],
+      "depth": 650,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 1,
+      "a": [
+        1510,
+        448
+      ],
+      "b": [
+        2200,
+        448
+      ],
+      "depth": 650,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 2,
+      "a": [
+        2640,
+        448
+      ],
+      "b": [
+        3300,
+        448
+      ],
+      "depth": 650,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 3,
+      "a": [
+        1670,
+        210
+      ],
+      "b": [
+        1880,
+        210
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    }
+  ],
+  "treats": [
+    {
+      "id": 200,
+      "position": [
+        300,
+        415
+      ]
+    },
+    {
+      "id": 201,
+      "position": [
+        1000,
+        415
+      ]
+    },
+    {
+      "id": 202,
+      "position": [
+        1310,
+        390
+      ]
+    },
+    {
+      "id": 203,
+      "position": [
+        1790,
+        150
+      ]
+    },
+    {
+      "id": 204,
+      "position": [
+        2770,
+        415
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": 100,
+      "kind": "water",
+      "position": [
+        1280,
+        470
+      ],
+      "size": [
+        460,
+        160
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 101,
+      "kind": "water",
+      "position": [
+        2420,
+        470
+      ],
+      "size": [
+        440,
+        160
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 102,
+      "kind": "sign",
+      "position": [
+        200,
+        448
+      ],
+      "size": [
+        144,
+        70
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "E: bark to calm friends"
+    },
+    {
+      "id": 103,
+      "kind": "hedgehog",
+      "position": [
+        460,
+        448
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        60,
+        0
+      ],
+      "period": 6.5,
+      "speed": 46,
+      "text": ""
+    },
+    {
+      "id": 104,
+      "kind": "duckling",
+      "position": [
+        630,
+        420
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 105,
+      "kind": "frog",
+      "position": [
+        780,
+        448
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        65,
+        0
+      ],
+      "period": 6.5,
+      "speed": 130,
+      "text": ""
+    },
+    {
+      "id": 106,
+      "kind": "checkpoint",
+      "position": [
+        950,
+        448
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 107,
+      "kind": "moving_log",
+      "position": [
+        1120,
+        448
+      ],
+      "size": [
+        150,
+        48
+      ],
+      "travel": [
+        40,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 108,
+      "kind": "sinking_stone",
+      "position": [
+        1310,
+        430
+      ],
+      "size": [
+        125,
+        24
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 109,
+      "kind": "stone",
+      "position": [
+        1460,
+        428
+      ],
+      "size": [
+        125,
+        24
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 110,
+      "kind": "mushroom",
+      "position": [
+        1570,
+        390
+      ],
+      "size": [
+        90,
+        24
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 111,
+      "kind": "secret",
+      "position": [
+        1570,
+        140
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 112,
+      "kind": "checkpoint",
+      "position": [
+        1615,
+        448
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 113,
+      "kind": "leaf_lift",
+      "position": [
+        1730,
+        448
+      ],
+      "size": [
+        165,
+        18
+      ],
+      "travel": [
+        0,
+        -238
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 114,
+      "kind": "duckling",
+      "position": [
+        1790,
+        180
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 115,
+      "kind": "key",
+      "position": [
+        1850,
+        180
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 116,
+      "kind": "bee",
+      "position": [
+        1960,
+        365
+      ],
+      "size": [
+        36,
+        28
+      ],
+      "travel": [
+        60,
+        0
+      ],
+      "period": 6.5,
+      "speed": 85,
+      "text": ""
+    },
+    {
+      "id": 117,
+      "kind": "sign",
+      "position": [
+        2030,
+        448
+      ],
+      "size": [
+        144,
+        70
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "Bark near the flower!"
+    },
+    {
+      "id": 118,
+      "kind": "checkpoint",
+      "position": [
+        2120,
+        448
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 119,
+      "kind": "flower_bridge",
+      "position": [
+        2140,
+        387
+      ],
+      "size": [
+        110,
+        18
+      ],
+      "travel": [
+        150,
+        -10
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 120,
+      "kind": "checkpoint",
+      "position": [
+        2720,
+        448
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 121,
+      "kind": "duckling",
+      "position": [
+        2820,
+        420
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 122,
+      "kind": "gate",
+      "position": [
+        2960,
+        228
+      ],
+      "size": [
+        42,
+        220
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 205,
+      "kind": "waterfall",
+      "position": [
+        2420,
+        130
+      ],
+      "size": [
+        92,
+        340
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    }
+  ]
+}

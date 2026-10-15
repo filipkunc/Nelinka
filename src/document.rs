@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 pub const TILE: f32 = 64.; // editor grid spacing, not a separate terrain representation
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 4;
 pub const MAX_DEPTH: f32 = 4096.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +51,7 @@ pub struct Level {
     pub exit: Vec2,
     pub surfaces: Vec<Surface>,
     pub treats: Vec<Treat>,
+    pub objects: Vec<crate::objects::Object>,
 }
 fn valid_point(p: Vec2) -> bool {
     p.is_finite() && p.abs().max_element() <= 100_000.
@@ -60,7 +61,32 @@ impl Level {
         if json.len() > 4_000_000 {
             return Err("Level exceeds 4 MB".into());
         }
-        let level: Self = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let mut value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        // Version 2 had only terrain and treats. Keep its IDs and win condition.
+        if value.get("version").and_then(|v| v.as_u64()) == Some(2) {
+            let map = value.as_object_mut().ok_or("Expected a level object")?;
+            if map.contains_key("objects") {
+                return Err("Version 2 cannot contain objects".into());
+            }
+            map.insert("version".into(), VERSION.into());
+            map.insert("objects".into(), serde_json::json!([]));
+        }
+        // Version 4 introduces waterfalls and a thicker default log. Custom
+        // dimensions, anchors, motion and stable IDs are preserved.
+        if value.get("version").and_then(|v| v.as_u64()) == Some(3) {
+            if let Some(objects) = value.get_mut("objects").and_then(|v| v.as_array_mut()) {
+                for object in objects {
+                    if object["kind"] == "waterfall" {
+                        return Err("Waterfalls require version 4".into());
+                    }
+                    if object["kind"] == "moving_log" && object["size"][1].as_f64() == Some(24.) {
+                        object["size"][1] = 48.into();
+                    }
+                }
+            }
+            value["version"] = VERSION.into();
+        }
+        let level: Self = serde_json::from_value(value).map_err(|e| e.to_string())?;
         level.validate()?;
         Ok(level)
     }
@@ -78,7 +104,7 @@ impl Level {
         if self.name.len() > 200 || !valid_point(self.spawn) || !valid_point(self.exit) {
             return Err("Invalid name, spawn or exit".into());
         }
-        if self.surfaces.len() > 4000 || self.treats.len() > 1000 {
+        if self.surfaces.len() > 4000 || self.treats.len() > 1000 || self.objects.len() > 1000 {
             return Err("Level object limit exceeded".into());
         }
         let mut ids = HashSet::new();
@@ -101,6 +127,11 @@ impl Level {
                 return Err("Invalid treat or duplicate object ID".into());
             }
         }
+        for object in &self.objects {
+            if !object.validate() || !ids.insert(object.id) {
+                return Err("Invalid object settings or duplicate object ID".into());
+            }
+        }
         Ok(())
     }
     pub fn next_id(&self) -> u32 {
@@ -108,6 +139,7 @@ impl Level {
             .find(|id| {
                 !self.surfaces.iter().any(|s| s.id == *id)
                     && !self.treats.iter().any(|t| t.id == *id)
+                    && !self.objects.iter().any(|o| o.id == *id)
             })
             .expect("Object count is bounded")
     }
@@ -209,6 +241,7 @@ impl Level {
             exit: vec2(1800., 448.),
             surfaces,
             treats,
+            objects: vec![],
         }
     }
 }

@@ -49,6 +49,9 @@ struct TextureMapping {
 
 pub struct Renderer {
     scenery: Scenery,
+    object_art: crate::object_render::ObjectArt,
+    water: crate::water::WaterRenderer,
+    effects: crate::effects::Effects,
     actions: Texture2D,
     walk: Texture2D,
 }
@@ -69,13 +72,17 @@ impl Renderer {
             Some(ImageFormat::Png),
         );
         let walk = Texture2D::from_file_with_format(
-            include_bytes!("../assets/nelinka-walk-v2.png"),
+            include_bytes!("../assets/nelinka-walk-v3.png"),
             Some(ImageFormat::Png),
         );
         actions.set_filter(FilterMode::Linear);
         walk.set_filter(FilterMode::Linear);
+        let object_art = crate::object_render::ObjectArt::new(scenery.terrain.clone());
         Self {
             scenery,
+            object_art,
+            water: crate::water::WaterRenderer::new(),
+            effects: crate::effects::Effects::default(),
             actions,
             walk,
         }
@@ -124,7 +131,7 @@ impl Renderer {
         }
     }
     pub fn scene(
-        &self,
+        &mut self,
         level: &Level,
         view: View,
         game: Option<(&Game, RenderPose)>,
@@ -133,7 +140,8 @@ impl Renderer {
         collisions: bool,
     ) {
         self.scenery.background(view);
-        let time = game.map_or(0., |(_, pose)| pose.time);
+        let time = game.map_or(get_time() as f32, |(_, pose)| pose.time);
+        self.effects.update(game.map(|(g, _)| g));
         let polygons: Vec<_> = level.surfaces.iter().map(Polygon::from_surface).collect();
         if grid {
             let lo = view.world(vec2(PANEL, TOP));
@@ -198,34 +206,59 @@ impl Renderer {
                 }
             }
         }
+        for (i, object) in level.objects.iter().enumerate() {
+            if matches!(
+                object.kind,
+                nelinka::objects::ObjectKind::Water | nelinka::objects::ObjectKind::Waterfall
+            ) {
+                continue;
+            }
+            let mut state = game.map(|(g, _)| g.objects[i].clone());
+            if let Some(s) = &mut state {
+                let (g, pose) = game.unwrap();
+                let alpha = ((pose.time - (g.time - nelinka::simulation::DT))
+                    / nelinka::simulation::DT)
+                    .clamp(0., 1.);
+                s.gait_distance -= (s.position.x - s.previous.x).abs() * (1. - alpha);
+                s.position = s.previous.lerp(s.position, alpha);
+                if object.kind == nelinka::objects::ObjectKind::Checkpoint {
+                    s.activated = g.checkpoint == Some(object.id);
+                }
+            }
+            self.object_art
+                .draw(object, state.as_ref(), view, time, collisions);
+        }
+        // Water samples the painted scene already drawn, including platforms.
+        for object in level.objects.iter().filter(|o| {
+            matches!(
+                o.kind,
+                nelinka::objects::ObjectKind::Water | nelinka::objects::ObjectKind::Waterfall
+            )
+        }) {
+            self.water.draw(object, view, time, &self.effects.ripples);
+            if collisions {
+                self.object_art.outline(object, object.position, view);
+            }
+        }
         for (i, t) in level.treats.iter().enumerate() {
             if game.is_some_and(|(g, _)| g.collected[i]) {
                 continue;
             }
             let bob = game.map_or(0., |(_, pose)| (pose.time * 3. + i as f32).sin() * 4.);
-            let p = view.screen(t.position + vec2(0., bob));
-            draw_circle(p.x, p.y, 13. * view.zoom, Color::from_hex(0xe2a947));
-            draw_circle_lines(
-                p.x,
-                p.y,
-                10. * view.zoom,
-                2. * view.zoom,
-                Color::from_hex(0xffe3a4),
-            );
-            draw_circle(
-                p.x - 3. * view.zoom,
-                p.y - 4. * view.zoom,
-                2. * view.zoom,
-                WHITE,
-            );
+            self.object_art
+                .treat(t.position + vec2(0., bob), view, time);
         }
-        self.flag(level.exit, view, Color::from_hex(0xce7961), "HOME");
-        if let Some((_, pose)) = game {
+        self.object_art.home(level.exit, view);
+        if let Some((g, pose)) = game {
+            if g.bark > 0. {
+                crate::effects::bark(pose.position, pose.facing, g.bark, view);
+            }
             self.puppy(pose.feet, view, Some(&pose));
         } else {
             self.flag(level.spawn, view, Color::from_hex(0x467f75), "START");
             self.puppy(level.spawn, view, None);
         }
+        self.effects.draw(view, time);
         if collisions {
             for p in &polygons {
                 for (a, b) in p.points.iter().zip(p.points.iter().cycle().skip(1)) {
@@ -254,9 +287,54 @@ impl Renderer {
                     .find(|p| p.id == id)
                     .map(|p| vec![p.position])
                     .unwrap_or_default(),
+                Selection::Object(id) => level
+                    .objects
+                    .iter()
+                    .find(|o| o.id == id)
+                    .map(|o| vec![o.position])
+                    .unwrap_or_default(),
                 Selection::Spawn => vec![level.spawn],
                 Selection::Exit => vec![level.exit],
             };
+            if let Selection::Object(id) = selected
+                && let Some(o) = level.objects.iter().find(|o| o.id == id)
+            {
+                self.object_art.outline(o, o.position, view);
+                for (handle, position) in o.handles() {
+                    let p = view.screen(position);
+                    let travel = handle == nelinka::objects::ObjectHandle::Travel;
+                    if travel {
+                        let a = view.screen(o.position);
+                        draw_line(a.x, a.y, p.x, p.y, 2., ACCENT);
+                        label("Travel end", p.x + 12., p.y - 12., 16., INK);
+                        draw_circle(p.x, p.y, 9., INK);
+                        draw_circle(p.x, p.y, 6., ACCENT);
+                        if o.kind == nelinka::objects::ObjectKind::LeafLift {
+                            self.object_art.outline(o, position, view);
+                        }
+                    } else {
+                        draw_rectangle(p.x - 7., p.y - 7., 14., 14., INK);
+                        draw_rectangle(p.x - 4., p.y - 4., 8., 8., PAPER);
+                    }
+                }
+                if o.kind.enemy()
+                    || matches!(
+                        o.kind,
+                        nelinka::objects::ObjectKind::MovingLog
+                            | nelinka::objects::ObjectKind::LeafLift
+                    )
+                {
+                    let a = view.screen(if o.kind == nelinka::objects::ObjectKind::LeafLift {
+                        o.position
+                    } else {
+                        o.position - o.travel
+                    });
+                    let b = view.screen(o.position + o.travel);
+                    draw_line(a.x, a.y, b.x, b.y, 1.5, ACCENT);
+                    draw_circle_lines(a.x, a.y, 5., 1., INK);
+                    draw_circle_lines(b.x, b.y, 5., 1., INK);
+                }
+            }
             if let Selection::Surface(id) = selected
                 && let Some(surface) = level.surfaces.iter().find(|s| s.id == id)
             {
@@ -289,6 +367,17 @@ impl Renderer {
                     draw_circle(p.x, p.y, 4., ACCENT);
                 }
             }
+        }
+    }
+    pub fn object_preview(&self, object: &nelinka::objects::Object, view: View) {
+        if matches!(
+            object.kind,
+            nelinka::objects::ObjectKind::Water | nelinka::objects::ObjectKind::Waterfall
+        ) {
+            self.water.draw(object, view, get_time() as f32, &[]);
+        } else {
+            self.object_art
+                .draw(object, None, view, get_time() as f32, false);
         }
     }
     fn flag(&self, position: Vec2, view: View, color: Color, label: &str) {

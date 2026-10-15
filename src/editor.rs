@@ -1,6 +1,8 @@
+use crate::objects::ObjectHandle;
 use crate::{
     document::{Level, MAX_DEPTH, Material, Surface},
     geometry::Polygon,
+    objects::{Object, ObjectKind},
 };
 use glam::{Vec2, vec2};
 
@@ -8,6 +10,7 @@ use glam::{Vec2, vec2};
 pub enum Selection {
     Surface(u32),
     Treat(u32),
+    Object(u32),
     Spawn,
     Exit,
 }
@@ -19,6 +22,7 @@ pub enum Tool {
     RampUp,
     RampDown,
     Treat,
+    Object(ObjectKind),
     Spawn,
     Exit,
 }
@@ -203,8 +207,46 @@ impl Editor {
             }
         }
     }
+    pub fn object_handle_at(&self, p: Vec2, tolerance: f32) -> Option<ObjectHandle> {
+        let Selection::Object(id) = self.selection? else {
+            return None;
+        };
+        self.level
+            .objects
+            .iter()
+            .find(|o| o.id == id)?
+            .handles()
+            .into_iter()
+            .rev()
+            .find(|(_, h)| h.distance(p) <= tolerance)
+            .map(|(h, _)| h)
+    }
+    pub fn resize_object(&mut self, original: &Object, handle: ObjectHandle, delta: Vec2) {
+        let Some(o) = self.level.objects.iter_mut().find(|o| o.id == original.id) else {
+            return;
+        };
+        *o = original.clone();
+        use ObjectHandle::*;
+        match handle {
+            Left => {
+                o.size.x = (original.size.x - delta.x).clamp(8., 2048.);
+                o.position.x += (original.size.x - o.size.x) * 0.5;
+            }
+            Right | Corner => {
+                o.size.x = (original.size.x + delta.x).clamp(8., 2048.);
+                o.position.x += (o.size.x - original.size.x) * 0.5;
+                if handle == Corner {
+                    o.size.y = (original.size.y + delta.y).clamp(8., 2048.);
+                }
+            }
+            Depth => o.size.y = (original.size.y + delta.y).clamp(8., 2048.),
+            Travel => {
+                o.travel = (original.travel + delta).clamp(Vec2::splat(-2048.), Vec2::splat(2048.))
+            }
+        }
+    }
     pub fn pick(&self, p: Vec2, tolerance: f32) -> Option<Selection> {
-        if self.handle_at(p, tolerance).is_some() {
+        if self.handle_at(p, tolerance).is_some() || self.object_handle_at(p, tolerance).is_some() {
             return self.selection;
         }
 
@@ -217,6 +259,11 @@ impl Editor {
         for t in self.level.treats.iter().rev() {
             if p.distance(t.position) < 13. + tolerance {
                 return Some(Selection::Treat(t.id));
+            }
+        }
+        for object in self.level.objects.iter().rev() {
+            if object.contains(p, tolerance) {
+                return Some(Selection::Object(object.id));
             }
         }
         for platform in self.level.surfaces.iter().rev() {
@@ -243,9 +290,13 @@ impl Editor {
         match hit {
             Some(Selection::Surface(id)) => self.level.surfaces.retain(|item| item.id != id),
             Some(Selection::Treat(id)) => self.level.treats.retain(|item| item.id != id),
+            Some(Selection::Object(id)) => self.level.objects.retain(|item| item.id != id),
             _ => {}
         }
-        if matches!(hit, Some(Selection::Surface(_) | Selection::Treat(_))) && self.selection == hit
+        if matches!(
+            hit,
+            Some(Selection::Surface(_) | Selection::Treat(_) | Selection::Object(_))
+        ) && self.selection == hit
         {
             self.selection = None;
         }
@@ -256,9 +307,17 @@ impl Editor {
         match self.selection {
             Some(Selection::Surface(id)) => self.level.surfaces.retain(|p| p.id != id),
             Some(Selection::Treat(id)) => self.level.treats.retain(|p| p.id != id),
+            Some(Selection::Object(id)) => self.level.objects.retain(|p| p.id != id),
             _ => {}
         }
         self.selection = None;
+        let _ = self.commit();
+    }
+    pub fn place_object(&mut self, kind: ObjectKind, position: Vec2) {
+        self.begin();
+        let id = self.level.next_id();
+        self.level.objects.push(Object::new(id, kind, position));
+        self.selection = Some(Selection::Object(id));
         let _ = self.commit();
     }
     pub fn duplicate_selection(&mut self) {
@@ -273,6 +332,15 @@ impl Editor {
                     p.b += Vec2::splat(32.);
                     self.level.surfaces.push(p);
                     self.selection = Some(Selection::Surface(id));
+                }
+            }
+            Some(Selection::Object(old)) => {
+                if let Some(object) = self.level.objects.iter().find(|o| o.id == old) {
+                    let mut object = object.clone();
+                    object.id = id;
+                    object.position += Vec2::splat(32.);
+                    self.level.objects.push(object);
+                    self.selection = Some(Selection::Object(id));
                 }
             }
             Some(Selection::Treat(old)) => {

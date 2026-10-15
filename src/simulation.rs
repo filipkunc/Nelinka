@@ -1,6 +1,7 @@
 use crate::{
     document::{Level, TILE},
     geometry::Polygon,
+    objects::{ObjectKind, ObjectState, SINK_CYCLE},
     presentation::RenderPose,
 };
 use glam::{Vec2, vec2};
@@ -14,6 +15,7 @@ const CELL: f32 = TILE * 4.;
 pub struct Input {
     pub direction: f32,
     pub jump: bool,
+    pub bark: bool,
 }
 
 pub struct World {
@@ -75,6 +77,14 @@ pub struct Game {
     /// Grounded travel only: the walk phase pauses in the air and against walls.
     pub distance: f32,
     pub collected: Vec<bool>,
+    pub objects: Vec<ObjectState>,
+    pub bark: f32,
+    pub invincible: f32,
+    pub checkpoint: Option<u32>,
+    initial_spawn: Vec2,
+    riding: Option<(usize, usize)>,
+    bark_cooldown: f32,
+    was_bark: bool,
     pub won: bool,
     pub time: f32,
     pub landing_age: f32,
@@ -100,6 +110,14 @@ impl Game {
             facing: 1.,
             distance: 0.,
             collected: vec![false; level.treats.len()],
+            objects: level.objects.iter().map(ObjectState::new).collect(),
+            bark: 0.,
+            invincible: 0.,
+            checkpoint: None,
+            initial_spawn: spawn,
+            riding: None,
+            bark_cooldown: 0.,
+            was_bark: false,
             won: false,
             time: 0.,
             landing_age: 10.,
@@ -114,11 +132,21 @@ impl Game {
         game
     }
     pub fn restart(&mut self) {
-        let feet = self.spawn + vec2(0., HALF.y);
+        let feet = self.initial_spawn + vec2(0., HALF.y);
         *self = Self::new(&self.level, Some(feet));
     }
     pub fn respawn(&mut self) {
         self.respawn_count += 1;
+        self.invincible = 2.;
+        self.riding = None;
+        self.bark = 0.;
+        for (object, state) in self.level.objects.iter().zip(&mut self.objects) {
+            if object.kind == ObjectKind::SinkingStone {
+                state.sinking_at = f32::NEG_INFINITY;
+                state.position = object.position;
+                state.previous = object.position;
+            }
+        }
         self.position = self.spawn;
         self.velocity = Vec2::ZERO;
         self.grounded = false;
@@ -138,12 +166,123 @@ impl Game {
     pub fn feet(&self) -> Vec2 {
         self.position + vec2(0., HALF.y)
     }
+    pub fn has_key(&self) -> bool {
+        self.level
+            .objects
+            .iter()
+            .zip(&self.objects)
+            .any(|(o, s)| o.kind == ObjectKind::Key && s.activated)
+    }
+    pub fn rescued(&self) -> (usize, usize) {
+        let ducks: Vec<_> = self
+            .level
+            .objects
+            .iter()
+            .zip(&self.objects)
+            .filter(|(o, _)| o.kind == ObjectKind::Duckling)
+            .collect();
+        (
+            ducks.iter().filter(|(_, s)| s.activated).count(),
+            ducks.len(),
+        )
+    }
+    pub fn objectives_complete(&self) -> bool {
+        let (rescued, total) = self.rescued();
+        // Rescue levels follow the original game: treats and secrets are optional.
+        // Existing terrain-only levels retain the collect-all-treats objective.
+        if total > 0 {
+            rescued == total
+        } else {
+            self.collected.iter().all(|v| *v)
+        }
+    }
+    fn interact(&mut self) {
+        use ObjectKind::*;
+        let mut hurt = false;
+        for (object, state) in self.level.objects.iter().zip(&mut self.objects) {
+            let near = self.position.distance(state.position) < 48.;
+            match object.kind {
+                Duckling | Key | Secret if near => state.activated = true,
+                Checkpoint if near && self.grounded => {
+                    if self.checkpoint != Some(object.id) {
+                        self.checkpoint = Some(object.id);
+                        self.spawn = object.position - vec2(0., HALF.y);
+                    }
+                }
+                FlowerBridge
+                    if self.bark > 0.
+                        && self.position.distance(object.position) < 145.
+                        && !state.activated =>
+                {
+                    state.activated = true;
+                    state.activated_at = self.time;
+                }
+                kind if kind.enemy() => {
+                    let d = self.position - (state.position - vec2(0., 20.));
+                    if self.bark > 0. && d.x.abs() < 155. && d.y.abs() < 90. {
+                        state.calm(object);
+                    }
+                    let (lo, hi) = object.bounds_at(state.position);
+                    if state.asleep == 0.
+                        && self.invincible == 0.
+                        && overlaps(self.position, HALF, lo, hi)
+                    {
+                        hurt = true;
+                    }
+                }
+                Water => {
+                    let (lo, hi) = object.bounds_at(object.position);
+                    if overlaps(self.position, HALF, lo + vec2(0., 12.), hi) {
+                        hurt = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if hurt {
+            self.respawn();
+        }
+    }
     pub fn step(&mut self, input: Input) {
         self.previous_pose = RenderPose::capture(self);
         if self.won {
             return;
         }
         self.time += DT;
+        self.bark = (self.bark - DT).max(0.);
+        self.bark_cooldown = (self.bark_cooldown - DT).max(0.);
+        self.invincible = (self.invincible - DT).max(0.);
+        if input.bark && !self.was_bark && self.bark_cooldown == 0. {
+            self.bark = 0.35;
+            self.bark_cooldown = 0.6;
+        }
+        self.was_bark = input.bark;
+        for (object, state) in self.level.objects.iter().zip(&mut self.objects) {
+            state.update(object, self.time, DT);
+        }
+        if self.grounded
+            && let Some((index, _)) = self.riding
+        {
+            let state = &self.objects[index];
+            if state.solid(self.level.objects[index].kind, self.time) {
+                self.position += state.position - state.previous;
+            }
+        }
+        // Shared polygons are also consumed by the renderer and editor picking.
+        let platforms: Vec<_> = self
+            .level
+            .objects
+            .iter()
+            .zip(&self.objects)
+            .enumerate()
+            .filter(|(_, (o, s))| s.solid(o.kind, self.time))
+            .flat_map(|(i, (o, s))| {
+                o.platform_positions(s.position)
+                    .into_iter()
+                    .enumerate()
+                    .map(move |(part, p)| (i, part, o.platform_polygon(p)))
+            })
+            .collect();
         self.landing_age += DT;
         let previously_grounded = self.grounded;
         self.coyote = if self.grounded {
@@ -179,12 +318,14 @@ impl Game {
         let old_position = self.position;
         let mut supported = previously_grounded && !jumped;
         let mut ground_index = None;
+        let mut object_ground = None;
         for _ in 0..steps {
             let before = self.position;
             self.position += self.velocity * DT / steps as f32;
             let candidates = self.world.nearby(self.position);
             self.grounded = false;
             ground_index = None;
+            object_ground = None;
 
             // Resolve walkable top surfaces vertically BEFORE side faces. A SAT
             // normal push on a 45-degree floor halves horizontal travel and lets
@@ -214,6 +355,53 @@ impl Game {
                     self.velocity.y = 0.;
                     self.grounded = true;
                     ground_index = Some(index);
+                }
+            }
+
+            if self.velocity.y >= 0. {
+                for (index, part, poly) in &platforms {
+                    let Some(y) = poly.support_y(self.position.x, HALF.x) else {
+                        continue;
+                    };
+                    let movement = self.objects[*index].position - self.objects[*index].previous;
+                    let old_y = y - movement.y;
+                    let was_riding = self.riding == Some((*index, *part)) && supported;
+                    if (before.y + HALF.y <= old_y + 0.1 || was_riding)
+                        && self.feet().y + if was_riding { 9. } else { 0. } >= y
+                        && (!self.grounded || y < self.feet().y)
+                    {
+                        self.position.y = y - HALF.y;
+                        self.velocity.y = 0.;
+                        self.grounded = true;
+                        ground_index = None;
+                        object_ground = Some((*index, *part));
+                    }
+                }
+            }
+
+            // Gates are solid authored rectangles until a key opens them.
+            let has_key = self.has_key();
+            for (o, state) in self.level.objects.iter().zip(&mut self.objects) {
+                if o.kind != ObjectKind::Gate || state.activated {
+                    continue;
+                }
+                let (lo, hi) = o.bounds_at(o.position);
+                if overlaps(self.position, HALF + Vec2::splat(1.), lo, hi) && has_key {
+                    state.activated = true;
+                } else {
+                    let mut poly = o.platform_polygon(o.position);
+                    poly.one_way = false;
+                    if let Some(push) = poly.separation(self.position, HALF) {
+                        self.position += push + push.normalize_or_zero() * 0.001;
+                        if push.x.abs() > push.y.abs() {
+                            self.velocity.x = 0.;
+                        } else {
+                            self.velocity.y = 0.;
+                            if push.y < 0. {
+                                self.grounded = true;
+                            }
+                        }
+                    }
                 }
             }
 
@@ -250,6 +438,22 @@ impl Game {
             }
             supported = self.grounded;
         }
+        self.riding = object_ground;
+        if let Some((index, _)) = object_ground {
+            let kind = self.level.objects[index].kind;
+            let state = &mut self.objects[index];
+            if kind == ObjectKind::SinkingStone && self.time - state.sinking_at >= SINK_CYCLE {
+                state.sinking_at = self.time;
+            }
+            if kind == ObjectKind::Mushroom {
+                self.velocity.y = -1030.;
+                self.grounded = false;
+                self.coyote = 0.;
+                self.jump_buffer = 0.;
+                self.riding = None;
+                state.spring_at = self.time;
+            }
+        }
         self.ground_visual_y = self.feet().y;
         let mut angle = 0.;
         if let Some(index) = ground_index {
@@ -272,8 +476,9 @@ impl Game {
                 self.collected[i] = true;
             }
         }
+        self.interact();
         if self.position.distance(self.level.exit - vec2(0., 24.)) < 48.
-            && self.collected.iter().all(|v| *v)
+            && self.objectives_complete()
         {
             self.won = true;
         }
@@ -281,4 +486,8 @@ impl Game {
             self.respawn();
         }
     }
+}
+
+fn overlaps(center: Vec2, half: Vec2, lo: Vec2, hi: Vec2) -> bool {
+    (center + half).cmpgt(lo).all() && (center - half).cmplt(hi).all()
 }
