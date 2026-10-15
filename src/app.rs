@@ -88,6 +88,7 @@ impl App {
     }
     fn view(&self) -> View {
         View {
+            fullscreen: false,
             center: if self.game.is_some() {
                 self.play_camera.center
             } else {

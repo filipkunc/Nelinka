@@ -6,3 +6,6 @@
 /tools/web-tests/node_modules/
 /level.*.tmp
 
+
+/campaign-progress.json
+/campaign-progress.json.tmp

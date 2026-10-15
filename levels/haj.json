@@ -1,0 +1,847 @@
+{
+  "version": 4,
+  "name": "Květinový háj",
+  "spawn": [
+    97.2,
+    448.0
+  ],
+  "exit": [
+    2736.0,
+    448.0
+  ],
+  "surfaces": [
+    {
+      "id": 1,
+      "a": [
+        -800,
+        448.0
+      ],
+      "b": [
+        1960.0,
+        448.0
+      ],
+      "depth": 2000,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 2,
+      "a": [
+        2224.0,
+        448.0
+      ],
+      "b": [
+        3680.0,
+        448.0
+      ],
+      "depth": 2000,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 3,
+      "a": [
+        216.0,
+        383.0
+      ],
+      "b": [
+        376.0,
+        383.0
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 4,
+      "a": [
+        424.0,
+        311.5
+      ],
+      "b": [
+        600.0,
+        311.5
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 5,
+      "a": [
+        648.0,
+        240.0
+      ],
+      "b": [
+        808.0,
+        240.0
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 6,
+      "a": [
+        1104.0,
+        272.5
+      ],
+      "b": [
+        1320.0,
+        272.5
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 7,
+      "a": [
+        1368.0,
+        272.5
+      ],
+      "b": [
+        1560.0,
+        272.5
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 8,
+      "a": [
+        2280.0,
+        379.75
+      ],
+      "b": [
+        2432.0,
+        379.75
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 9,
+      "a": [
+        2464.0,
+        305.0
+      ],
+      "b": [
+        2632.0,
+        305.0
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    }
+  ],
+  "treats": [
+    {
+      "id": 10,
+      "position": [
+        144.0,
+        421.35
+      ]
+    },
+    {
+      "id": 11,
+      "position": [
+        178.4,
+        421.35
+      ]
+    },
+    {
+      "id": 12,
+      "position": [
+        244.0,
+        360.25
+      ]
+    },
+    {
+      "id": 13,
+      "position": [
+        278.4,
+        360.25
+      ]
+    },
+    {
+      "id": 14,
+      "position": [
+        312.8,
+        360.25
+      ]
+    },
+    {
+      "id": 15,
+      "position": [
+        444.0,
+        288.75
+      ]
+    },
+    {
+      "id": 16,
+      "position": [
+        478.4,
+        288.75
+      ]
+    },
+    {
+      "id": 17,
+      "position": [
+        512.8,
+        288.75
+      ]
+    },
+    {
+      "id": 18,
+      "position": [
+        547.2,
+        288.75
+      ]
+    },
+    {
+      "id": 19,
+      "position": [
+        668.0,
+        217.25
+      ]
+    },
+    {
+      "id": 20,
+      "position": [
+        702.4,
+        217.25
+      ]
+    },
+    {
+      "id": 21,
+      "position": [
+        736.8,
+        217.25
+      ]
+    },
+    {
+      "id": 22,
+      "position": [
+        1116.0,
+        249.75
+      ]
+    },
+    {
+      "id": 23,
+      "position": [
+        1150.4,
+        249.75
+      ]
+    },
+    {
+      "id": 24,
+      "position": [
+        1184.8,
+        249.75
+      ]
+    },
+    {
+      "id": 25,
+      "position": [
+        1219.2,
+        249.75
+      ]
+    },
+    {
+      "id": 26,
+      "position": [
+        1253.6,
+        249.75
+      ]
+    },
+    {
+      "id": 27,
+      "position": [
+        1388.0,
+        249.75
+      ]
+    },
+    {
+      "id": 28,
+      "position": [
+        1422.4,
+        249.75
+      ]
+    },
+    {
+      "id": 29,
+      "position": [
+        1456.8,
+        249.75
+      ]
+    },
+    {
+      "id": 30,
+      "position": [
+        1491.2,
+        249.75
+      ]
+    },
+    {
+      "id": 31,
+      "position": [
+        1824.0,
+        421.35
+      ]
+    },
+    {
+      "id": 32,
+      "position": [
+        1858.4,
+        421.35
+      ]
+    },
+    {
+      "id": 33,
+      "position": [
+        1892.8,
+        421.35
+      ]
+    },
+    {
+      "id": 34,
+      "position": [
+        2016.0,
+        405.75
+      ]
+    },
+    {
+      "id": 35,
+      "position": [
+        2050.4,
+        405.75
+      ]
+    },
+    {
+      "id": 36,
+      "position": [
+        2152.0,
+        386.25
+      ]
+    },
+    {
+      "id": 37,
+      "position": [
+        2186.4,
+        386.25
+      ]
+    },
+    {
+      "id": 38,
+      "position": [
+        2296.0,
+        357.0
+      ]
+    },
+    {
+      "id": 39,
+      "position": [
+        2330.4,
+        357.0
+      ]
+    },
+    {
+      "id": 40,
+      "position": [
+        2364.8,
+        357.0
+      ]
+    },
+    {
+      "id": 41,
+      "position": [
+        2480.0,
+        282.25
+      ]
+    },
+    {
+      "id": 42,
+      "position": [
+        2514.4,
+        282.25
+      ]
+    },
+    {
+      "id": 43,
+      "position": [
+        2548.8,
+        282.25
+      ]
+    },
+    {
+      "id": 44,
+      "position": [
+        2583.2,
+        282.25
+      ]
+    },
+    {
+      "id": 45,
+      "position": [
+        2680.0,
+        421.35
+      ]
+    },
+    {
+      "id": 46,
+      "position": [
+        2714.4,
+        421.35
+      ]
+    },
+    {
+      "id": 47,
+      "position": [
+        2748.8,
+        421.35
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": 48,
+      "kind": "duckling",
+      "position": [
+        516.0,
+        295.25
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 49,
+      "kind": "duckling",
+      "position": [
+        1464.0,
+        256.25
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 50,
+      "kind": "duckling",
+      "position": [
+        2552.0,
+        288.75
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 51,
+      "kind": "mushroom",
+      "position": [
+        1052.0,
+        401.2
+      ],
+      "size": [
+        72.0,
+        24
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 52,
+      "kind": "key",
+      "position": [
+        1208.0,
+        249.75
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 53,
+      "kind": "secret",
+      "position": [
+        720.0,
+        215.95
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 54,
+      "kind": "gate",
+      "position": [
+        1720.8,
+        -59.0
+      ],
+      "size": [
+        33.6,
+        507
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 55,
+      "kind": "checkpoint",
+      "position": [
+        904.0,
+        448.0
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 56,
+      "kind": "checkpoint",
+      "position": [
+        1864.0,
+        448.0
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 57,
+      "kind": "checkpoint",
+      "position": [
+        2256.0,
+        448.0
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 58,
+      "kind": "sign",
+      "position": [
+        120.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "NAHORU PO VĚTVÍCH nahoru"
+    },
+    {
+      "id": 59,
+      "kind": "sign",
+      "position": [
+        600.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "ŽÁBA SE CHYSTÁ SKOČIT / PŘESKOČ JI NEBO ŠTĚKNI: E"
+    },
+    {
+      "id": 60,
+      "kind": "sign",
+      "position": [
+        936.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "HOP KE KLÍČI vpravo"
+    },
+    {
+      "id": 61,
+      "kind": "sign",
+      "position": [
+        1800.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "E: PROBUĎ KVĚTINY / ROZKVETOU V MOST PŘES VODU"
+    },
+    {
+      "id": 62,
+      "kind": "sign",
+      "position": [
+        2256.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "POSLEDNÍ KAMARÁD nahoru"
+    },
+    {
+      "id": 63,
+      "kind": "hedgehog",
+      "position": [
+        752.0,
+        448.0
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        56.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 36.800000000000004,
+      "text": ""
+    },
+    {
+      "id": 64,
+      "kind": "hedgehog",
+      "position": [
+        1636.0,
+        448.0
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        28.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 36.800000000000004,
+      "text": ""
+    },
+    {
+      "id": 65,
+      "kind": "frog",
+      "position": [
+        700.0,
+        448.0
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        92.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 104.0,
+      "text": ""
+    },
+    {
+      "id": 66,
+      "kind": "frog",
+      "position": [
+        1468.0,
+        272.5
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        60.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 104.0,
+      "text": ""
+    },
+    {
+      "id": 67,
+      "kind": "bee",
+      "position": [
+        512.0,
+        279.0
+      ],
+      "size": [
+        36,
+        28
+      ],
+      "travel": [
+        64.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 68.0,
+      "text": ""
+    },
+    {
+      "id": 68,
+      "kind": "hedgehog",
+      "position": [
+        2372.0,
+        448.0
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        44.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 48.0,
+      "text": ""
+    },
+    {
+      "id": 69,
+      "kind": "flower_bridge",
+      "position": [
+        1944.0,
+        378.5
+      ],
+      "size": [
+        88.0,
+        18
+      ],
+      "travel": [
+        138.0,
+        -19.5
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 70,
+      "kind": "water",
+      "position": [
+        2092.0,
+        464.9
+      ],
+      "size": [
+        264.0,
+        500
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    }
+  ]
+}

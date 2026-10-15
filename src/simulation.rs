@@ -131,6 +131,46 @@ impl Game {
         game.previous_pose = RenderPose::capture(&game);
         game
     }
+    pub fn restore_progress(
+        &mut self,
+        progress: &crate::campaign::RunProgress,
+    ) -> Result<(), String> {
+        if !progress.validate(&self.level) {
+            return Err("Progress does not match this level".into());
+        }
+        self.restart();
+        for (t, collected) in self.level.treats.iter().zip(&mut self.collected) {
+            *collected = progress.collected.contains(&t.id);
+        }
+        for (o, state) in self.level.objects.iter().zip(&mut self.objects) {
+            state.activated = progress.activated.contains(&o.id);
+            if state.activated {
+                state.activated_at = -1.;
+            }
+        }
+        if !self.has_key() {
+            for (o, s) in self.level.objects.iter().zip(&mut self.objects) {
+                if o.kind == ObjectKind::Gate {
+                    s.activated = false;
+                }
+            }
+        }
+        self.checkpoint = progress.checkpoint;
+        if let Some(id) = progress.checkpoint {
+            self.spawn = self
+                .level
+                .objects
+                .iter()
+                .find(|o| o.id == id)
+                .unwrap()
+                .position
+                - vec2(0., HALF.y);
+        }
+        self.respawn();
+        self.respawn_count = 0;
+        self.previous_pose = RenderPose::capture(self);
+        Ok(())
+    }
     pub fn restart(&mut self) {
         let feet = self.initial_spawn + vec2(0., HALF.y);
         *self = Self::new(&self.level, Some(feet));

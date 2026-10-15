@@ -49,3 +49,5 @@ No IronJump source or original commercial game assets were copied.
   registers fixed-size source windows to foot contact without resampling the
   images. Complete prompts and source outputs are retained in
   `MEADOW-CREATURE-WALKS-PROVENANCE.txt`.
+
+- `nelinka-bark.wav` retains the original website stock bark recording and CC0 attribution in `AUDIO.txt`.

@@ -1,6 +1,7 @@
 mod app;
 mod effects;
 mod object_render;
+mod player;
 mod render;
 mod scenery;
 mod storage;
@@ -25,6 +26,14 @@ async fn main() {
     let args: Vec<String> = std::env::args().collect();
     #[cfg(target_arch = "wasm32")]
     let args: Vec<String> = vec![];
+    if player::enabled() || args.iter().any(|a| a == "--campaign") {
+        let mut player = player::Player::new();
+        storage::ready();
+        loop {
+            player.frame();
+            next_frame().await;
+        }
+    }
     let mut app = app::App::new(args.iter().any(|a| a == "--play"));
     storage::ready();
     let screenshot = args

@@ -1,0 +1,942 @@
+{
+  "version": 4,
+  "name": "Houbové stráně",
+  "spawn": [
+    97.2,
+    448.0
+  ],
+  "exit": [
+    2896.0,
+    448.0
+  ],
+  "surfaces": [
+    {
+      "id": 1,
+      "a": [
+        -800,
+        448.0
+      ],
+      "b": [
+        1792.0,
+        448.0
+      ],
+      "depth": 2000,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 2,
+      "a": [
+        2000.0,
+        448.0
+      ],
+      "b": [
+        3840.0,
+        448.0
+      ],
+      "depth": 2000,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 3,
+      "a": [
+        384.0,
+        272.5
+      ],
+      "b": [
+        604.0,
+        272.5
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 4,
+      "a": [
+        648.0,
+        201.0
+      ],
+      "b": [
+        808.0,
+        201.0
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 5,
+      "a": [
+        1120.0,
+        266.0
+      ],
+      "b": [
+        1328.0,
+        266.0
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 6,
+      "a": [
+        1384.0,
+        266.0
+      ],
+      "b": [
+        1572.0,
+        266.0
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 8,
+      "a": [
+        2216.0,
+        272.5
+      ],
+      "b": [
+        2424.0,
+        272.5
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 9,
+      "a": [
+        2504.0,
+        272.5
+      ],
+      "b": [
+        2692.0,
+        272.5
+      ],
+      "depth": 24,
+      "material": "wood",
+      "one_way": true
+    }
+  ],
+  "treats": [
+    {
+      "id": 10,
+      "position": [
+        168.0,
+        421.35
+      ]
+    },
+    {
+      "id": 11,
+      "position": [
+        202.4,
+        421.35
+      ]
+    },
+    {
+      "id": 12,
+      "position": [
+        236.8,
+        421.35
+      ]
+    },
+    {
+      "id": 13,
+      "position": [
+        400.0,
+        249.75
+      ]
+    },
+    {
+      "id": 14,
+      "position": [
+        434.4,
+        249.75
+      ]
+    },
+    {
+      "id": 15,
+      "position": [
+        468.8,
+        249.75
+      ]
+    },
+    {
+      "id": 16,
+      "position": [
+        503.2,
+        249.75
+      ]
+    },
+    {
+      "id": 17,
+      "position": [
+        537.6,
+        249.75
+      ]
+    },
+    {
+      "id": 18,
+      "position": [
+        664.0,
+        178.25
+      ]
+    },
+    {
+      "id": 19,
+      "position": [
+        698.4,
+        178.25
+      ]
+    },
+    {
+      "id": 20,
+      "position": [
+        732.8,
+        178.25
+      ]
+    },
+    {
+      "id": 21,
+      "position": [
+        767.2,
+        178.25
+      ]
+    },
+    {
+      "id": 22,
+      "position": [
+        920.0,
+        421.35
+      ]
+    },
+    {
+      "id": 23,
+      "position": [
+        954.4,
+        421.35
+      ]
+    },
+    {
+      "id": 24,
+      "position": [
+        988.8,
+        421.35
+      ]
+    },
+    {
+      "id": 25,
+      "position": [
+        1136.0,
+        243.25
+      ]
+    },
+    {
+      "id": 26,
+      "position": [
+        1170.4,
+        243.25
+      ]
+    },
+    {
+      "id": 27,
+      "position": [
+        1204.8,
+        243.25
+      ]
+    },
+    {
+      "id": 28,
+      "position": [
+        1239.2,
+        243.25
+      ]
+    },
+    {
+      "id": 29,
+      "position": [
+        1273.6,
+        243.25
+      ]
+    },
+    {
+      "id": 30,
+      "position": [
+        1400.0,
+        243.25
+      ]
+    },
+    {
+      "id": 31,
+      "position": [
+        1434.4,
+        243.25
+      ]
+    },
+    {
+      "id": 32,
+      "position": [
+        1468.8,
+        243.25
+      ]
+    },
+    {
+      "id": 33,
+      "position": [
+        1503.2,
+        243.25
+      ]
+    },
+    {
+      "id": 34,
+      "position": [
+        1856.0,
+        392.75
+      ]
+    },
+    {
+      "id": 35,
+      "position": [
+        1890.4,
+        392.75
+      ]
+    },
+    {
+      "id": 36,
+      "position": [
+        2024.0,
+        421.35
+      ]
+    },
+    {
+      "id": 37,
+      "position": [
+        2058.4,
+        421.35
+      ]
+    },
+    {
+      "id": 38,
+      "position": [
+        2092.8,
+        421.35
+      ]
+    },
+    {
+      "id": 39,
+      "position": [
+        2232.0,
+        249.75
+      ]
+    },
+    {
+      "id": 40,
+      "position": [
+        2266.4,
+        249.75
+      ]
+    },
+    {
+      "id": 41,
+      "position": [
+        2300.8,
+        249.75
+      ]
+    },
+    {
+      "id": 42,
+      "position": [
+        2335.2,
+        249.75
+      ]
+    },
+    {
+      "id": 43,
+      "position": [
+        2369.6,
+        249.75
+      ]
+    },
+    {
+      "id": 44,
+      "position": [
+        2520.0,
+        249.75
+      ]
+    },
+    {
+      "id": 45,
+      "position": [
+        2554.4,
+        249.75
+      ]
+    },
+    {
+      "id": 46,
+      "position": [
+        2588.8,
+        249.75
+      ]
+    },
+    {
+      "id": 47,
+      "position": [
+        2623.2,
+        249.75
+      ]
+    },
+    {
+      "id": 48,
+      "position": [
+        2816.0,
+        421.35
+      ]
+    },
+    {
+      "id": 49,
+      "position": [
+        2850.4,
+        421.35
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": 7,
+      "kind": "stone",
+      "position": [
+        1886.0,
+        415.5
+      ],
+      "size": [
+        92.0,
+        24
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 50,
+      "kind": "duckling",
+      "position": [
+        492.0,
+        256.25
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 51,
+      "kind": "duckling",
+      "position": [
+        1480.0,
+        249.75
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 52,
+      "kind": "duckling",
+      "position": [
+        2600.0,
+        256.25
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 53,
+      "kind": "mushroom",
+      "position": [
+        1068.0,
+        401.2
+      ],
+      "size": [
+        72.0,
+        24
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 54,
+      "kind": "key",
+      "position": [
+        1224.0,
+        243.25
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 55,
+      "kind": "secret",
+      "position": [
+        732.0,
+        178.25
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 56,
+      "kind": "gate",
+      "position": [
+        1672.8,
+        -59.0
+      ],
+      "size": [
+        33.6,
+        507
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 57,
+      "kind": "checkpoint",
+      "position": [
+        888.0,
+        448.0
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 58,
+      "kind": "checkpoint",
+      "position": [
+        1744.0,
+        448.0
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 59,
+      "kind": "checkpoint",
+      "position": [
+        2048.0,
+        448.0
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 60,
+      "kind": "checkpoint",
+      "position": [
+        2792.0,
+        448.0
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 61,
+      "kind": "sign",
+      "position": [
+        192.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "LIST TĚ VYVEZE nahoru / NASTUP A POČKEJ NAHOŘE"
+    },
+    {
+      "id": 62,
+      "kind": "sign",
+      "position": [
+        912.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "DALŠÍ HOUBA ČEKÁ vpravo"
+    },
+    {
+      "id": 63,
+      "kind": "sign",
+      "position": [
+        1296.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "POZOR I NA VĚTVÍCH! / E: NA CHVÍLI JE ZKLIDNÍŠ"
+    },
+    {
+      "id": 64,
+      "kind": "sign",
+      "position": [
+        1712.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "PŘES KÁMEN vpravo"
+    },
+    {
+      "id": 65,
+      "kind": "sign",
+      "position": [
+        2040.0,
+        448.0
+      ],
+      "size": [
+        145,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "DALŠÍ LISTOVÝ VÝTAH nahoru"
+    },
+    {
+      "id": 66,
+      "kind": "hedgehog",
+      "position": [
+        784.0,
+        448.0
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        24.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 52.0,
+      "text": ""
+    },
+    {
+      "id": 67,
+      "kind": "hedgehog",
+      "position": [
+        1608.0,
+        448.0
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        24.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 52.0,
+      "text": ""
+    },
+    {
+      "id": 68,
+      "kind": "hedgehog",
+      "position": [
+        2700.0,
+        448.0
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        12.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 52.0,
+      "text": ""
+    },
+    {
+      "id": 69,
+      "kind": "frog",
+      "position": [
+        500.0,
+        272.5
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        68.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 104.0,
+      "text": ""
+    },
+    {
+      "id": 70,
+      "kind": "frog",
+      "position": [
+        1476.0,
+        266.0
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        52.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 104.0,
+      "text": ""
+    },
+    {
+      "id": 71,
+      "kind": "frog",
+      "position": [
+        2316.0,
+        272.5
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        60.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 104.0,
+      "text": ""
+    },
+    {
+      "id": 72,
+      "kind": "bee",
+      "position": [
+        724.0,
+        168.5
+      ],
+      "size": [
+        36,
+        28
+      ],
+      "travel": [
+        52.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 68.0,
+      "text": ""
+    },
+    {
+      "id": 73,
+      "kind": "bee",
+      "position": [
+        2592.0,
+        238.7
+      ],
+      "size": [
+        36,
+        28
+      ],
+      "travel": [
+        56.0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 76.0,
+      "text": ""
+    },
+    {
+      "id": 74,
+      "kind": "leaf_lift",
+      "position": [
+        350.0,
+        440.2
+      ],
+      "size": [
+        132.0,
+        18
+      ],
+      "travel": [
+        0,
+        -187.2
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 75,
+      "kind": "leaf_lift",
+      "position": [
+        2178.0,
+        440.2
+      ],
+      "size": [
+        132.0,
+        18
+      ],
+      "travel": [
+        0,
+        -187.2
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 76,
+      "kind": "water",
+      "position": [
+        1896.0,
+        464.9
+      ],
+      "size": [
+        208.0,
+        500
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    }
+  ]
+}

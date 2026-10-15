@@ -1,11 +1,13 @@
-# Nelinka — World Workshop
+# Nelinka — adventures and World Workshop
 
 A new Rust game and integrated level editor. The first milestone is the authoring
 loop: draw terrain, reshape it with three handles, press **Tab** to play, and return
 to exactly the same document, camera, selection and undo history.
 
 The original game's enemy and object types are available in the editor, with an
-Objects tour level. Campaign progression and audio are not ported yet. It lives independently of FilipKuncCom and IronJump. No runtime files are
+Objects tour level. The five original adventures are recreated as standalone
+levels, with campaign progression, checkpoint saves, touch controls and the
+original recorded bark in the browser. It lives independently of FilipKuncCom and IronJump. No runtime files are
 loaded from either repository.
 
 ## Run
@@ -15,6 +17,7 @@ Install stable Rust (edition 2024), then from this directory:
 ```sh
 cargo run --release
 cargo run --release -- --play
+cargo run --release -- --campaign
 ```
 
 The native editor uses Macroquad 0.4.16 / Miniquad, the same backend generation as
@@ -70,8 +73,9 @@ respawn and restart reset the camera directly to the new position. Vertical
 tracking adapts to fall speed and available screen height to keep Nelinka visible.
 
 Editor controls currently target desktop keyboard and mouse. Use a reasonably
-wide window. Touch/gamepad input, accessibility beyond visible labels and keyboard
-shortcuts, and a separate player-facing interface are later work.
+wide window. The separate browser campaign supports keyboard and multi-touch controls,
+accessible HTML menus, pause on focus loss, and local progress. Gamepad input
+is not implemented.
 
 ## Rendering and physics
 
@@ -279,3 +283,26 @@ painted six-pose gait preserves phase through turns, with two curled sleeping
 poses. Ducklings waddle within ten world units of their rescue anchor, pause and
 blink, then turn back. Frame registration uses a fixed scale and foot baseline,
 and the cosmetic waddle does not move the authored rescue target.
+
+## Campaign and website releases
+
+Build with `bash scripts/build-web.sh`, serve `dist/`, then open `player.html`
+for the campaign or `index.html` for the workshop. The five Czech adventures
+are documented in [levels/README.md](levels/README.md). All chapters are
+selectable; unfinished runs resume their checkpoints and rescued companions.
+Completed chapters replay from the start, preserving completion badges and
+best treat counts. Restart clears only the current run. Native campaign saves
+use `campaign-progress.json`; browser campaign saves use `nelinka-campaign-v1`.
+The authored editor document and undo history are never used by the campaign.
+
+After committing a release, run `python3 scripts/package-web.py`. It rebuilds
+WASM from the clean committed tree and writes `dist/release/`: the player is
+`index.html`, the editor is `workshop.html`, and `release.json` records the source
+commit and SHA-256 of every packaged file, including retained art provenance.
+Copy that directory into a versioned website release and pin it there. The
+website needs no Rust compiler, sibling checkout or machine-specific symlink.
+Packaging never deploys; publication is a separate, explicitly requested step.
+
+With `dist/` served on port 8765, `node tools/web-tests/campaign.cjs` checks
+selection, keyboard/touch input, pause, persistence, completion and advancement.
+Set `NELINKA_CAMPAIGN_URL` to test a packaged or deployed player.

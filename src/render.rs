@@ -24,10 +24,22 @@ static FONT: std::sync::OnceLock<Font> = std::sync::OnceLock::new();
 pub struct View {
     pub center: Vec2,
     pub zoom: f32,
+    pub fullscreen: bool,
 }
 impl View {
     pub fn origin(&self) -> Vec2 {
-        vec2(screen_width() / 2., (TOP + screen_height() - 36.) / 2.)
+        if self.fullscreen {
+            vec2(screen_width(), screen_height()) * 0.5
+        } else {
+            vec2(screen_width() / 2., (TOP + screen_height() - 36.) / 2.)
+        }
+    }
+    pub fn margin(&self) -> Vec2 {
+        if self.fullscreen {
+            Vec2::ZERO
+        } else {
+            vec2(PANEL, TOP)
+        }
     }
     pub fn screen(&self, p: Vec2) -> Vec2 {
         (p - self.center) * self.zoom + self.origin()
@@ -96,8 +108,11 @@ impl Renderer {
         } = mapping;
         // Two source pixels per world unit in BOTH axes, for every material.
         let repeat = vec2(sw, sh) * 0.5;
-        let lo = view.world(vec2(PANEL - 40., TOP - 40.));
-        let hi = view.world(vec2(screen_width() - PANEL + 40., screen_height() + 40.));
+        let lo = view.world(view.margin() - vec2(40., 40.));
+        let hi = view.world(vec2(
+            screen_width() - view.margin().x + 40.,
+            screen_height() + 40.,
+        ));
         let points = clip_rect(points, lo, hi);
         for piece in texture_pieces(&points, origin, tangent, repeat) {
             let vertices = piece
@@ -157,8 +172,11 @@ impl Renderer {
                 draw_line(a.x, a.y, b.x, b.y, 1., Color::new(0.2, 0.35, 0.25, 0.13));
             }
         }
-        let lo = view.world(vec2(PANEL - 120., TOP - 180.));
-        let hi = view.world(vec2(screen_width() - PANEL + 120., screen_height() + 120.));
+        let lo = view.world(view.margin() - vec2(120., 180.));
+        let hi = view.world(vec2(
+            screen_width() - view.margin().x + 120.,
+            screen_height() + 120.,
+        ));
         // Draw all bodies first, with soil aligned in world space. Wood follows
         // an orthonormal frame along the top edge, so changing depth cannot shear it.
         for (i, surface) in level.surfaces.iter().enumerate() {

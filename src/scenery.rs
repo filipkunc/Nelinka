@@ -1,5 +1,5 @@
 //! Painted scenery is cosmetic. All walkable surfaces still come from the document.
-use crate::render::{TOP, View};
+use crate::render::View;
 use macroquad::prelude::*;
 use serde::Deserialize;
 
@@ -45,7 +45,9 @@ impl Scenery {
             draw_texture_ex(
                 &self.background,
                 i as f32 * width - offset,
-                TOP - 100. - ((view.center.y - 300.) * view.zoom * 0.1).clamp(-120., 160.),
+                view.margin().y
+                    - 100.
+                    - ((view.center.y - 300.) * view.zoom * 0.1).clamp(-120., 160.),
                 WHITE,
                 DrawTextureParams {
                     dest_size: Some(vec2(width, height)),
@@ -62,7 +64,7 @@ impl Scenery {
         let p = view.screen(root);
         if p.x + width * view.zoom < 0.
             || p.x - width * view.zoom > screen_width()
-            || p.y < TOP - 20.
+            || p.y < view.margin().y - 20.
             || p.y - height * view.zoom > screen_height()
         {
             return;

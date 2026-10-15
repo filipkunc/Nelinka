@@ -1,0 +1,32 @@
+[
+  {
+    "id": "paseka",
+    "title": "Slunečná paseka",
+    "subtitle": "Za šuměním listí",
+    "description": "První kamarádi čekají na větvích. Houba tě vynese ke klíči."
+  },
+  {
+    "id": "haj",
+    "title": "Květinový háj",
+    "subtitle": "Po stopách motýlů",
+    "description": "Květiny slyší Nelinku! U velkého květu štěkni klávesou E a otevři si cestu."
+  },
+  {
+    "id": "reka",
+    "title": "Říční ostrůvky",
+    "subtitle": "Za třpytem vody",
+    "description": "Kameny pod tlapkami pomalu klesají. Skoč dál, než zmizí ve vodě!"
+  },
+  {
+    "id": "houby",
+    "title": "Houbové stráně",
+    "subtitle": "Hop až do korun",
+    "description": "Nasedni na velký list, nech se vyvézt nahoru a přeskoč na větev."
+  },
+  {
+    "id": "slavnost",
+    "title": "Lesní slavnost",
+    "subtitle": "Všichni spolu doma",
+    "description": "Klesající kameny, listový výtah a květinový most. Všechno už znáš!"
+  }
+]

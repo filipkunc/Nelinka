@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Package a built WASM release for another repository; never deploy it."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+root = Path(__file__).resolve().parent.parent
+subprocess.run(['git', 'diff', '--exit-code', 'HEAD', '--'], cwd=root, check=True, stdout=subprocess.DEVNULL)
+commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+# Build from this exact committed checkout so a manifest cannot label stale WASM.
+subprocess.run(['bash', 'scripts/build-web.sh'], cwd=root, check=True)
+release = root / 'dist' / 'release'
+if release.exists():
+    shutil.rmtree(release)
+release.mkdir()
+for name in ['nelinka.wasm', 'mq_js_bundle.js', 'storage.js', 'player.js', 'player.css', 'nelinka-bark.wav', 'AUDIO.txt', 'LICENSE-APACHE', 'LICENSE-MIT']:
+    shutil.copy2(root / 'dist' / name, release / name)
+shutil.copy2(root / 'web' / 'player.html', release / 'index.html')
+shutil.copy2(root / 'web' / 'index.html', release / 'workshop.html')
+credits = release / 'credits'
+credits.mkdir()
+for pattern in ['*PROVENANCE.txt', '*LICENSE*', 'CREDITS.md']:
+    for source in (root / 'assets').glob(pattern):
+        shutil.copy2(source, credits / source.name)
+shutil.copy2(root / 'levels' / 'README.md', credits / 'LEVELS.md')
+manifest = {'repository': 'https://github.com/filipkunc/Nelinka', 'commit': commit, 'chapters': json.loads((root / 'levels' / 'campaign.json').read_text()), 'sha256': {str(p.relative_to(release)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(release.rglob('*')) if p.is_file()}}
+(release / 'release.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+print(f'Release {commit[:12]}: {release}')
