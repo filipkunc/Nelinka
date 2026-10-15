@@ -17,7 +17,13 @@ const key = 'nelinka-workshop-level-v2';
       await page.waitForFunction(before => Number(document.querySelector('canvas').dataset.frame) >= Number(before) + 2, frame);
     };
     const click=async(x,y)=>{await page.mouse.click(x,y+44);await settle();};
-    const press=async(k)=>{await page.keyboard.press(k,{delay:60});await settle();};
+    const press = async chord => {
+      const keys = chord.split('+');
+      for (const key of keys) await page.keyboard.down(key);
+      await settle();
+      for (const key of keys.reverse()) await page.keyboard.up(key);
+      await settle();
+    };
     const save=async()=>{await press('Control+s');return page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);};
     const drag=async(a,b)=>{await page.mouse.move(a[0],a[1]+44);await page.mouse.down();await settle();await page.mouse.move(b[0],b[1]+44,{steps:10});await settle();await page.mouse.up();await settle();};
     const load=async(level)=>{await page.evaluate(({key,level})=>localStorage.setItem(key,JSON.stringify(level)),{key,level});await click(150,478);};

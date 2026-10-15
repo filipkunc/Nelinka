@@ -10,6 +10,10 @@ const key = 'nelinka-workshop-level-v2';
   ] });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 944 } });
+    if (process.env.NELINKA_CPU_RATE) {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Emulation.setCPUThrottlingRate', {rate:Number(process.env.NELINKA_CPU_RATE)});
+    }
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', message => {
@@ -21,7 +25,13 @@ const key = 'nelinka-workshop-level-v2';
       const frame = await page.locator('canvas').getAttribute('data-frame');
       await page.waitForFunction(before => Number(document.querySelector('canvas').dataset.frame) >= Number(before) + 2, frame);
     };
-    const press = async key => { await page.keyboard.press(key,{delay:60}); await settle(); };
+    const press = async chord => {
+      const keys = chord.split('+');
+      for (const key of keys) await page.keyboard.down(key);
+      await settle();
+      for (const key of keys.reverse()) await page.keyboard.up(key);
+      await settle();
+    };
     const click = async (x,y) => { await page.mouse.click(x,y+44); await settle(); };
     const save = async () => {
       await press('Control+s');
@@ -37,7 +47,12 @@ const key = 'nelinka-workshop-level-v2';
 
     // A dragged block is one editable surface and one undo transaction.
     await press('b'); await drag([500,260],[630,260]);
-    const painted=await save();assert.equal(painted.surfaces.length,original.surfaces.length+1);
+    const painted=await save();
+    if(painted.surfaces.length!==original.surfaces.length+1) {
+      fs.mkdirSync(path.resolve(__dirname,'../../screenshots'),{recursive:true});
+      await page.screenshot({path:path.resolve(__dirname,'../../screenshots/paint-failure.png')});
+    }
+    assert.equal(painted.surfaces.length,original.surfaces.length+1);
     await press('Control+z');assert.deepEqual(await save(),original);
     await press('Control+Shift+z');assert.deepEqual(await save(),painted);
 

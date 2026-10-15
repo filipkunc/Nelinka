@@ -38,3 +38,9 @@ jobs:
         with:
           name: nelinka-web
           path: dist/
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-screenshots
+          path: screenshots/
+          if-no-files-found: ignore

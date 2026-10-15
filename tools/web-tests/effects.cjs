@@ -22,7 +22,13 @@ const key='nelinka-workshop-level-v2';
       const frame = await page.locator('canvas').getAttribute('data-frame');
       await page.waitForFunction(before => Number(document.querySelector('canvas').dataset.frame) >= Number(before) + 2, frame);
     };
-  const press=async k=>{await page.keyboard.press(k,{delay:60});await settle();};
+  const press = async chord => {
+      const keys = chord.split('+');
+      for (const key of keys) await page.keyboard.down(key);
+      await settle();
+      for (const key of keys.reverse()) await page.keyboard.up(key);
+      await settle();
+    };
   await page.locator('canvas').focus();await settle();await page.waitForTimeout(1000);
   const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});
   const clip={x:820,y:740,width:200,height:120};
