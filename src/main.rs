@@ -31,6 +31,7 @@ async fn main() {
         storage::ready();
         loop {
             player.frame();
+            storage::frame();
             next_frame().await;
         }
     }
@@ -43,6 +44,7 @@ async fn main() {
     let mut frame = 0;
     loop {
         app.frame();
+        storage::frame();
         if frame == 5
             && let Some(_path) = screenshot
         {

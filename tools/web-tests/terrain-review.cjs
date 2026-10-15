@@ -25,7 +25,10 @@ const key = 'nelinka-workshop-level-v2';
     await page.addInitScript(({key,level}) => localStorage.setItem(key,JSON.stringify(level)), {key,level});
     await page.goto(process.env.NELINKA_URL || 'http://127.0.0.1:8765');
     await page.locator('canvas[data-ready=true]').waitFor({timeout:30000});
-    const settle = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const settle = async () => {
+      const frame = await page.locator('canvas').getAttribute('data-frame');
+      await page.waitForFunction(before => Number(document.querySelector('canvas').dataset.frame) >= Number(before) + 2, frame);
+    };
     const screen = p => [(p[0]-250)*1.4+720,(p[1]-368)*1.4+476+44];
     await page.locator('canvas').focus();
     await page.keyboard.press('g',{delay:60});

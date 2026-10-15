@@ -23,6 +23,8 @@ miniquad_add_plugin({
     imports.env.nelinka_player_publish = (pointer, length) => {
       player?.update(JSON.parse(decoder.decode(new Uint8Array(wasm_memory.buffer, pointer, length))));
     };
+    let frame = 0;
+    imports.env.nelinka_frame = () => { document.querySelector('#glcanvas').dataset.frame = String(++frame); };
     imports.env.nelinka_ready = () => { document.querySelector('#glcanvas').dataset.ready = 'true'; };
     imports.env.nelinka_save = (pointer, length) => {
       try {

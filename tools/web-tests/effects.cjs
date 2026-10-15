@@ -18,7 +18,10 @@ const key='nelinka-workshop-level-v2';
   const fixture={version:4,name:'Water shader review',spawn:[150,448],exit:[1800,448],treats:[],objects:[water],surfaces:[{id:0,a:[-256,448],b:[200,448],depth:650,material:'grass',one_way:false}]};
   await page.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});
   await page.reload();await page.locator('canvas[data-ready=true]').waitFor({timeout:30000});
-  const settle=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const settle = async () => {
+      const frame = await page.locator('canvas').getAttribute('data-frame');
+      await page.waitForFunction(before => Number(document.querySelector('canvas').dataset.frame) >= Number(before) + 2, frame);
+    };
   const press=async k=>{await page.keyboard.press(k,{delay:60});await settle();};
   await page.locator('canvas').focus();await settle();await page.waitForTimeout(1000);
   const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});

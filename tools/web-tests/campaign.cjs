@@ -55,9 +55,11 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   await mobile.goto(base);await mobile.locator('canvas[data-ready=true]').waitFor({timeout:60000});
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await mobile.locator('[data-level="0"]').click();await mobile.locator('#touch').waitFor();
-  await mobile.locator('[data-bit="2"]').dispatchEvent('pointerdown',{pointerId:1});
+  const client=await mobile.context().newCDPSession(mobile);
+  const rect=await mobile.locator('[data-bit="2"]').boundingBox();
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rect.x+rect.width/2,y:rect.y+rect.height/2,id:1}]});
   assert.equal(await mobile.evaluate(()=>window.nelinkaCampaign.bits),2);
-  await mobile.locator('[data-bit="2"]').dispatchEvent('pointercancel',{pointerId:1});
+  await client.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
   assert.equal(await mobile.evaluate(()=>window.nelinkaCampaign.bits),0);
   await mobile.screenshot({path:path.join(shots,'campaign-mobile.png')});
   assert.deepEqual(errors,[]);

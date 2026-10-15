@@ -33,6 +33,7 @@ pub fn load() -> Result<Level, String> {
 #[link(wasm_import_module = "env")]
 unsafe extern "C" {
     fn nelinka_ready();
+    fn nelinka_frame();
     fn nelinka_save(pointer: *const u8, length: usize) -> i32;
     fn nelinka_load(pointer: *mut u8, capacity: usize) -> i32;
 }
@@ -64,4 +65,13 @@ pub fn load() -> Result<Level, String> {
         return Err("No valid browser save. Import a JSON level first.".into());
     }
     Level::from_json(std::str::from_utf8(&buffer[..len as usize]).map_err(|e| e.to_string())?)
+}
+
+/// Let browser automation observe completed application frames rather than RAF callbacks.
+pub fn frame() {
+    #[cfg(target_arch = "wasm32")]
+    // Scalar notification; the host retains no WASM memory.
+    unsafe {
+        nelinka_frame();
+    }
 }
