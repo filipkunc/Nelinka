@@ -13,6 +13,7 @@ unsafe extern "C" {
     fn nelinka_player_mode() -> i32;
     fn nelinka_player_action() -> i32;
     fn nelinka_player_input() -> i32;
+    fn nelinka_player_consumed();
     fn nelinka_player_load(pointer: *mut u8, capacity: usize) -> i32;
     fn nelinka_player_publish(pointer: *const u8, length: usize);
     fn nelinka_player_save(pointer: *const u8, length: usize);
@@ -175,9 +176,17 @@ impl Player {
                 bark: bits & 8 != 0 || key_down(KeyCode::E),
             };
             self.accumulator = (self.accumulator + get_frame_time()).min(0.1);
+            let stepped = self.accumulator >= DT;
             while self.accumulator >= DT {
                 self.game.step(input);
                 self.accumulator -= DT;
+            }
+            if stepped {
+                #[cfg(target_arch = "wasm32")]
+                // Clear queued taps only after a simulation tick consumes them.
+                unsafe {
+                    nelinka_player_consumed();
+                }
             }
             let previous = self.progress.clone();
             self.progress.update(self.index, &self.game);

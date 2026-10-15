@@ -15,6 +15,11 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
   await page.locator('.chapter').last().waitFor();
   assert.equal(await page.locator('.chapter').count(),5);
+  await page.evaluate(() => {
+    window.barks = 0;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() { window.barks++; return play.call(this); };
+  });
   const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});
   await page.screenshot({path:path.join(shots,'campaign-menu.png')});
   await page.evaluate(()=>localStorage.setItem('nelinka-workshop-level-v2','editor-save-must-stay'));
@@ -23,6 +28,15 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
    await page.locator(`[data-level="${i}"]`).click();
    await page.locator('#overlay').waitFor({state:'hidden'});
    assert.match(await page.locator('#stats').textContent(),/Kachňátka 0\/3/);
+   if(i===0) {
+    const queued=await page.evaluate(()=>{
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));
+      window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE'}));
+      return {held:window.nelinkaCampaign.bits,latched:window.nelinkaCampaign.latched};
+    });
+    assert.deepEqual(queued,{held:0,latched:8});
+    await page.waitForFunction(()=>window.barks===1 && window.nelinkaCampaign.latched===0);
+   }
    await page.keyboard.down('ArrowRight');await page.waitForTimeout(350);await page.keyboard.up('ArrowRight');
    await page.keyboard.press('Space',{delay:150});await page.keyboard.press('e',{delay:60});
    await page.screenshot({path:path.join(shots,`campaign-${i+1}.png`)});
