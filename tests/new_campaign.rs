@@ -1,0 +1,201 @@
+use nelinka::{
+    campaign,
+    objects::ObjectKind,
+    simulation::{Game, Input},
+};
+
+// Walk and jump through authored waypoints using only the public player inputs.
+// Coordinates are feet positions on landing surfaces, not teleports.
+fn route(index: usize, points: &[(f32, f32)]) {
+    let level = campaign::level(index).unwrap();
+    let mut g = Game::new(&level, None);
+    let mut tick = 0usize;
+    for &(x, y) in points {
+        let mut reached = false;
+        for t in 0..2400 {
+            if g.won || g.grounded && (g.feet().x - x).abs() < 12. && (g.feet().y - y).abs() < 20. {
+                reached = true;
+                break;
+            }
+            g.step_with_fall(
+                Input {
+                    direction: ((x - g.position.x) / 18.).clamp(-1., 1.),
+                    jump: y < g.feet().y + 30. && t % 100 < 90,
+                    bark: tick.is_multiple_of(2),
+                },
+                y > g.feet().y + 60. && t % 100 == 0,
+            );
+            tick += 1;
+            assert_eq!(
+                g.respawn_count,
+                0,
+                "{} waypoint ({x},{y}), feet {:?}",
+                level.name,
+                g.feet()
+            );
+        }
+        assert!(
+            reached,
+            "{} waypoint ({x},{y}), feet {:?}",
+            level.name,
+            g.feet()
+        );
+        for _ in 0..2 {
+            g.step(Input::default());
+        }
+    }
+    assert!(
+        g.won,
+        "{} did not finish: {:?}, rescued {:?}, key {}",
+        level.name,
+        g.feet(),
+        g.rescued(),
+        g.has_key()
+    );
+    assert_eq!(g.rescued(), (3, 3));
+    assert!(g.has_key());
+    assert_eq!(g.respawn_count, 0);
+    assert!(
+        g.objects
+            .iter()
+            .zip(&level.objects)
+            .any(|(s, o)| o.kind == ObjectKind::Secret && s.activated)
+    );
+    assert_eq!(g.level, level);
+}
+#[test]
+fn canopy_route() {
+    route(
+        2,
+        &[
+            (360., 396.),
+            (520., 257.),
+            (720., 175.),
+            (976., 73.),
+            (1000., 480.),
+            (1480., 400.),
+            (1552., 400.),
+            (1696., 416.),
+            (1904., 391.),
+            (2104., 400.),
+            (2350., 369.),
+            (2580., 336.),
+            (2760., 406.),
+            (2920., 288.),
+            (3144., 202.),
+            (3360., 192.),
+            (3560., 192.),
+        ],
+    );
+}
+#[test]
+fn gorge_route() {
+    route(
+        3,
+        &[
+            (400., 400.),
+            (544., 291.),
+            (588., 283.),
+            (700., 220.),
+            (760., 211.),
+            (960., 480.),
+            (1360., 400.),
+            (1524., 386.),
+            (1668., 370.),
+            (1812., 354.),
+            (1960., 352.),
+            (2100., 336.),
+            (2288., 304.),
+            (2560., 400.),
+            (2784., 392.),
+            (3008., 368.),
+            (3168., 344.),
+            (3376., 336.),
+            (3568., 128.),
+            (3832., 102.),
+            (4016., 154.),
+            (4144., 128.),
+            (4384., 128.),
+        ],
+    );
+}
+#[test]
+fn finale_route() {
+    route(
+        4,
+        &[
+            (360., 376.),
+            (400., 282.),
+            (464., 219.),
+            (532., 210.),
+            (624., 131.),
+            (720., 115.),
+            (864., 67.),
+            (928., 78.),
+            (1080., 237.),
+            (1184., 223.),
+            (1712., 448.),
+            (1776., 448.),
+            (1960., 416.),
+            (2160., 400.),
+            (2352., 384.),
+            (2496., 371.),
+            (2720., 320.),
+            (3040., 416.),
+            (3220., 402.),
+            (3372., 386.),
+            (3524., 370.),
+            (3556., 370.),
+            (3704., 336.),
+            (3740., 336.),
+            (3936., 323.),
+            (4208., 132.),
+            (4304., 117.),
+            (4448., 67.),
+            (4592., 145.),
+            (4872., 145.),
+            (4928., 156.),
+            (5072., 160.),
+            (5120., 160.),
+            (5216., 160.),
+        ],
+    );
+}
+
+#[test]
+fn campaign_manifest_matches_documents_and_old_saves_migrate_safely() {
+    let chapters = campaign::chapters();
+    assert_eq!(chapters.len(), campaign::COUNT);
+    for (i, chapter) in chapters.iter().enumerate() {
+        let disk = std::fs::read_to_string(format!("levels/{}.json", chapter.id)).unwrap();
+        assert_eq!(
+            campaign::level(i).unwrap(),
+            nelinka::document::Level::from_json(&disk).unwrap()
+        );
+    }
+    let mut old = campaign::Progress {
+        version: 1,
+        current: 4,
+        completed: [true; 5],
+        ..Default::default()
+    };
+    // A valid old pickup ID must never activate an unrelated new object.
+    let legacy =
+        nelinka::document::Level::from_json(include_str!("../levels/paseka.json")).unwrap();
+    old.runs[0].activated.push(
+        legacy
+            .objects
+            .iter()
+            .find(|o| o.kind == ObjectKind::Duckling)
+            .unwrap()
+            .id,
+    );
+    assert_eq!(
+        campaign::Progress::from_json(&serde_json::to_string(&old).unwrap()).unwrap(),
+        campaign::Progress::default()
+    );
+    old.runs[0].activated.push(u32::MAX);
+    assert!(campaign::Progress::from_json(&serde_json::to_string(&old).unwrap()).is_err());
+    old.version = 99;
+    assert!(campaign::Progress::from_json(&serde_json::to_string(&old).unwrap()).is_err());
+}

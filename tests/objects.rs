@@ -3,6 +3,7 @@ use nelinka::{document::*, editor::*, objects::*, simulation::*};
 fn level() -> Level {
     Level {
         version: VERSION,
+        layers: Default::default(),
         name: "Object mechanics".into(),
         spawn: vec2(100., 400.),
         exit: vec2(2000., 400.),

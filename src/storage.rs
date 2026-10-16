@@ -1,26 +1,6 @@
 use nelinka::document::Level;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn save(level: &Level) -> Result<(), String> {
-    use std::io::Write;
-    let data = level.to_json()?;
-    let path = std::path::Path::new("level.json");
-    let temp = path.with_extension(format!("{}.tmp", std::process::id()));
-    let result = (|| -> std::io::Result<()> {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp)?;
-        file.write_all(data.as_bytes())?;
-        file.sync_all()?;
-        std::fs::rename(&temp, path)
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temp);
-    }
-    result.map_err(|e| format!("Save failed: {e}"))
-}
-#[cfg(not(target_arch = "wasm32"))]
 pub fn load() -> Result<Level, String> {
     let path = std::path::Path::new("level.json");
     if std::fs::metadata(path).map_err(|e| e.to_string())?.len() > 4_000_000 {

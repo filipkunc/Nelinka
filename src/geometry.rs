@@ -187,13 +187,22 @@ pub fn texture_pieces(
 /// Only exposed portions get grass caps and plants. Overlapping banks no longer
 /// leave a grass stripe or flowers embedded in the face of the hill above them.
 pub fn exposed_top(index: usize, polygons: &[Polygon]) -> Vec<(Vec2, Vec2)> {
+    exposed_top_by(index, polygons, |_| true)
+}
+
+/// Restrict visual occluders without changing physical geometry.
+pub fn exposed_top_by(
+    index: usize,
+    polygons: &[Polygon],
+    occludes: impl Fn(usize) -> bool,
+) -> Vec<(Vec2, Vec2)> {
     let a = polygons[index].points[0];
     let b = polygons[index].points[1];
     let start = a - vec2(0., 0.1);
     let delta = b - a;
     let mut spans = vec![(0.0_f32, 1.0_f32)];
     for (i, poly) in polygons.iter().enumerate() {
-        if i == index {
+        if i == index || !occludes(i) {
             continue;
         }
         let mut lo = 0.0_f32;

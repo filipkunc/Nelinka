@@ -48,7 +48,8 @@ fn load() -> Progress {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::fs::read_to_string("campaign-progress.json")
+        std::fs::read_to_string("campaign-progress-v2.json")
+            .or_else(|_| std::fs::read_to_string("campaign-progress.json"))
             .ok()
             .and_then(|s| Progress::from_json(&s).ok())
             .unwrap_or_default()
@@ -62,8 +63,8 @@ fn save(progress: &Progress) {
         nelinka_player_save(json.as_ptr(), json.len());
     }
     #[cfg(not(target_arch = "wasm32"))]
-    if let Err(error) = std::fs::write("campaign-progress.json.tmp", json)
-        .and_then(|_| std::fs::rename("campaign-progress.json.tmp", "campaign-progress.json"))
+    if let Err(error) = std::fs::write("campaign-progress-v2.json.tmp", json)
+        .and_then(|_| std::fs::rename("campaign-progress-v2.json.tmp", "campaign-progress-v2.json"))
     {
         eprintln!("Could not save campaign: {error}");
     }
@@ -72,6 +73,7 @@ fn save(progress: &Progress) {
 pub struct Player {
     game: Game,
     renderer: Renderer,
+    sounds: crate::sound::Sounds,
     camera: FollowCamera,
     progress: Progress,
     index: usize,
@@ -80,13 +82,14 @@ pub struct Player {
     published: String,
 }
 impl Player {
-    pub fn new() -> Self {
+    pub fn new(sounds: crate::sound::Sounds) -> Self {
         let progress = load();
         let index = progress.current;
         let game = Game::new(&campaign::level(index).unwrap(), None);
         let mut p = Self {
             game,
             renderer: Renderer::new(),
+            sounds,
             camera: FollowCamera::default(),
             progress,
             index,
@@ -118,6 +121,7 @@ impl Player {
         if resume {
             let _ = self.game.restore_progress(&self.progress.runs[index]);
         }
+        self.sounds.reset(&self.game);
         self.progress.update(index, &self.game);
         save(&self.progress);
         self.mode = "playing";
@@ -125,6 +129,7 @@ impl Player {
         self.reset_camera();
     }
     fn action(&mut self, action: i32) {
+        let previous_mode = self.mode;
         match action {
             1 => self.mode = "menu",
             2 if self.mode == "paused" => self.mode = "playing",
@@ -145,6 +150,9 @@ impl Player {
         }
         if self.mode != "playing" {
             self.accumulator = 0.;
+            if previous_mode == "playing" {
+                self.sounds.stop();
+            }
         }
     }
     pub fn frame(&mut self) {
@@ -153,6 +161,11 @@ impl Player {
         let (action, bits) = unsafe { (nelinka_player_action(), nelinka_player_input()) };
         #[cfg(not(target_arch = "wasm32"))]
         let (action, bits) = (0, 0);
+        if enabled() {
+            self.sounds.set_muted(bits & 16 != 0);
+        } else if is_key_pressed(KeyCode::M) {
+            self.sounds.set_muted(!self.sounds.muted());
+        }
         self.action(action);
         if !enabled() && is_key_pressed(KeyCode::Escape) {
             self.action(if self.mode == "playing" {
@@ -175,10 +188,12 @@ impl Player {
                     || key_down(KeyCode::W),
                 bark: bits & 8 != 0 || key_down(KeyCode::E),
             };
+            let fall = bits & 32 != 0 || key_down(KeyCode::Down);
             self.accumulator = (self.accumulator + get_frame_time()).min(0.1);
             let stepped = self.accumulator >= DT;
             while self.accumulator >= DT {
-                self.game.step(input);
+                self.game.step_with_fall(input, fall);
+                self.sounds.step(&self.game);
                 self.accumulator -= DT;
             }
             if stepped {
@@ -215,7 +230,7 @@ impl Player {
             View {
                 center: self.camera.center,
                 zoom: Self::zoom(),
-                fullscreen: true,
+                canvas: None,
             },
             Some((&self.game, pose)),
             None,
@@ -240,6 +255,17 @@ impl Player {
         self.published = json;
     }
     fn native_ui(&mut self) {
+        if button(
+            if self.sounds.muted() {
+                "Zvuk: vypnutý [M]"
+            } else {
+                "Zvuk: zapnutý [M]"
+            },
+            Rect::new(screen_width() - 210., 12., 194., 36.),
+            false,
+        ) {
+            self.sounds.set_muted(!self.sounds.muted());
+        }
         label(
             &format!(
                 "{}   Kachňátka {}/{}   Pamlsky {}   Esc: pauza",

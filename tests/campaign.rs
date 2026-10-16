@@ -14,7 +14,19 @@ struct Driver {
 impl Driver {
     fn new(index: usize) -> Self {
         Self {
-            game: Game::new(&campaign::level(index).unwrap(), None),
+            game: Game::new(
+                &nelinka::document::Level::from_json(
+                    [
+                        include_str!("../levels/paseka.json"),
+                        include_str!("../levels/haj.json"),
+                        include_str!("../levels/reka.json"),
+                        include_str!("../levels/houby.json"),
+                        include_str!("../levels/slavnost.json"),
+                    ][index],
+                )
+                .unwrap(),
+                None,
+            ),
             stage: String::new(),
             tick: 0,
         }
@@ -222,7 +234,12 @@ fn levels_validate_and_progress_roundtrips_without_touching_editor_saves() {
         let level = campaign::level(i).unwrap();
         level.validate().unwrap();
         let mut g = Game::new(&level, None);
-        assert_eq!(g.rescued(), (0, 3));
+        let ducks = level
+            .objects
+            .iter()
+            .filter(|o| o.kind == ObjectKind::Duckling)
+            .count();
+        assert_eq!(g.rescued(), (0, ducks));
         let flag = level
             .objects
             .iter()
@@ -245,8 +262,11 @@ fn levels_validate_and_progress_roundtrips_without_touching_editor_saves() {
         progress.update(i, &g);
         let mut restored = Game::new(&level, None);
         restored.restore_progress(&progress.runs[i]).unwrap();
-        assert_eq!(restored.rescued(), (3, 3));
-        assert!(restored.has_key());
+        assert_eq!(restored.rescued(), (ducks, ducks));
+        assert_eq!(
+            restored.has_key(),
+            level.objects.iter().any(|o| o.kind == ObjectKind::Key)
+        );
         assert_eq!(restored.feet(), flag.position);
         assert_eq!(restored.level, level);
     }

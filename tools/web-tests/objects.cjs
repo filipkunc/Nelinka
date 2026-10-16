@@ -26,20 +26,22 @@ const key = 'nelinka-workshop-level-v2';
     };
     const save=async()=>{await press('Control+s');return page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);};
     const drag=async(a,b)=>{await page.mouse.move(a[0],a[1]+44);await page.mouse.down();await settle();await page.mouse.move(b[0],b[1]+44,{steps:10});await settle();await page.mouse.up();await settle();};
-    const load=async(level)=>{await page.evaluate(({key,level})=>localStorage.setItem(key,JSON.stringify(level)),{key,level});await click(150,478);};
+    const ui = require('./editor-ui.cjs')(page, click, press, settle);
+    const load=async(level)=>{await page.evaluate(({key,level})=>localStorage.setItem(key,JSON.stringify(level)),{key,level});await ui.load();};
     await page.locator('#glcanvas').focus();await settle();
-    const original=await save();assert.equal(original.version,4);
-    await click(60,388); // Object palette.
+    await click(1395,62); // Open the inspector for property checks.
+    const original=await save();assert.equal(original.version,5);
+
     const kinds=['hedgehog','frog','bee','mushroom','moving_log','sinking_stone','leaf_lift','flower_bridge','duckling','key','gate','secret','checkpoint','sign','water','stone','waterfall'];
     for(let i=0;i<kinds.length;i++){
-      if(i===8)await click(160,388);
-      await click(100,141+(i < 8 ? i : i - 8)*24);await click(800,250);
+
+      await ui.choose(kinds[i] === 'stone' ? 'Stone' : kinds[i].replaceAll('_',' '));await click(800,250);
       const placed=await save();assert.equal(placed.objects.at(-1).kind,kinds[i]);
       assert.equal(placed.objects.length,1);
       await press('Control+z');assert.deepEqual(await save(),original);
     }
-    await click(160,388); // Back to first object page.
-    await click(90,141);await click(800,250);
+
+    await ui.choose('Hedgehog');await click(800,250);
     const placed=await save();const object=placed.objects[0];
     const screen=p=>[(p[0]-250)*1.4+720,(p[1]-368)*1.4+476];
     const anchor=screen(object.position);
@@ -48,24 +50,24 @@ const key = 'nelinka-workshop-level-v2';
     await press('Control+z');assert.deepEqual(await save(),placed);
     await press('Control+Shift+z');assert.deepEqual(await save(),moved);
     await click(...screen(moved.objects[0].position));
-    await click(1408,227); // Increase patrol range.
+    await page.mouse.dblclick(1350,190+44);await press('Control+a');await page.keyboard.type('96');await press('Enter');await click(1250,130); // Increase patrol range.
     const tuned=await save();assert.equal(tuned.objects[0].travel[0],96);
     await press('Control+d');const duplicate=await save();assert.equal(duplicate.objects.length,2);assert.notEqual(duplicate.objects[0].id,duplicate.objects[1].id);
     await press('Delete');assert.equal((await save()).objects.length,1);await press('Control+z');assert.deepEqual(await save(),duplicate);
     await press('Tab');await press('e');await page.waitForTimeout(200);await press('r');await press('Tab');assert.deepEqual(await save(),duplicate);
     await load(original);
-    await click(160,388); // second page
-    await click(90,141+5*24);await click(800,250); // Sign.
+
+    await ui.choose('Sign');await click(800,250); // Sign.
     const sign=await save();assert.equal(sign.objects[0].kind,'sign');
-    await click(1300,304); // Edit sign text.
+    await click(1280,224);await press('End'); // Edit sign text.
     await page.keyboard.type(' hello',{delay:40});await press('Enter');
     const edited=await save();assert.equal(edited.objects[0].text,sign.objects[0].text+' hello');
     await press('Control+z');assert.deepEqual(await save(),sign);
-    await click(...screen(sign.objects[0].position));await click(1300,304);await page.keyboard.type('discard',{delay:40});await press('Escape');assert.deepEqual(await save(),sign);
+    await click(...screen(sign.objects[0].position));await click(1280,224);await press('End');await page.keyboard.type('discard',{delay:40});await press('Escape');assert.deepEqual(await save(),sign);
     // A real version-2 save migrates in the existing browser storage slot.
     const old=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../levels/meadow.json'),'utf8'));
     await load(old);assert.deepEqual(await save(),original);
-    await click(100,560); // Objects tour; one undo restores the user's document.
+    await ui.tour(); // Objects tour; one undo restores the user's document.
     const tour=await save();assert.equal(tour.objects.length,24);
     await press('Control+z');assert.deepEqual(await save(),original);await press('Control+Shift+z');assert.deepEqual(await save(),tour);
     const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});

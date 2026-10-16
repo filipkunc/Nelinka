@@ -2,21 +2,18 @@
   'use strict';
   const $ = id => document.getElementById(id);
   let current, cardsSignature = '';
-  const bark = new Audio('nelinka-bark.wav');
-  bark.preload = 'auto'; bark.volume = 0.7;
   let muted = false;
   try { muted = localStorage.getItem('nelinka-campaign-muted') === 'true'; } catch {}
   function soundLabel() { $('sound').textContent = muted ? '♪ Vypnuto' : '♪ Zvuk'; $('sound').setAttribute('aria-pressed', String(muted)); $('sound').setAttribute('aria-label', muted ? 'Zapnout zvuk' : 'Vypnout zvuk'); }
   soundLabel();
-  $('sound').onclick = () => { muted = !muted; if (muted) bark.pause(); soundLabel(); try { localStorage.setItem('nelinka-campaign-muted', String(muted)); } catch {} $('glcanvas').focus(); };
+  $('sound').onclick = () => { muted = !muted; soundLabel(); try { localStorage.setItem('nelinka-campaign-muted', String(muted)); } catch {} $('glcanvas').focus(); };
   const held = new Map();
   const player = window.nelinkaCampaign = {
     actions: [], bits: 0, latched: 0,
+    get muted() { return muted; },
     storageError() { $('notice').hidden = false; $('notice').textContent = 'Prohlížeč nemůže uložit postup. Hra pokračuje, ale po zavření se postup může ztratit.'; },
     update(state) {
       const changedMode = current?.mode !== state.mode;
-      if (state.mode === 'playing' && state.barking && !current?.barking && !muted) { bark.currentTime = 0; bark.play().catch(() => {}); }
-      if (state.mode !== 'playing') bark.pause();
       current = state;
       $('overlay').hidden = state.mode === 'playing';
       $('hud').hidden = state.mode === 'menu';
@@ -64,7 +61,7 @@
     });
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, event => { held.delete(event.pointerId); bits(); });
   });
-  const keys = {ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, Space: 4, ArrowUp: 4, KeyW: 4, KeyE: 8};
+  const keys = {ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, Space: 4, ArrowUp: 4, KeyW: 4, KeyE: 8, ArrowDown: 32};
   window.addEventListener('keydown', event => {
     if (event.code === 'Escape' && !event.repeat) { if (current?.mode === 'playing') action(5); else if (current?.mode === 'paused') action(2); }
     if (current?.mode === 'playing' && keys[event.code]) { event.preventDefault(); held.set(event.code, keys[event.code]); if (!event.repeat) player.latched |= keys[event.code] & 12; bits(); }

@@ -42,8 +42,10 @@ const key = 'nelinka-workshop-level-v2';
       await page.mouse.move(b[0],b[1]+44,{steps:12});await settle();
       await page.mouse.up();await settle();
     };
+    const ui = require('./editor-ui.cjs')(page, click, press, settle);
     await page.locator('#glcanvas').focus();await settle();
-    const original = await save(); assert.equal(original.version,4);
+    await click(1395,62); // Open the inspector for geometry/property checks.
+    const original = await save(); assert.equal(original.version,5);
 
     // A dragged block is one editable surface and one undo transaction.
     await press('b'); await drag([500,260],[630,260]);
@@ -87,22 +89,27 @@ const key = 'nelinka-workshop-level-v2';
     await press('Control+z');assert.deepEqual(await save(),shaped);
     await press('Control+Shift+z');assert.equal((await save()).surfaces.length,original.surfaces.length);
     await press('Control+z');assert.deepEqual(await save(),shaped);
-    // Eraser and right-click remove objects; neither silently paints through the object.
+    // Eraser removes objects; right-click opens a non-destructive command menu.
     await press('e');await click(...middle(edited));
     let erased=await save();assert.equal(erased.surfaces.length,original.surfaces.length);assert.deepEqual(erased.surfaces,shaped.surfaces.filter(s=>s.id!==edited.id));
     await press('Control+z');assert.deepEqual(await save(),shaped);
     await press('v');const m=middle(edited);
     await page.mouse.click(m[0],m[1]+44,{button:'right'});await settle();
-    assert.equal((await save()).surfaces.length,original.surfaces.length);
-    await press('Control+z');assert.deepEqual(await save(),shaped);
+    await press('Escape');assert.deepEqual(await save(),shaped);
     // Select an existing body and use its inspector to edit and delete it.
-    await click(...middle(edited));await click(1340,300);
+    await click(...middle(edited));await click(1275,190);await click(1260,239);
     assert.notEqual((await save()).surfaces.at(-1).material,edited.material);
     await press('Control+z');await click(...middle(edited));
-    await click(1340,474);assert.equal((await save()).surfaces.length,original.surfaces.length);
+    // Collision is explicit, persists in the document, and is undoable.
+    await click(1275,238);await click(1260,263);
+    assert.equal((await save()).surfaces.at(-1).one_way,false);
+    await press('Control+z');
+    assert.equal((await save()).surfaces.at(-1).one_way,true);
+    await click(...middle(edited));
+    await click(1335,432);assert.equal((await save()).surfaces.length,original.surfaces.length);
     await press('Control+z');assert.deepEqual(await save(),shaped);
     // The default slope brush creates a 2:1 solid grass ramp using editable endpoints.
-    await click(110,237);await click(1040,270);
+    await ui.choose('Ramp up');await click(1040,270);
     const ramp=(await save()).surfaces.at(-1);
     assert.equal((ramp.b[1]-ramp.a[1])/(ramp.b[0]-ramp.a[0]),-0.5);
     assert.equal(ramp.material,'grass');assert.equal(ramp.one_way,false);
@@ -113,7 +120,7 @@ const key = 'nelinka-workshop-level-v2';
     await page.mouse.move(900,400);await page.mouse.wheel(0,-100);await settle();
     const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});
     await page.screenshot({path:path.join(shots,'playtest.png')});
-    await click(1340,39); // Stop must not draw controls from the destroyed playtest.
+    await ui.play(); // Stop must not draw controls from the destroyed playtest.
     assert.deepEqual(errors,[],'Stop must finish its frame without a Rust panic');
     assert.deepEqual(await save(),beforePlay);
     // Undo still refers to the endpoint edit from before the playtest.
@@ -125,18 +132,18 @@ const key = 'nelinka-workshop-level-v2';
     await page.reload();await page.locator('canvas[data-ready=true]').waitFor();await settle();
     assert.deepEqual(await save(),beforePlay);
     await page.evaluate(key=>localStorage.setItem(key,'{"version":99}'),key);
-    await click(150,478); // Load
+    await ui.load(); // Load
     assert.deepEqual(await save(),beforePlay);
     // Complete a real, tiny level, then exercise the same toolbar transition.
     const finishedLevel=structuredClone(original);
     finishedLevel.exit=[...finishedLevel.spawn];
     finishedLevel.treats=[{id:100,position:[finishedLevel.spawn[0],finishedLevel.spawn[1]-22]}];
     await page.evaluate(({key,level})=>localStorage.setItem(key,JSON.stringify(level)),{key,level:finishedLevel});
-    await click(150,478); // Load the finish-line fixture.
-    await click(1340,39); // Play via the toolbar.
+    await ui.load(); // Load the finish-line fixture.
+    await ui.play(); // Play via the toolbar.
     await page.waitForTimeout(500);
     await page.screenshot({path:path.join(shots,'completed-level.png')});
-    await click(1340,39); // Stop after completion.
+    await ui.play(); // Stop after completion.
     assert.deepEqual(await save(),finishedLevel);
     await press('b');await click(1000,200);
     assert.ok((await save()).surfaces.length>finishedLevel.surfaces.length,'editor must still accept edits after stopping');

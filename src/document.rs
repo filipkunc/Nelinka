@@ -1,9 +1,9 @@
 use glam::{Vec2, vec2};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 pub const TILE: f32 = 64.; // editor grid spacing, not a separate terrain representation
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 pub const MAX_DEPTH: f32 = 4096.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +52,9 @@ pub struct Level {
     pub surfaces: Vec<Surface>,
     pub treats: Vec<Treat>,
     pub objects: Vec<crate::objects::Object>,
+    /// Visual layers only; missing IDs use the original layer zero.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub layers: BTreeMap<u32, i32>,
 }
 fn valid_point(p: Vec2) -> bool {
     p.is_finite() && p.abs().max_element() <= 100_000.
@@ -62,13 +65,21 @@ impl Level {
             return Err("Level exceeds 4 MB".into());
         }
         let mut value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        if value
+            .get("version")
+            .and_then(|v| v.as_u64())
+            .is_some_and(|v| (2..=4).contains(&v))
+            && value.get("layers").is_some()
+        {
+            return Err("Visual layers require version 5".into());
+        }
         // Version 2 had only terrain and treats. Keep its IDs and win condition.
         if value.get("version").and_then(|v| v.as_u64()) == Some(2) {
             let map = value.as_object_mut().ok_or("Expected a level object")?;
             if map.contains_key("objects") {
                 return Err("Version 2 cannot contain objects".into());
             }
-            map.insert("version".into(), VERSION.into());
+            map.insert("version".into(), 4.into());
             map.insert("objects".into(), serde_json::json!([]));
         }
         // Version 4 introduces waterfalls and a thicker default log. Custom
@@ -84,6 +95,9 @@ impl Level {
                     }
                 }
             }
+            value["version"] = 4.into();
+        }
+        if value.get("version").and_then(|v| v.as_u64()) == Some(4) {
             value["version"] = VERSION.into();
         }
         let level: Self = serde_json::from_value(value).map_err(|e| e.to_string())?;
@@ -132,7 +146,13 @@ impl Level {
                 return Err("Invalid object settings or duplicate object ID".into());
             }
         }
+        if self.layers.keys().any(|id| !ids.contains(id)) {
+            return Err("Visual layer references an unknown object ID".into());
+        }
         Ok(())
+    }
+    pub fn layer(&self, id: u32) -> i32 {
+        self.layers.get(&id).copied().unwrap_or(0)
     }
     pub fn next_id(&self) -> u32 {
         (0..=u32::MAX)
@@ -236,6 +256,7 @@ impl Level {
         .collect();
         Self {
             version: VERSION,
+            layers: BTreeMap::new(),
             name: "The stream meadow".into(),
             spawn: vec2(150., 448.),
             exit: vec2(1800., 448.),

@@ -1,0 +1,9 @@
+js_create_string
+js_free_object
+quad_url_link_open
+audio_init
+audio_source_delete
+audio_source_is_loaded
+audio_add_buffer
+audio_source_stop
+audio_play_buffer

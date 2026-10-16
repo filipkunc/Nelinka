@@ -1,32 +1,32 @@
 [
   {
-    "id": "paseka",
-    "title": "Slunečná paseka",
-    "subtitle": "Za šuměním listí",
-    "description": "První kamarádi čekají na větvích. Houba tě vynese ke klíči."
+    "id": "uvod",
+    "title": "První tlapky",
+    "subtitle": "Po známé pěšině",
+    "description": "Mírné stráně, tajná cesta pod kopcem a první výprava do korun."
   },
   {
-    "id": "haj",
-    "title": "Květinový háj",
-    "subtitle": "Po stopách motýlů",
-    "description": "Květiny slyší Nelinku! U velkého květu štěkni klávesou E a otevři si cestu."
+    "id": "voda",
+    "title": "Za vodou",
+    "subtitle": "Přes potok do výšek",
+    "description": "Najdi klíč mezi větvemi, probuď květiny a překonej vodní cestu."
   },
   {
-    "id": "reka",
-    "title": "Říční ostrůvky",
-    "subtitle": "Za třpytem vody",
-    "description": "Kameny pod tlapkami pomalu klesají. Skoč dál, než zmizí ve vodě!"
+    "id": "koruny",
+    "title": "Šeptající koruny",
+    "subtitle": "Nad lesní pěšinou",
+    "description": "Střední obtížnost: klíč v koruně, ostrůvek mezi břehy a houbový výstup domů."
   },
   {
-    "id": "houby",
-    "title": "Houbové stráně",
-    "subtitle": "Hop až do korun",
-    "description": "Nasedni na velký list, nech se vyvézt nahoru a přeskoč na větev."
+    "id": "rokle",
+    "title": "Mlžná rokle",
+    "subtitle": "Nad vodopádem",
+    "description": "Těžší cesta: květinový most, klesající kameny a listový výtah nad roklí."
   },
   {
-    "id": "slavnost",
-    "title": "Lesní slavnost",
-    "subtitle": "Všichni spolu doma",
-    "description": "Klesající kameny, listový výtah a květinový most. Všechno už znáš!"
+    "id": "navrat",
+    "title": "Návrat za světluškami",
+    "subtitle": "Všichni domů",
+    "description": "Nejtěžší výprava: dvě vodní cesty, odpočinek na ostrově a skoky po horním hřebeni."
   }
 ]

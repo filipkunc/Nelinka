@@ -15,7 +15,7 @@ release = root / 'dist' / 'release'
 if release.exists():
     shutil.rmtree(release)
 release.mkdir()
-for name in ['nelinka.wasm', 'mq_js_bundle.js', 'storage.js', 'player.js', 'player.css', 'nelinka-bark.wav', 'AUDIO.txt', 'LICENSE-APACHE', 'LICENSE-MIT']:
+for name in ['nelinka.wasm', 'mq_js_bundle.js', 'quad-url.js', 'sapp_jsutils.js', 'storage.js', 'player.js', 'player.css', 'nelinka-bark.wav', 'AUDIO.txt', 'LICENSE-APACHE', 'LICENSE-MIT', 'LICENSE-quad-url-MIT', 'LICENSE-egui-macroquad-MIT', 'THIRD_PARTY.md']:
     shutil.copy2(root / 'dist' / name, release / name)
 shutil.copy2(root / 'web' / 'player.html', release / 'index.html')
 shutil.copy2(root / 'web' / 'index.html', release / 'workshop.html')
@@ -24,7 +24,7 @@ shutil.copy2(root / 'web' / 'index.html', release / 'workshop.html')
 for name in ['index.html', 'workshop.html']:
     page = release / name
     html = page.read_text()
-    for asset in ['mq_js_bundle.js', 'storage.js', 'player.js', 'player.css', 'nelinka.wasm']:
+    for asset in ['mq_js_bundle.js', 'quad-url.js', 'sapp_jsutils.js', 'storage.js', 'player.js', 'player.css', 'nelinka.wasm']:
         html = html.replace(asset, f'{asset}?v={commit[:12]}')
     page.write_text(html)
 credits = release / 'credits'

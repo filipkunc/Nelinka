@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="player.css">
 </head>
 <body>
-  <canvas id="glcanvas" tabindex="0" aria-label="Hra Nelinka. Šipky nebo A D: pohyb. Mezerník: skok. E: štěknout. Escape: pauza."></canvas>
+  <canvas id="glcanvas" tabindex="0" aria-label="Hra Nelinka. Šipky nebo A D: pohyb. Mezerník: skok. Šipka dolů: propadnout plošinou. E: štěknout. Escape: pauza."></canvas>
   <header id="hud" hidden>
     <div><strong id="chapter"></strong><span id="stats"></span></div>
     <div class="hud-buttons"><button id="sound" aria-label="Vypnout zvuk" aria-pressed="false">♪ Zvuk</button>
@@ -28,17 +28,19 @@
         <button id="menu" data-action="1" hidden>Vybrat úroveň</button>
       </div>
       <div id="chapters" class="chapters"></div>
-      <p class="controls">← → / A D &nbsp; pohyb <span>·</span> mezerník / ↑ &nbsp; skok <span>·</span> E &nbsp; štěknout <span>·</span> Esc &nbsp; pauza</p>
+      <p class="controls">← → / A D &nbsp; pohyb <span>·</span> mezerník / ↑ &nbsp; skok <span>·</span> ↓ &nbsp; propadnout plošinou <span>·</span> E &nbsp; štěknout <span>·</span> Esc &nbsp; pauza</p>
       <p class="hint">Pomoz třem kachňátkům, najdi klíč a doběhni k boudě. Štěknutí zažene zvířátka a rozkvete květinový most. Praporky ukládají cestu.</p>
       <p class="fine">Postup se ukládá v tomto prohlížeči. <a href="workshop.html">Otevřít editor světa</a></p>
     </section>
   </main>
   <nav id="touch" aria-label="Dotykové ovládání" hidden>
     <div><button data-bit="1" aria-label="Doleva">←</button><button data-bit="2" aria-label="Doprava">→</button></div>
-    <div><button data-bit="8" aria-label="Štěknout">Haf!</button><button data-bit="4" aria-label="Skočit">↑</button></div>
+    <div><button data-bit="8" aria-label="Štěknout">Haf!</button><button data-bit="4" aria-label="Skočit">↑</button><button data-bit="32" aria-label="Propadnout plošinou">↓</button></div>
   </nav>
   <output id="notice" role="status" hidden></output>
   <script src="mq_js_bundle.js"></script>
+  <script src="sapp_jsutils.js"></script>
+  <script src="quad-url.js"></script>
   <script src="player.js"></script>
   <script src="storage.js"></script>
   <script>load('nelinka.wasm');</script>

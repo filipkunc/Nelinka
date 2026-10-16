@@ -12,3 +12,17 @@ One local correction in the quad_net registration closure: declare the local
 before calling `miniquad_add_plugin`. The published minified bundle otherwise
 assigns an undeclared identifier under strict mode, causing a ReferenceError.
 No networking plugin is used by Nelinka.
+
+The editor uses egui 0.31.1 through egui-macroquad 0.17.3 and egui-miniquad
+0.16.0 (MIT/Apache-2.0). The browser plugins `quad-url.js` and `sapp_jsutils.js`
+are copied without changes from the published quad-url 0.1.3 and sapp-jsutils
+0.1.7 crates. Their source repositories are https://github.com/optozorax/quad-url
+and https://github.com/not-fl3/sapp-jsutils. The quad-url MIT notice is retained
+in `LICENSE-quad-url-MIT`; sapp-jsutils is available under Apache-2.0, retained
+in `LICENSE-APACHE`. `build.rs` permits only the used legacy extern imports
+listed in `egui-imports.txt`; these plugins and the bundled quad-snd WebAudio
+plugin supply them at startup. Audio uses Macroquad’s optional `audio` feature
+with the quad-snd version pinned in Cargo.lock.
+
+The egui-macroquad adapter is vendored in `vendor/egui-macroquad` with its
+MIT/Apache notices and a documented modifier-event ordering fix.

@@ -7,18 +7,18 @@ miniquad_add_plugin({
     const player = window.nelinkaCampaign;
     imports.env.nelinka_player_mode = () => player ? 1 : 0;
     imports.env.nelinka_player_action = () => player?.actions.shift() || 0;
-    imports.env.nelinka_player_input = () => (player?.bits || 0) | (player?.latched || 0);
+    imports.env.nelinka_player_input = () => (player?.bits || 0) | (player?.latched || 0) | (player?.muted ? 16 : 0);
     imports.env.nelinka_player_consumed = () => { if (player) player.latched = 0; };
     imports.env.nelinka_player_load = (pointer, capacity) => {
       try {
-        const bytes = encoder.encode(localStorage.getItem('nelinka-campaign-v1') || '');
+        const bytes = encoder.encode(localStorage.getItem('nelinka-campaign-v2') || localStorage.getItem('nelinka-campaign-v1') || '');
         if (bytes.length > capacity) return -1;
         new Uint8Array(wasm_memory.buffer, pointer, capacity).set(bytes);
         return bytes.length;
       } catch { return -1; }
     };
     imports.env.nelinka_player_save = (pointer, length) => {
-      try { localStorage.setItem('nelinka-campaign-v1', decoder.decode(new Uint8Array(wasm_memory.buffer, pointer, length))); }
+      try { localStorage.setItem('nelinka-campaign-v2', decoder.decode(new Uint8Array(wasm_memory.buffer, pointer, length))); }
       catch { player?.storageError(); }
     };
     imports.env.nelinka_player_publish = (pointer, length) => {
@@ -74,5 +74,5 @@ if (document.querySelector('#file')) document.querySelector('#file').onchange = 
 // The application owns these shortcuts while its canvas has focus.
 document.querySelector('#glcanvas').addEventListener('keydown', event => {
   if (['Tab','F3','F5','F6','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)
-      || ((event.ctrlKey || event.metaKey) && ['KeyS','KeyO','KeyD','KeyZ','KeyY'].includes(event.code))) event.preventDefault();
+      || ((event.ctrlKey || event.metaKey) && ['KeyA','KeyS','KeyO','KeyD','KeyZ','KeyY'].includes(event.code))) event.preventDefault();
 });

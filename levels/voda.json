@@ -1,0 +1,937 @@
+{
+  "version": 5,
+  "name": "The stream meadow",
+  "spawn": [
+    150.0,
+    448.0
+  ],
+  "exit": [
+    4184.0,
+    96.0
+  ],
+  "surfaces": [
+    {
+      "id": 0,
+      "a": [
+        -256.0,
+        448.0
+      ],
+      "b": [
+        960.0,
+        448.0
+      ],
+      "depth": 1088.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 4,
+      "a": [
+        960.0,
+        448.0
+      ],
+      "b": [
+        2048.0,
+        448.0
+      ],
+      "depth": 1088.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 2,
+      "a": [
+        1184.0,
+        288.0
+      ],
+      "b": [
+        1416.0,
+        224.0
+      ],
+      "depth": 288.0,
+      "material": "grass",
+      "one_way": true
+    },
+    {
+      "id": 3,
+      "a": [
+        1450.0,
+        352.0
+      ],
+      "b": [
+        1650.0,
+        352.0
+      ],
+      "depth": 26.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 20,
+      "a": [
+        256.0,
+        448.0
+      ],
+      "b": [
+        448.0,
+        352.0
+      ],
+      "depth": 96.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 21,
+      "a": [
+        448.0,
+        352.0
+      ],
+      "b": [
+        512.0,
+        352.0
+      ],
+      "depth": 96.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 22,
+      "a": [
+        512.0,
+        352.0
+      ],
+      "b": [
+        704.0,
+        448.0
+      ],
+      "depth": 96.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 8,
+      "a": [
+        2688.0,
+        400.0
+      ],
+      "b": [
+        3056.0,
+        352.0
+      ],
+      "depth": 656.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 38,
+      "a": [
+        3056.0,
+        800.0
+      ],
+      "b": [
+        4016.0,
+        800.0
+      ],
+      "depth": 200.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 40,
+      "a": [
+        2048.0,
+        608.0
+      ],
+      "b": [
+        2688.0,
+        608.0
+      ],
+      "depth": 448.0,
+      "material": "soil",
+      "one_way": false
+    },
+    {
+      "id": 41,
+      "a": [
+        4016.0,
+        96.0
+      ],
+      "b": [
+        4384.0,
+        96.0
+      ],
+      "depth": 912.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 39,
+      "a": [
+        3344.0,
+        80.0
+      ],
+      "b": [
+        3744.0,
+        128.0
+      ],
+      "depth": 80.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 42,
+      "a": [
+        3104.0,
+        128.0
+      ],
+      "b": [
+        3344.0,
+        80.0
+      ],
+      "depth": 80.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 1,
+      "a": [
+        816.0,
+        -32.0
+      ],
+      "b": [
+        880.0,
+        -32.0
+      ],
+      "depth": 480.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 50,
+      "a": [
+        640.0,
+        264.0
+      ],
+      "b": [
+        848.0,
+        320.0
+      ],
+      "depth": 32.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 51,
+      "a": [
+        848.0,
+        240.0
+      ],
+      "b": [
+        1072.0,
+        192.0
+      ],
+      "depth": 32.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 52,
+      "a": [
+        672.0,
+        144.0
+      ],
+      "b": [
+        848.0,
+        184.0
+      ],
+      "depth": 26.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 53,
+      "a": [
+        848.0,
+        112.0
+      ],
+      "b": [
+        976.0,
+        64.0
+      ],
+      "depth": 24.0,
+      "material": "wood",
+      "one_way": true
+    }
+  ],
+  "treats": [
+    {
+      "id": 10,
+      "position": [
+        300.0,
+        410.0
+      ]
+    },
+    {
+      "id": 11,
+      "position": [
+        480.0,
+        310.0
+      ]
+    },
+    {
+      "id": 12,
+      "position": [
+        994.0,
+        168.0
+      ]
+    },
+    {
+      "id": 14,
+      "position": [
+        1588.0,
+        326.0
+      ]
+    },
+    {
+      "id": 46,
+      "position": [
+        3584.0,
+        64.0
+      ]
+    },
+    {
+      "id": 48,
+      "position": [
+        2960.0,
+        320.0
+      ]
+    },
+    {
+      "id": 47,
+      "position": [
+        3168.0,
+        80.0
+      ]
+    },
+    {
+      "id": 54,
+      "position": [
+        688.0,
+        240.0
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": 5,
+      "kind": "frog",
+      "position": [
+        912.0,
+        448.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 130.0,
+      "text": ""
+    },
+    {
+      "id": 6,
+      "kind": "flower_bridge",
+      "position": [
+        2016.0,
+        368.0
+      ],
+      "size": [
+        110.0,
+        18.0
+      ],
+      "travel": [
+        160.0,
+        -24.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 7,
+      "kind": "mushroom",
+      "position": [
+        1072.0,
+        400.0
+      ],
+      "size": [
+        90.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 9,
+      "kind": "water",
+      "position": [
+        2208.0,
+        448.0
+      ],
+      "size": [
+        320.0,
+        160.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 15,
+      "kind": "water",
+      "position": [
+        2528.0,
+        448.0
+      ],
+      "size": [
+        320.0,
+        160.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 16,
+      "kind": "gate",
+      "position": [
+        1880.0,
+        96.0
+      ],
+      "size": [
+        90.0,
+        356.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 17,
+      "kind": "sign",
+      "position": [
+        736.0,
+        448.0
+      ],
+      "size": [
+        110.0,
+        65.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": "E: bark / Space: jump"
+    },
+    {
+      "id": 18,
+      "kind": "secret",
+      "position": [
+        3360.0,
+        32.0
+      ],
+      "size": [
+        30.0,
+        30.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 13,
+      "kind": "bee",
+      "position": [
+        2448.0,
+        304.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 19,
+      "kind": "hedgehog",
+      "position": [
+        1312.0,
+        448.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 46.0,
+      "text": ""
+    },
+    {
+      "id": 23,
+      "kind": "hedgehog",
+      "position": [
+        1728.0,
+        448.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 46.0,
+      "text": ""
+    },
+    {
+      "id": 24,
+      "kind": "key",
+      "position": [
+        704.0,
+        128.0
+      ],
+      "size": [
+        30.0,
+        30.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 25,
+      "kind": "bee",
+      "position": [
+        2272.0,
+        336.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 26,
+      "kind": "stone",
+      "position": [
+        2592.0,
+        432.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 27,
+      "kind": "leaf_lift",
+      "position": [
+        3856.0,
+        336.0
+      ],
+      "size": [
+        165.0,
+        18.0
+      ],
+      "travel": [
+        32.0,
+        -240.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 28,
+      "kind": "water",
+      "position": [
+        3216.0,
+        352.0
+      ],
+      "size": [
+        320.0,
+        448.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 29,
+      "kind": "water",
+      "position": [
+        3536.0,
+        352.0
+      ],
+      "size": [
+        320.0,
+        448.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 30,
+      "kind": "duckling",
+      "position": [
+        2784.0,
+        368.0
+      ],
+      "size": [
+        30.0,
+        30.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 31,
+      "kind": "duckling",
+      "position": [
+        368.0,
+        368.0
+      ],
+      "size": [
+        30.0,
+        30.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 32,
+      "kind": "duckling",
+      "position": [
+        1248.0,
+        256.0
+      ],
+      "size": [
+        30.0,
+        30.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 33,
+      "kind": "checkpoint",
+      "position": [
+        2864.0,
+        384.0
+      ],
+      "size": [
+        32.0,
+        75.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 34,
+      "kind": "moving_log",
+      "position": [
+        3232.0,
+        336.0
+      ],
+      "size": [
+        150.0,
+        48.0
+      ],
+      "travel": [
+        70.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 35,
+      "kind": "sinking_stone",
+      "position": [
+        3456.0,
+        336.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 36,
+      "kind": "water",
+      "position": [
+        3856.0,
+        352.0
+      ],
+      "size": [
+        320.0,
+        448.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 37,
+      "kind": "moving_log",
+      "position": [
+        3648.0,
+        336.0
+      ],
+      "size": [
+        150.0,
+        48.0
+      ],
+      "travel": [
+        70.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 43,
+      "kind": "bee",
+      "position": [
+        3200.0,
+        32.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 44,
+      "kind": "frog",
+      "position": [
+        3264.0,
+        96.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 130.0,
+      "text": ""
+    },
+    {
+      "id": 45,
+      "kind": "hedgehog",
+      "position": [
+        3440.0,
+        96.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 46.0,
+      "text": ""
+    },
+    {
+      "id": 49,
+      "kind": "waterfall",
+      "position": [
+        3656.0,
+        192.0
+      ],
+      "size": [
+        112.0,
+        160.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 55,
+      "kind": "bee",
+      "position": [
+        768.0,
+        256.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 56,
+      "kind": "bee",
+      "position": [
+        944.0,
+        48.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 57,
+      "kind": "frog",
+      "position": [
+        944.0,
+        224.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 130.0,
+      "text": ""
+    }
+  ],
+  "layers": {
+    "2": -1
+  }
+}

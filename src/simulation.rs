@@ -93,6 +93,8 @@ pub struct Game {
     previous_pose: RenderPose,
     spawn: Vec2,
     was_jump: bool,
+    was_fall: bool,
+    drop_timer: f32,
     coyote: f32,
     jump_buffer: f32,
 }
@@ -125,9 +127,14 @@ impl Game {
             previous_pose: RenderPose::default(),
             spawn,
             was_jump: false,
+            was_fall: false,
+            drop_timer: 0.,
             coyote: 0.,
             jump_buffer: 0.,
         };
+        for (object, state) in game.level.objects.iter().zip(&mut game.objects) {
+            state.place_on_terrain(object, &game.world.polygons);
+        }
         game.previous_pose = RenderPose::capture(&game);
         game
     }
@@ -190,6 +197,8 @@ impl Game {
         self.position = self.spawn;
         self.velocity = Vec2::ZERO;
         self.grounded = false;
+        self.drop_timer = 0.;
+        self.was_fall = false;
         self.coyote = 0.;
         self.jump_buffer = 0.;
         self.distance = 0.;
@@ -198,6 +207,7 @@ impl Game {
         self.landing_age = 10.;
         self.previous_pose = RenderPose::capture(self);
     }
+
     /// Render one fixed step behind simulation, filling every display frame.
     pub fn render_pose(&self, alpha: f32) -> RenderPose {
         self.previous_pose
@@ -284,6 +294,11 @@ impl Game {
         }
     }
     pub fn step(&mut self, input: Input) {
+        self.step_with_fall(input, false);
+    }
+    /// Advance the simulation, optionally dropping through the one-way surface
+    /// underfoot. Kept separate so existing keyboard-independent callers stay simple.
+    pub fn step_with_fall(&mut self, input: Input, fall: bool) {
         self.previous_pose = RenderPose::capture(self);
         if self.won {
             return;
@@ -298,7 +313,7 @@ impl Game {
         }
         self.was_bark = input.bark;
         for (object, state) in self.level.objects.iter().zip(&mut self.objects) {
-            state.update(object, self.time, DT);
+            state.update_on_terrain(object, &self.world.polygons, self.time, DT);
         }
         if self.grounded
             && let Some((index, _)) = self.riding
@@ -324,13 +339,39 @@ impl Game {
             })
             .collect();
         self.landing_age += DT;
+        self.drop_timer = (self.drop_timer - DT).max(0.);
+        let fall_pressed = fall && !self.was_fall;
+        self.was_fall = fall;
+        let on_one_way_surface = self.world.nearby(self.position).into_iter().any(|i| {
+            let poly = &self.world.polygons[i];
+            poly.one_way
+                && poly
+                    .support_y(self.position.x, HALF.x)
+                    .is_some_and(|y| (self.feet().y - y).abs() <= 4.)
+        });
+        let on_one_way_platform = platforms.iter().any(|(_, _, poly)| {
+            poly.one_way
+                && poly
+                    .support_y(self.position.x, HALF.x)
+                    .is_some_and(|y| (self.feet().y - y).abs() <= 4.)
+        });
+        let dropped = fall_pressed && self.grounded && (on_one_way_surface || on_one_way_platform);
+        if dropped {
+            self.drop_timer = 0.22;
+            self.grounded = false;
+            self.riding = None;
+            self.coyote = 0.;
+            self.jump_buffer = 0.;
+        }
         let previously_grounded = self.grounded;
         self.coyote = if self.grounded {
             0.11
         } else {
             (self.coyote - DT).max(0.)
         };
-        self.jump_buffer = if input.jump && !self.was_jump {
+        self.jump_buffer = if dropped {
+            0.
+        } else if input.jump && !self.was_jump {
             0.13
         } else {
             (self.jump_buffer - DT).max(0.)
@@ -374,6 +415,9 @@ impl Game {
                 let mut floor: Option<(f32, usize)> = None;
                 for &index in &candidates {
                     let poly = &self.world.polygons[index];
+                    if self.drop_timer > 0. && poly.one_way {
+                        continue;
+                    }
                     let Some(y) = poly.support_y(self.position.x, HALF.x) else {
                         continue;
                     };
@@ -400,6 +444,9 @@ impl Game {
 
             if self.velocity.y >= 0. {
                 for (index, part, poly) in &platforms {
+                    if self.drop_timer > 0. && poly.one_way {
+                        continue;
+                    }
                     let Some(y) = poly.support_y(self.position.x, HALF.x) else {
                         continue;
                     };

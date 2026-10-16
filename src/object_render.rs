@@ -1,4 +1,6 @@
 //! Painted objects and registered creature animation; original source art is retained.
+mod gate;
+mod sleep;
 use crate::render::{View, label};
 use macroquad::prelude::*;
 use nelinka::{
@@ -78,6 +80,7 @@ impl ObjectArt {
         pose: CreaturePose,
         feet: Vec2,
         view: View,
+        angle: f32,
     ) {
         let frame = sheet.frames[pose.frame];
         let [x, y, w, h] = frame.crop;
@@ -100,6 +103,8 @@ impl ObjectArt {
                 source: Some(Rect::new(x, y, w, h)),
                 dest_size: Some(vec2(w, h) * scale * view.zoom),
                 flip_x: pose.flip,
+                rotation: angle,
+                pivot: Some(view.screen(feet)),
                 ..Default::default()
             },
         );
@@ -140,6 +145,17 @@ impl ObjectArt {
     }
     /// A small mesh lets wings, pennants and leaves move without changing collision.
     fn sprite(&self, index: usize, rect: Rect, view: View, flip: bool, sway: f32) {
+        self.sprite_on_slope(index, rect, view, flip, sway, 0.);
+    }
+    fn sprite_on_slope(
+        &self,
+        index: usize,
+        rect: Rect,
+        view: View,
+        flip: bool,
+        sway: f32,
+        angle: f32,
+    ) {
         let [sx, sy, sw, sh] = self.atlas.sprites[index];
         let mut vertices = vec![];
         let mut indices = vec![];
@@ -151,10 +167,13 @@ impl ObjectArt {
                 // The log atlas includes a sprout above the trunk. Register the
                 // moss rim (29% down the crop) to the physical walking surface.
                 let log_y = (v - 0.29) / 0.71;
-                let p = view.screen(vec2(
-                    rect.x + u * rect.w + offset * 0.3,
-                    rect.y + (if index == 6 { log_y } else { v }) * rect.h + offset,
-                ));
+                let feet = vec2(rect.x + rect.w * 0.5, rect.bottom());
+                let local = vec2(
+                    (u - 0.5) * rect.w + offset * 0.3,
+                    ((if index == 6 { log_y } else { v }) - 1.) * rect.h + offset,
+                );
+                let tangent = vec2(angle.cos(), angle.sin());
+                let p = view.screen(feet + tangent * local.x + tangent.perp() * local.y);
                 vertices.push(Vertex::new(
                     p.x,
                     p.y,
@@ -218,34 +237,6 @@ impl ObjectArt {
             before = p;
         }
     }
-    fn plank(&self, rect: Rect, view: View) {
-        let p = view.screen(vec2(rect.x, rect.y));
-        let size = vec2(rect.w, rect.h) * view.zoom;
-        draw_texture_ex(
-            &self.wood,
-            p.x,
-            p.y,
-            WHITE,
-            DrawTextureParams {
-                dest_size: Some(size),
-                source: Some(Rect::new(
-                    1060.,
-                    40.,
-                    (rect.w * 3.).min(450.),
-                    (rect.h * 3.).min(900.),
-                )),
-                ..Default::default()
-            },
-        );
-        draw_rectangle_lines(
-            p.x,
-            p.y,
-            size.x,
-            size.y,
-            view.zoom,
-            Color::from_hex(0x64513a),
-        );
-    }
     pub fn draw(
         &self,
         o: &Object,
@@ -253,6 +244,7 @@ impl ObjectArt {
         view: View,
         time: f32,
         collisions: bool,
+        ground_angle: f32,
     ) {
         use ObjectKind::*;
         let pos = state.map_or(o.position, |s| s.position);
@@ -271,7 +263,14 @@ impl ObjectArt {
                     state.map_or(1., |s| s.direction),
                     time,
                 );
-                self.creature(&self.hedgehog, &self.creatures.hedgehog, pose, pos, view);
+                self.creature(
+                    &self.hedgehog,
+                    &self.creatures.hedgehog,
+                    pose,
+                    pos,
+                    view,
+                    ground_angle,
+                );
             }
             Frog => {
                 let hopping = state.is_some_and(|s| s.phase == 2 && !sleeping);
@@ -281,13 +280,24 @@ impl ObjectArt {
                 } else {
                     vec2(53., if crouch { 33. } else { 45. })
                 };
-                self.sprite(
+                self.sprite_on_slope(
                     usize::from(hopping),
                     Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
                     view,
                     flip,
                     if sleeping { wind * 0.4 } else { 0. },
+                    ground_angle,
                 );
+                if sleeping {
+                    self.closed_eye(
+                        0,
+                        Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
+                        view,
+                        flip,
+                        wind * 0.4,
+                        ground_angle,
+                    );
+                }
             }
             Bee => {
                 // Preserve body registration; flutter the wing mesh rather than
@@ -308,6 +318,16 @@ impl ObjectArt {
                         (time * 36.).sin() * 4.
                     },
                 );
+                if sleeping {
+                    self.closed_eye(
+                        3,
+                        Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
+                        view,
+                        flip,
+                        0.,
+                        0.,
+                    );
+                }
             }
             Duckling if !activated => {
                 self.creature(
@@ -316,6 +336,7 @@ impl ObjectArt {
                     duckling_pose(time, o.id),
                     pos + vec2(0., 19.),
                     view,
+                    ground_angle,
                 );
             }
             Mushroom => {
@@ -466,23 +487,7 @@ impl ObjectArt {
                     Color::new(0.93, 0.86, 0.61, sparkle * 0.75),
                 );
             }
-            Gate => {
-                let (lo, hi) = o.bounds_at(pos);
-                for x in [lo.x, hi.x - 9.] {
-                    self.plank(Rect::new(x, lo.y, 9., o.size.y), view);
-                }
-                if !activated {
-                    for i in 0..4 {
-                        self.plank(
-                            Rect::new(lo.x, lo.y + o.size.y * (i as f32 + 0.3) / 4., o.size.x, 10.),
-                            view,
-                        );
-                    }
-                    self.centered(12, pos + vec2(0., o.size.y * 0.5), vec2(23., 12.), view, 0.);
-                }
-                self.centered(8, vec2(lo.x + 4., hi.y - 12.), vec2(24., 9.), view, wind);
-                self.centered(8, vec2(hi.x - 4., hi.y - 26.), vec2(19., 8.), view, -wind);
-            }
+            Gate => self.gate(o, pos, view, activated),
             Checkpoint => {
                 self.sprite(
                     14,

@@ -270,8 +270,13 @@ pub struct ObjectState {
     pub phase: u8,
     pub timer: f32,
     pub clock: f32,
-    /// Actual horizontal travel for cosmetic footfall animation.
+    /// Actual travel along the ground for cosmetic footfall animation.
     pub gait_distance: f32,
+    pub previous_gait_distance: f32,
+    pub grounded: bool,
+    pub ground_angle: f32,
+    pub previous_ground_angle: f32,
+    pub(crate) ground_y: Option<f32>,
     pub activated: bool,
     pub activated_at: f32,
     pub sinking_at: f32,
@@ -289,6 +294,11 @@ impl ObjectState {
             timer: 0.8,
             clock: 0.,
             gait_distance: 0.,
+            previous_gait_distance: 0.,
+            grounded: false,
+            ground_angle: 0.,
+            previous_ground_angle: 0.,
+            ground_y: None,
             activated: false,
             activated_at: f32::NEG_INFINITY,
             sinking_at: f32::NEG_INFINITY,
@@ -296,15 +306,21 @@ impl ObjectState {
         }
     }
     pub fn update(&mut self, object: &Object, time: f32, dt: f32) {
+        self.update_motion(object, time, dt, false);
+    }
+    pub(crate) fn update_motion(&mut self, object: &Object, time: f32, dt: f32, terrain: bool) {
         use ObjectKind::*;
         self.previous = self.position;
+        self.previous_gait_distance = self.gait_distance;
         self.asleep = (self.asleep - dt).max(0.);
         if object.kind.enemy() {
             if self.asleep > 0. {
-                if object.kind == Frog && self.position.y < object.position.y {
+                if object.kind == Frog && (terrain || self.position.y < object.position.y) {
                     self.velocity_y += 900. * dt;
-                    self.position.y =
-                        (self.position.y + self.velocity_y * dt).min(object.position.y);
+                    self.position.y += self.velocity_y * dt;
+                    if !terrain {
+                        self.position.y = self.position.y.min(object.position.y);
+                    }
                 }
                 return;
             }
@@ -322,7 +338,7 @@ impl ObjectState {
                     self.velocity_y += 900. * dt;
                     self.position.y += self.velocity_y * dt;
                     self.position.x += self.direction * object.speed * dt;
-                    if self.position.y >= object.position.y {
+                    if !terrain && self.position.y >= object.position.y {
                         self.position.y = object.position.y;
                         self.velocity_y = 0.;
                         self.phase = 0;

@@ -1,0 +1,777 @@
+{
+  "version": 5,
+  "name": "Šeptající koruny",
+  "spawn": [
+    128,
+    448
+  ],
+  "exit": [
+    3560,
+    192
+  ],
+  "surfaces": [
+    {
+      "id": 0,
+      "a": [
+        -256,
+        448
+      ],
+      "b": [
+        256,
+        448
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 1,
+      "a": [
+        256,
+        448
+      ],
+      "b": [
+        480,
+        352
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 2,
+      "a": [
+        480,
+        352
+      ],
+      "b": [
+        608,
+        352
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 3,
+      "a": [
+        608,
+        352
+      ],
+      "b": [
+        864,
+        480
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 4,
+      "a": [
+        864,
+        480
+      ],
+      "b": [
+        1120,
+        480
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 5,
+      "a": [
+        1120,
+        480
+      ],
+      "b": [
+        1376,
+        400
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 6,
+      "a": [
+        1376,
+        400
+      ],
+      "b": [
+        1568,
+        400
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 7,
+      "a": [
+        416,
+        272
+      ],
+      "b": [
+        640,
+        240
+      ],
+      "depth": 40,
+      "material": "grass",
+      "one_way": true
+    },
+    {
+      "id": 8,
+      "a": [
+        624,
+        160
+      ],
+      "b": [
+        832,
+        192
+      ],
+      "depth": 26,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 9,
+      "a": [
+        816,
+        96
+      ],
+      "b": [
+        1040,
+        64
+      ],
+      "depth": 26,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 10,
+      "a": [
+        1056,
+        160
+      ],
+      "b": [
+        1248,
+        128
+      ],
+      "depth": 26,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 17,
+      "a": [
+        1568,
+        688
+      ],
+      "b": [
+        2304,
+        688
+      ],
+      "depth": 240,
+      "material": "soil",
+      "one_way": false
+    },
+    {
+      "id": 20,
+      "a": [
+        1824,
+        400
+      ],
+      "b": [
+        1968,
+        384
+      ],
+      "depth": 288,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 23,
+      "a": [
+        2256,
+        400
+      ],
+      "b": [
+        2448,
+        336
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 24,
+      "a": [
+        2448,
+        336
+      ],
+      "b": [
+        2608,
+        336
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 25,
+      "a": [
+        2608,
+        336
+      ],
+      "b": [
+        2816,
+        432
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 26,
+      "a": [
+        2816,
+        432
+      ],
+      "b": [
+        3008,
+        432
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 27,
+      "a": [
+        3008,
+        432
+      ],
+      "b": [
+        3200,
+        352
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 28,
+      "a": [
+        3200,
+        352
+      ],
+      "b": [
+        3328,
+        352
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 31,
+      "a": [
+        2800,
+        304
+      ],
+      "b": [
+        3008,
+        272
+      ],
+      "depth": 26,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 32,
+      "a": [
+        3008,
+        224
+      ],
+      "b": [
+        3200,
+        192
+      ],
+      "depth": 26,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 34,
+      "a": [
+        3280,
+        192
+      ],
+      "b": [
+        3808,
+        192
+      ],
+      "depth": 480,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 51,
+      "a": [
+        792,
+        32
+      ],
+      "b": [
+        840,
+        32
+      ],
+      "depth": 424,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 52,
+      "a": [
+        2984,
+        144
+      ],
+      "b": [
+        3032,
+        144
+      ],
+      "depth": 288,
+      "material": "wood",
+      "one_way": true
+    }
+  ],
+  "treats": [
+    {
+      "id": 39,
+      "position": [
+        360,
+        376
+      ]
+    },
+    {
+      "id": 40,
+      "position": [
+        480,
+        240
+      ]
+    },
+    {
+      "id": 41,
+      "position": [
+        720,
+        152
+      ]
+    },
+    {
+      "id": 42,
+      "position": [
+        1136,
+        116
+      ]
+    },
+    {
+      "id": 43,
+      "position": [
+        1320,
+        390
+      ]
+    },
+    {
+      "id": 44,
+      "position": [
+        1696,
+        380
+      ]
+    },
+    {
+      "id": 45,
+      "position": [
+        2104,
+        368
+      ]
+    },
+    {
+      "id": 46,
+      "position": [
+        2500,
+        304
+      ]
+    },
+    {
+      "id": 47,
+      "position": [
+        2880,
+        272
+      ]
+    },
+    {
+      "id": 48,
+      "position": [
+        3240,
+        160
+      ]
+    },
+    {
+      "id": 49,
+      "position": [
+        3504,
+        160
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": 11,
+      "kind": "duckling",
+      "position": [
+        560,
+        214
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 12,
+      "kind": "key",
+      "position": [
+        976,
+        40
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 13,
+      "kind": "secret",
+      "position": [
+        1000,
+        448
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 14,
+      "kind": "sign",
+      "position": [
+        240,
+        448
+      ],
+      "size": [
+        110,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "Klíč je v koruně. E: štěkni"
+    },
+    {
+      "id": 15,
+      "kind": "hedgehog",
+      "position": [
+        1200,
+        455
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        48,
+        0
+      ],
+      "period": 6.5,
+      "speed": 46,
+      "text": ""
+    },
+    {
+      "id": 16,
+      "kind": "checkpoint",
+      "position": [
+        1480,
+        400
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 18,
+      "kind": "water",
+      "position": [
+        1936,
+        480
+      ],
+      "size": [
+        736,
+        208
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 19,
+      "kind": "moving_log",
+      "position": [
+        1696,
+        416
+      ],
+      "size": [
+        150,
+        48
+      ],
+      "travel": [
+        40,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 21,
+      "kind": "duckling",
+      "position": [
+        1904,
+        360
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 22,
+      "kind": "stone",
+      "position": [
+        2104,
+        400
+      ],
+      "size": [
+        144,
+        24
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 29,
+      "kind": "checkpoint",
+      "position": [
+        2376,
+        360
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 30,
+      "kind": "frog",
+      "position": [
+        2720,
+        388
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        48,
+        0
+      ],
+      "period": 6.5,
+      "speed": 100,
+      "text": ""
+    },
+    {
+      "id": 33,
+      "kind": "duckling",
+      "position": [
+        3144,
+        166
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 35,
+      "kind": "checkpoint",
+      "position": [
+        3400,
+        192
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 36,
+      "kind": "mushroom",
+      "position": [
+        2880,
+        396
+      ],
+      "size": [
+        90,
+        24
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 37,
+      "kind": "bee",
+      "position": [
+        3040,
+        128
+      ],
+      "size": [
+        36,
+        28
+      ],
+      "travel": [
+        32,
+        0
+      ],
+      "period": 6.5,
+      "speed": 70,
+      "text": ""
+    },
+    {
+      "id": 38,
+      "kind": "sign",
+      "position": [
+        2500,
+        336
+      ],
+      "size": [
+        110,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "Houba tě vynese do korun."
+    },
+    {
+      "id": 50,
+      "kind": "gate",
+      "position": [
+        1520,
+        144
+      ],
+      "size": [
+        42,
+        256
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    }
+  ],
+  "layers": {
+    "51": -1,
+    "52": -1
+  }
+}

@@ -20,32 +20,54 @@ cargo run --release -- --play
 cargo run --release -- --campaign
 ```
 
-The native editor uses Macroquad 0.4.16 / Miniquad, the same backend generation as
-IronJump. OpenGL is required. Linux native rendering and browser WebGL are the
+The native editor uses egui 0.31.1 for its interface, integrated through
+egui-macroquad 0.17.3, with a small vendored fix for X11 text entry after
+modifier shortcuts (see `vendor/egui-macroquad/PATCHES.md`). The game canvas still uses Macroquad 0.4.16 / Miniquad. OpenGL is required. Linux native rendering and browser WebGL are the
 initial verification targets. Windows and macOS have not been tested.
 
-`level.json` in the working directory is your saved document. Without a save,
-the editor opens `levels/meadow.json`, embedded in the executable. Native saves
-write a temporary file, sync it, then rename it into place. Use version control
-or copy the JSON file to keep named levels. Loading is undoable.
+The native editor opens a legacy `level.json` save if present, otherwise a sample
+level. Use the explorer to open named levels from `levels/`, or **Level → Open
+folder** for another workspace. Each tab saves to its own file; **Save As** gives
+an untitled level a filename. Native saves use a synced temporary file and atomic
+publication. The browser workshop keeps its separate local-storage save.
 
 ## First five minutes
 
-1. Drag **Grass shape**, **Soil shape**, or **Wood shape** to draw a block.
-   A click places a default size. **Ramp up/down 27 deg** draws a gentle slope;
+1. The left palette shows the actual game artwork beside each object name.
+   Search or filter by category, then drag an entry onto the level to place it.
+   On the canvas, the drag preview shows the actual size and snapped position
+   at the current zoom; dropping commits that placement as one undo operation.
+   Alternatively choose **Grass** or **Soil**, then drag on the canvas to draw a block.
+   Choose **Wood branch** (**P**) and drag from root to tip to draw an angled limb.
+   With **Snap** enabled, new limbs attach to nearby branch ends, edges, or trunk sides:
+   join several limbs into a forked tree that Nelinka can jump through and land on.
+   Branches start 24 units thick; use the square handle to make thicker boughs.
+   Choose **Tree trunk** to plant an upright trunk at its base, or drag a rectangle
+   for a custom width and height. Tall wood gets vertical bark grain.
+   Choose **Tree** and click at ground level (or drag it from the palette) to plant
+   a trunk with four main branches. Each piece can be selected and reshaped;
+   **P** adds more limbs, snapping to either side of the trunk. Placement is one
+   undo step. Trunks default to one-way so Nelinka can pass in front of them;
+   choose **Collision → Solid** in the inspector for a solid trunk.
+   Bark, knots and small leafy twigs follow the limb; the twigs are decorative,
+   while the main branch's top edge is the landing surface. Ground grass continues
+   in front of overlapping wood, blending the trunk into the meadow.
+   A click places a default size. **Ramp up/down** draws a gentle slope;
    these are presets for the same terrain shape, with no separate tile system.
 2. Placement switches to **Select**. Drag the body to move it, the two round
    endpoints to change its length and slope, or the square handle below the
    middle to change its thickness. Press **V** to select any existing shape.
    **Delete** / **Backspace**, the inspector's **Delete** button, **Erase** / **E**,
-   and right-drag all remove whole shapes. Each drag is one undo operation.
+   and right-click opens the selection command menu. Each drag is one undo operation.
 3. The inspector changes material, thickness and solid/one-way collision.
-   Wood defaults to one-way; grass and soil default to solid. Any shape can use
+   Use **Collision → Top only** for upper banks with a path underneath: the dog can stand on top, drop with Down, and walk beneath them. Keep the lower path **Solid**. Thickness on a Top only surface affects its appearance, not side or underside collision.
+   Wood defaults to Top only; grass and soil default to Solid. Any shape can use
    any material or collision setting, including slopes.
 4. Place biscuit treats, a start flag and a home doghouse. Collect all treats to finish.
-   **Objects** opens two pages of enemies and interactive objects. Click a
-   type, then click the canvas. Adjust the selected object's settings in the
-   inspector. **Objects tour** loads an example (Undo restores your prior level).
+   The same searchable palette contains all enemies and interactive objects.
+   Click a type, then click the canvas. Adjust the selected object's settings in
+   the inspector. **Level → Objects tour** opens an example in a new native tab (in the browser,
+   Undo restores your prior level).
    Levels with ducklings use the original rescue objective: rescue every duckling
    and reach home; treats and secrets are optional.
 5. Press **Tab** to play from the start, or **F6** over the canvas to test from
@@ -54,15 +76,29 @@ or copy the JSON file to keep named levels. Loading is undoable.
 
 | Input | Action |
 | --- | --- |
-| V / B / E / P / C | Select / grass shape / erase / wood shape / treat |
+| V / B / E / P / C | Select / grass shape / erase / wood branch / treat |
+| Right-click an item | Select it and open its command menu |
 | Middle mouse drag / wheel | Pan in editor / zoom (editor and play) |
 | N / G / F3 | Toggle 16 px snapping / reference grid / collision overlay |
 | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y | Undo / redo |
-| Ctrl+D / Delete | Duplicate / delete selected shape or treat |
-| Ctrl+S / Ctrl+O | Save / load working document |
+| Ctrl+D / Delete | Duplicate / delete selected shape, object or treat |
+| Ctrl+Shift+] / Ctrl+Shift+[ | Bring selected item to front / send to back |
+| Ctrl+S / Ctrl+O | Save / browse native levels (load browser save) |
 | Esc while dragging | Cancel the edit |
 | Tab / F5 / F6 | Toggle play / restart from spawn / test from cursor |
-| A,D or arrows / Space, W or Up / E | Move / jump (hold for a higher jump) / bark in play |
+| A,D or ← → / Space, W or ↑ / ↓ / E | Move / jump (hold for a higher jump) / drop through a one-way platform / bark in play |
+
+Save, Open (Load in the browser), Undo, Redo and Play live in the top toolbar; Select, Erase, Snap,
+Grid and Collision sit below them, along with **Duplicate**, **Delete**, **Bring to front**,
+and **Send to back**. On narrow windows these actions are grouped under **Edit selection**.
+Right-click an item for the same commands with keyboard shortcuts, plus Properties,
+Undo/Redo and Test here. Right-clicking empty space opens the menu without changing
+the level; Escape or clicking outside dismisses it. The inspector starts hidden to leave more
+room for the level; toggle **Inspector** in the toolbar to open it. The palette
+scrolls independently of canvas zoom. Inspector numbers can
+be dragged or typed, and a drag is one undo transaction. Search and text fields
+capture keyboard input so typing does not activate editing shortcuts. Sign text
+is staged until Apply/Enter; Cancel/Esc leaves the document unchanged.
 
 The editor starts at 140% near the spawn, and play at 150%. Wheel zoom is
 independent in each mode; returning from play preserves the editor camera.
@@ -76,6 +112,24 @@ Editor controls currently target desktop keyboard and mouse. Use a reasonably
 wide window. The separate browser campaign supports keyboard and multi-touch controls,
 accessible HTML menus, pause on focus loss, and local progress. Gamepad input
 is not implemented.
+
+## UI and renderer direction
+
+The palette and direct placement workflow take inspiration from
+[MacRubyGame](https://github.com/filipkunc/mac-ruby-game); no code or art from
+that project is included. Palette thumbnails are cached renders of Nelinka's
+own terrain, character and object drawing routines.
+
+A native editor with a separate browser game is an acceptable target. This pass
+introduces a proper UI library without replacing the game renderer. Egui also
+has a wgpu integration, allowing a later renderer port. That port still needs
+mesh/texture submission, water shaders, viewport rendering, input and storage
+integration, and native/browser parity checks; it is not implemented here.
+[GPUI Kit](https://gpui-kit.com/docs/) remains an alternative for a dedicated
+native editor. Its documentation currently labels browser use as showcase-only,
+and its retained UI model would need a separate game viewport integration.
+The current egui-miniquad adapter does not provide screen-reader or IME
+integration; this pass does not claim complete native accessibility.
 
 ## Rendering and physics
 
@@ -123,6 +177,13 @@ body engine. Arbitrary concave polygons, general moving solid bodies and determi
 cross-architecture lockstep are not promised. External tileset import is not
 implemented.
 
+The inspector’s **Drawing order** commands move a selected terrain shape, object,
+or treat in front of or behind the other authored items. Grass and decorations
+move with their terrain. Picking follows that order; undo/redo and saved levels
+preserve it. Visual ordering does not change collision or patrol paths. The dog
+and home remain visible above authored layers. Version 5 adds optional visual
+layers and migrates version 2–4 levels with their original appearance.
+
 ## Enemies and adventure objects
 
 The object palette includes hedgehogs, frogs, bees, mushrooms, moving logs,
@@ -138,7 +199,8 @@ or runtime dependency on the website checkout is needed.
   for 1.2 seconds. Their sinking state resets on a fall.
 - Bark near a flower bell to open its three-petal bridge. Petals become solid
   after 0.6 seconds. The inspector controls petal width and step spacing.
-- Touch ducklings, keys and secrets to collect them. A key opens gates on contact.
+- Touch ducklings, keys and secrets to collect them. A key opens gates on contact. Closed gates have a braced wooden door and
+  a brass padlock; the door folds aside when unlocked.
   Grounded contact with a checkpoint sets the recovery position. Enemy contact
   and water return Nelinka there, preserving pickups, open gates and bridges.
   **R** restarts the entire snapshot, clearing progress.
@@ -202,7 +264,11 @@ grounded walk timing / sprite registration, slope speed in both directions,
 object erasing with undo, thickness handles, constant texture density across
 slopes and depths, exposed grass edges, the unified level format, falling-camera
 stability at 30/60/144 FPS, continuous falling at 144/165/240/360 Hz, and immediate
-camera/interpolation reset after respawn.
+camera/interpolation reset after respawn, sound-event transitions, independent tab
+history, file conflicts, folder renames, and recoverable deletion.
+
+The native X11 interaction check uses only an isolated temporary workspace:
+`python3 tools/native-tests/workspace.py` (requires xdotool, ImageMagick and Pillow).
 
 For browser interaction checks, serve `dist/` on port 8765 in another terminal:
 
@@ -218,14 +284,24 @@ npm test
 Set `NELINKA_URL` to test another address. These checks use a real WebGL canvas
 and mouse/keyboard input, then inspect the saved level. They exercise shape
 creation, undo/redo, body/endpoint/thickness dragging, playtest isolation, persistence and invalid
-loads, object placement, sign editing, version-2 migration, tour loading, and stopping play before/after completing a level. Screenshots are written
+loads, object placement, sign editing, version-2 migration, tour loading, and stopping play before/after completing a level. The palette checks exercise search focus,
+drag-and-drop placement/cancellation, numeric drag transactions, independent
+scrolling, inspector visibility and window resizing. Screenshots are written
 to the ignored `screenshots/` directory.
+The branch check covers angled drawing, endpoint connections in either drag
+direction, preview isolation, undo/redo, and a rendered forked-tree fixture.
+The tree check covers trunk drawing, attachment to both trunk sides, tree palette
+placement, preview cancellation, single-step undo/redo, and save/reload.
+Headless branch tests also verify jumping through and landing on the authored edge,
+tree ID allocation, document round trips, and isolated playtest snapshots.
 
 For a visual review of the painted meadow and walking in both directions:
 
 ```sh
 node tools/web-tests/art-review.cjs
 node tools/web-tests/terrain-review.cjs
+node tools/web-tests/gate-review.cjs
+node tools/web-tests/creature-slopes.cjs
 node tools/web-tests/fall-review.cjs
 node tools/web-tests/effects.cjs
 ```
@@ -253,17 +329,43 @@ after a few frames and exits, for visual checks on a machine with a display.
 | `objects.rs` | Authored objects, shared geometry and headless enemy/platform state |
 | `object_render.rs` | Painted object atlas, mesh animation and debug bounds |
 | `water.rs` / `effects.rs` | Water shader, ripples and bounded cosmetic particles |
-| `app.rs` | Editor input, playtest lifecycle and interface |
+| `app.rs` | Editor input and playtest lifecycle |
+| `app/ui.rs` | Egui toolbar, searchable visual palette, drag-and-drop and inspector |
 | `render.rs` | OpenGL/WebGL textured meshes, character deformation and drawing |
 | `scenery.rs` | Painted panorama, atlas regions and surface vegetation |
 | `animation.rs` | GPU-independent walk registration and stride sampling |
 | `camera.rs` | Play camera follow and teleport handling without a graphics context |
 | `presentation.rs` | Shared interpolated pose for the camera and character rendering |
-| `storage.rs` | Native atomic JSON save and bounded browser storage bridge |
+| `workspace.rs` / `app/workspace_ui.rs` | Native tabs, independent editor sessions, folder tree and file operations |
+| `sound_cues.rs` / `sound.rs` | Headless gameplay cue detection and native/WebAudio playback |
+| `storage.rs` | Legacy native save loading and bounded browser storage bridge |
 
 Near-term extensions: external tilesets and terrain brushes, reusable object
 prefabs, rectangle selection and multi-object transforms, mesh caching for larger
-levels, authored deformation, audio and campaign flow.
+levels and authored deformation.
+
+The native editor has a folder explorer and multiple level tabs. Open a level with
+one click; its undo history, selection, zoom and camera stay with its tab. The
+explorer starts in `levels/`; **Level → Open folder** changes the folder without
+closing existing tabs. Switch between **Explorer** and **Objects** at the top of
+the left sidebar; each tab uses its full height and retains its scroll position.
+The Objects tab also keeps its search and category filter when switching.
+
+**Ctrl+N** creates a level, **Ctrl+S** saves its file, **Ctrl+Shift+S** saves a new
+copy, **Ctrl+W** closes a tab, and **Ctrl+PageUp/PageDown** switches tabs. An asterisk
+marks unsaved changes. Closing a dirty tab or quitting offers Save, Discard, and
+Cancel. Right-click files/folders to rename, duplicate levels, or create subfolders;
+removed levels go to `.trash` inside the workspace. Save As never overwrites an
+existing name, and Save reports external file changes instead of replacing them.
+The campaign manifest stays separate from editing level files. Folder management
+is native-only; the browser workshop retains its import/export workflow.
+
+Campaign and playtest audio share the credited bark recording and original,
+procedurally generated footsteps, jump/landing, pickup/rescue, checkpoint, spring,
+bridge/gate, enemy-calming, splash/respawn and completion effects. Toggle **Sound**
+in the workshop toolbar; the native campaign also supports **M**. The browser
+campaign remembers its sound preference. Sound starts after a browser interaction,
+never changes gameplay, and stays silent in edit mode. No music is included.
 
 The original character art remains in `assets/` with `PROVENANCE.txt` intact.
 The meadow art pass and revised walk sheet were generated for this project;
@@ -278,11 +380,20 @@ toggle snapping. Waterfalls are animated scenery; place water beneath them for a
 pool with the usual respawn behavior. Stone warning shakes, duckling waddles, water
 motion and bark effects are cosmetic and do not alter authored collision geometry.
 
-Hedgehog footfalls follow actual patrol distance and pause while sleeping. The
+Frogs, hedgehogs and ducklings placed near terrain follow its top edge and tilt
+around their feet on sloping grass and wood. Frogs land on the slope after hopping;
+ground patrols cross joined slopes and turn at ledges or tall solid banks. Buried
+placements rise to the exposed top of overlapping solid terrain; separate overhead
+platforms and one-way trunks leave the lower floor usable. Editor previews use the same
+footing, without changing authored anchors or patrol ranges. Bees keep flying.
+Hedgehog footfalls follow actual travel along the slope and pause while sleeping. The
 painted six-pose gait preserves phase through turns, with two curled sleeping
 poses. Ducklings waddle within ten world units of their rescue anchor, pause and
 blink, then turn back. Frame registration uses a fixed scale and foot baseline,
 and the cosmetic waddle does not move the authored rescue target.
+
+Sleeping frogs and bees close their eyes until they wake, following the creature’s
+facing and slope. Hedgehogs retain their curled-up, closed-eye sleeping poses.
 
 ## Campaign and website releases
 
@@ -292,7 +403,8 @@ are documented in [levels/README.md](levels/README.md). All chapters are
 selectable; unfinished runs resume their checkpoints and rescued companions.
 Completed chapters replay from the start, preserving completion badges and
 best treat counts. Restart clears only the current run. Native campaign saves
-use `campaign-progress.json`; browser campaign saves use `nelinka-campaign-v1`.
+use `campaign-progress-v2.json`; browser campaign saves use `nelinka-campaign-v2`.
+The previous campaign saves remain intact; the new routes start with fresh progress.
 The authored editor document and undo history are never used by the campaign.
 
 After committing a release, run `python3 scripts/package-web.py`. It rebuilds

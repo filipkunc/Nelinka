@@ -9,11 +9,12 @@ description = "Nelinka: a textured 2D platformer and integrated level editor"
 glam = { version = "=0.27.0", features = ["serde"] }
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.149"
-macroquad = { version = "=0.4.16", default-features = false, optional = true }
+macroquad = { version = "=0.4.16", default-features = false, features = ["audio"], optional = true }
+egui-macroquad = { version = "=0.17.3", default-features = false, optional = true }
 
 [features]
 default = ["desktop"]
-desktop = ["dep:macroquad"]
+desktop = ["dep:macroquad", "dep:egui-macroquad"]
 
 [[bin]]
 name = "nelinka"
@@ -23,3 +24,7 @@ required-features = ["desktop"]
 lto = "thin"
 codegen-units = 1
 
+
+[patch.crates-io]
+# Preserve character-event modifiers on X11 (see vendor/egui-macroquad/PATCHES.md).
+egui-macroquad = { path = "vendor/egui-macroquad" }

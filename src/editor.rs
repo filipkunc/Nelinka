@@ -1,6 +1,6 @@
 use crate::objects::ObjectHandle;
 use crate::{
-    document::{Level, MAX_DEPTH, Material, Surface},
+    document::{Level, MAX_DEPTH, Material, Surface, Treat},
     geometry::Polygon,
     objects::{Object, ObjectKind},
 };
@@ -21,6 +21,8 @@ pub enum Tool {
     Erase,
     RampUp,
     RampDown,
+    Trunk,
+    Tree,
     Treat,
     Object(ObjectKind),
     Spawn,
@@ -46,17 +48,31 @@ pub fn make_surface(tool: Tool, id: u32, start: Vec2, end: Vec2) -> Option<Surfa
     let width = size.x.clamp(32., 8192.);
     let depth = size.y.clamp(8., MAX_DEPTH);
     let (material, a, b, depth, one_way) = match tool {
-        Tool::Shape(material) => (
-            material,
-            lo,
-            lo + vec2(width, 0.),
-            if click && material == Material::Wood {
-                24.
+        // Wood is drawn as a limb: the gesture defines its walkable top edge,
+        // not a bounding rectangle. Thickness stays independent of its slope.
+        Tool::Shape(Material::Wood) => {
+            let (a, end) = if start.x <= end.x {
+                (start, end)
             } else {
-                depth
-            },
-            material == Material::Wood,
-        ),
+                (end, start)
+            };
+            let width = if click { 128. } else { width };
+            let rise = if click {
+                0.
+            } else {
+                (end.y - a.y).clamp(-width * 1.74, width * 1.74)
+            };
+            (Material::Wood, a, a + vec2(width, rise), 24., true)
+        }
+        Tool::Trunk => {
+            let (a, width, depth) = if click {
+                (start - vec2(32., 320.), 64., 320.)
+            } else {
+                (lo, width, depth)
+            };
+            (Material::Wood, a, a + vec2(width, 0.), depth, true)
+        }
+        Tool::Shape(material) => (material, lo, lo + vec2(width, 0.), depth, false),
         Tool::RampUp => (
             Material::Grass,
             lo + vec2(0., width * 0.5),
@@ -81,6 +97,67 @@ pub fn make_surface(tool: Tool, id: u32, start: Vec2, end: Vec2) -> Option<Surfa
         material,
         one_way,
     })
+}
+
+/// Place a palette preset in an authored document or a disposable preview copy.
+/// The caller owns snapping and the undo transaction; both paths use the same defaults.
+pub fn place_default(level: &mut Level, tool: Tool, position: Vec2) -> Option<Selection> {
+    if tool == Tool::Tree {
+        let mut selection = None;
+        for mut surface in tree_surfaces(position) {
+            surface.id = level.next_id();
+            selection.get_or_insert(Selection::Surface(surface.id));
+            level.surfaces.push(surface);
+        }
+        return selection;
+    }
+    let id = level.next_id();
+    if let Some(surface) = make_surface(tool, id, position, position) {
+        level.surfaces.push(surface);
+        return Some(Selection::Surface(id));
+    }
+    Some(match tool {
+        Tool::Object(kind) => {
+            level.objects.push(Object::new(id, kind, position));
+            Selection::Object(id)
+        }
+        Tool::Treat => {
+            level.treats.push(Treat { id, position });
+            Selection::Treat(id)
+        }
+        Tool::Spawn => {
+            level.spawn = position;
+            Selection::Spawn
+        }
+        Tool::Exit => {
+            level.exit = position;
+            Selection::Exit
+        }
+        _ => return None,
+    })
+}
+
+/// An editable tree built entirely from ordinary authored terrain. Placement
+/// assigns document IDs; these local IDs also make previews deterministic.
+pub fn tree_surfaces(base: Vec2) -> Vec<Surface> {
+    [
+        (vec2(-32., -352.), vec2(32., -352.), 352.),
+        (vec2(-208., -184.), vec2(0., -128.), 32.),
+        (vec2(0., -208.), vec2(224., -256.), 32.),
+        (vec2(-176., -304.), vec2(0., -264.), 26.),
+        (vec2(0., -336.), vec2(128., -384.), 24.),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(id, (a, b, depth))| Surface {
+        id: id as u32,
+        a: base + a,
+        b: base + b,
+        depth,
+        material: Material::Wood,
+        one_way: true,
+    })
+    .collect()
 }
 
 pub struct Editor {
@@ -164,6 +241,43 @@ impl Editor {
         } else {
             p
         }
+    }
+    /// Snap new limbs to wood corners or edges, including trunk sides and
+    /// non-grid-authored trees. Disabling Snap preserves completely free drawing.
+    pub fn branch_anchor(&self, p: Vec2, tolerance: f32) -> Vec2 {
+        if !self.snap {
+            return p;
+        }
+        let wood = self
+            .level
+            .surfaces
+            .iter()
+            .filter(|s| s.material == Material::Wood);
+        let nearest = |points: Vec<Vec2>| {
+            points
+                .into_iter()
+                .filter(|q| q.distance(p) <= tolerance)
+                .min_by(|a, b| a.distance_squared(p).total_cmp(&b.distance_squared(p)))
+        };
+        if let Some(endpoint) = nearest(
+            wood.clone()
+                .flat_map(|s| Polygon::from_surface(s).points)
+                .collect(),
+        ) {
+            return endpoint;
+        }
+        nearest(
+            wood.flat_map(|s| {
+                let points = Polygon::from_surface(s).points;
+                (0..points.len()).map(move |i| {
+                    let a = points[i];
+                    let edge = points[(i + 1) % points.len()] - a;
+                    a + edge * ((p - a).dot(edge) / edge.length_squared()).clamp(0., 1.)
+                })
+            })
+            .collect(),
+        )
+        .unwrap_or_else(|| self.snapped(p))
     }
     pub fn handle_at(&self, p: Vec2, tolerance: f32) -> Option<SurfaceHandle> {
         let Selection::Surface(id) = self.selection? else {
@@ -256,29 +370,45 @@ impl Editor {
         if p.distance(self.level.exit) < 20. {
             return Some(Selection::Exit);
         }
-        for t in self.level.treats.iter().rev() {
-            if p.distance(t.position) < 13. + tolerance {
-                return Some(Selection::Treat(t.id));
-            }
-        }
-        for object in self.level.objects.iter().rev() {
-            if object.contains(p, tolerance) {
-                return Some(Selection::Object(object.id));
-            }
-        }
-        for platform in self.level.surfaces.iter().rev() {
-            let poly = Polygon::from_surface(platform);
-            let close = poly
-                .points
-                .iter()
-                .zip(poly.points.iter().cycle().skip(1))
-                .any(|(a, b)| {
-                    let edge = *b - *a;
-                    let t = ((p - *a).dot(edge) / edge.length_squared()).clamp(0., 1.);
-                    p.distance(a.lerp(*b, t)) <= tolerance
-                });
-            if poly.contains(p) || close {
-                return Some(Selection::Surface(platform.id));
+        let polygons: Vec<_> = self
+            .level
+            .surfaces
+            .iter()
+            .map(Polygon::from_surface)
+            .collect();
+        for item in crate::draw_order::draw_order(&self.level).into_iter().rev() {
+            use crate::draw_order::DrawItem;
+            match item {
+                DrawItem::Treat(i) => {
+                    let t = &self.level.treats[i];
+                    if p.distance(t.position) < 13. + tolerance {
+                        return Some(Selection::Treat(t.id));
+                    }
+                }
+                DrawItem::Object(i) => {
+                    let object = &self.level.objects[i];
+                    let mut preview = crate::objects::ObjectState::new(object);
+                    preview.place_on_terrain(object, &polygons);
+                    if object.contains(p - preview.position + object.position, tolerance) {
+                        return Some(Selection::Object(object.id));
+                    }
+                }
+                DrawItem::Surface(i) => {
+                    let poly = &polygons[i];
+                    let close = poly
+                        .points
+                        .iter()
+                        .zip(poly.points.iter().cycle().skip(1))
+                        .any(|(a, b)| {
+                            let edge = *b - *a;
+                            let t = ((p - *a).dot(edge) / edge.length_squared()).clamp(0., 1.);
+                            p.distance(a.lerp(*b, t)) <= tolerance
+                        });
+                    if poly.contains(p) || close {
+                        return Some(Selection::Surface(self.level.surfaces[i].id));
+                    }
+                }
+                DrawItem::Grass(_) => {}
             }
         }
         None
@@ -287,6 +417,9 @@ impl Editor {
     /// Caller owns the stroke transaction, so sweeping several objects is one undo.
     pub fn erase_at(&mut self, p: Vec2, tolerance: f32) {
         let hit = self.pick(p, tolerance);
+        if let Some(Selection::Surface(id) | Selection::Treat(id) | Selection::Object(id)) = hit {
+            self.level.layers.remove(&id);
+        }
         match hit {
             Some(Selection::Surface(id)) => self.level.surfaces.retain(|item| item.id != id),
             Some(Selection::Treat(id)) => self.level.treats.retain(|item| item.id != id),
@@ -304,6 +437,11 @@ impl Editor {
 
     pub fn delete_selection(&mut self) {
         self.begin();
+        if let Some(Selection::Surface(id) | Selection::Treat(id) | Selection::Object(id)) =
+            self.selection
+        {
+            self.level.layers.remove(&id);
+        }
         match self.selection {
             Some(Selection::Surface(id)) => self.level.surfaces.retain(|p| p.id != id),
             Some(Selection::Treat(id)) => self.level.treats.retain(|p| p.id != id),
@@ -320,9 +458,44 @@ impl Editor {
         self.selection = Some(Selection::Object(id));
         let _ = self.commit();
     }
+    /// Move the selected item across every authored visual category, in one undo step.
+    pub fn reorder_selection(&mut self, front: bool) {
+        let Some(Selection::Surface(id) | Selection::Treat(id) | Selection::Object(id)) =
+            self.selection
+        else {
+            return;
+        };
+        let items = crate::draw_order::draw_order(&self.level);
+        if !items.iter().any(|item| item.id(&self.level) == id) {
+            return;
+        }
+        self.begin();
+        // Compact ranks around the implicit zero layer so repeated commands and
+        // imported i32 extremes can never overflow. Equal layers stay equal.
+        let mut ranks: Vec<_> = self.level.layers.values().copied().chain([0]).collect();
+        ranks.sort_unstable();
+        ranks.dedup();
+        let zero = ranks.binary_search(&0).unwrap() as i32;
+        for layer in self.level.layers.values_mut() {
+            *layer = ranks.binary_search(layer).unwrap() as i32 - zero;
+        }
+        let layer = if front {
+            ranks.len() as i32 - zero
+        } else {
+            -zero - 1
+        };
+        self.level.layers.insert(id, layer);
+        let _ = self.commit();
+    }
     pub fn duplicate_selection(&mut self) {
         self.begin();
         let id = self.level.next_id();
+        let old_layer = match self.selection {
+            Some(Selection::Surface(id) | Selection::Treat(id) | Selection::Object(id)) => {
+                self.level.layer(id)
+            }
+            _ => 0,
+        };
         match self.selection {
             Some(Selection::Surface(old)) => {
                 if let Some(p) = self.level.surfaces.iter().find(|p| p.id == old) {
@@ -353,6 +526,9 @@ impl Editor {
                 }
             }
             _ => {}
+        }
+        if old_layer != 0 && self.selection.is_some_and(|s| matches!(s, Selection::Surface(n) | Selection::Treat(n) | Selection::Object(n) if n == id)) {
+            self.level.layers.insert(id, old_layer);
         }
         let _ = self.commit();
     }

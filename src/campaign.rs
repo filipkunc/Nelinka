@@ -3,11 +3,11 @@ use crate::{document::Level, objects::ObjectKind, simulation::Game};
 use serde::{Deserialize, Serialize};
 pub const COUNT: usize = 5;
 pub const LEVELS: [&str; COUNT] = [
-    include_str!("../levels/paseka.json"),
-    include_str!("../levels/haj.json"),
-    include_str!("../levels/reka.json"),
-    include_str!("../levels/houby.json"),
-    include_str!("../levels/slavnost.json"),
+    include_str!("../levels/uvod.json"),
+    include_str!("../levels/voda.json"),
+    include_str!("../levels/koruny.json"),
+    include_str!("../levels/rokle.json"),
+    include_str!("../levels/navrat.json"),
 ];
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Chapter {
@@ -99,7 +99,7 @@ pub struct Progress {
 impl Default for Progress {
     fn default() -> Self {
         Self {
-            version: 1,
+            version: 2,
             current: 0,
             completed: [false; COUNT],
             best_treats: [0; COUNT],
@@ -114,16 +114,29 @@ impl Progress {
             return Err("Campaign save is too large".into());
         }
         let p: Self = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        if p.version != 1 || p.current >= COUNT {
+        if !matches!(p.version, 1 | 2) || p.current >= COUNT {
             return Err("Invalid campaign save".into());
         }
-        for i in 0..COUNT {
-            let l = level(i).unwrap();
-            if !p.runs[i].validate(&l) || p.best_treats[i] > l.treats.len() {
+        for (i, run) in p.runs.iter().enumerate() {
+            let l = if p.version == 1 {
+                // Chapter indices and object IDs belonged to different documents.
+                // Validate the old save before migrating to a fresh campaign.
+                const LEGACY: [&str; COUNT] = [
+                    include_str!("../levels/paseka.json"),
+                    include_str!("../levels/haj.json"),
+                    include_str!("../levels/reka.json"),
+                    include_str!("../levels/houby.json"),
+                    include_str!("../levels/slavnost.json"),
+                ];
+                Level::from_json(LEGACY[i]).expect("Validated legacy campaign")
+            } else {
+                level(i).unwrap()
+            };
+            if !run.validate(&l) || p.best_treats[i] > l.treats.len() {
                 return Err("Invalid campaign progress".into());
             }
         }
-        Ok(p)
+        Ok(if p.version == 1 { Self::default() } else { p })
     }
     pub fn update(&mut self, index: usize, game: &Game) {
         self.current = index;

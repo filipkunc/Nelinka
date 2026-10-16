@@ -603,3 +603,150 @@ fn level_format_has_one_terrain_collection_and_rejects_the_prototype() {
         level
     );
 }
+
+#[test]
+fn down_drops_through_one_way_branches_and_lands_on_the_next_platform() {
+    let mut level = flat();
+    level.spawn = vec2(100., 230.);
+    level.surfaces.push(Surface {
+        id: 100,
+        a: vec2(40., 240.),
+        b: vec2(220., 215.),
+        depth: 24.,
+        material: Material::Wood,
+        one_way: true,
+    });
+    level.surfaces.push(Surface {
+        id: 101,
+        a: vec2(40., 284.),
+        b: vec2(220., 284.),
+        depth: 24.,
+        material: Material::Wood,
+        one_way: true,
+    });
+    let mut game = Game::new(&level, None);
+    advance(&mut game, 30, Input::default());
+    assert!(
+        game.grounded,
+        "position {:?}, ground {:?}",
+        game.position, game.ground_angle
+    );
+    assert!((game.feet().y - 231.66667).abs() < 1.);
+
+    for _ in 0..120 {
+        game.step_with_fall(Input::default(), true);
+    }
+    assert!(game.grounded);
+    assert!((game.feet().y - 284.).abs() < 0.1);
+
+    game.step_with_fall(Input::default(), false);
+    game.step_with_fall(Input::default(), true);
+    for _ in 0..120 {
+        game.step_with_fall(Input::default(), false);
+    }
+    assert!(game.grounded);
+    assert!((game.feet().y - 320.).abs() < 0.1);
+}
+
+#[test]
+fn down_does_not_drop_through_solid_ground_or_jumped_up_through_platforms() {
+    let level = flat();
+    let mut game = Game::new(&level, None);
+    advance(&mut game, 2, Input::default());
+    for _ in 0..30 {
+        game.step_with_fall(Input::default(), true);
+    }
+    assert!(game.grounded);
+    assert!((game.feet().y - 320.).abs() < 0.1);
+
+    let mut level = flat();
+    level.surfaces.push(Surface {
+        id: 100,
+        a: vec2(40., 240.),
+        b: vec2(220., 240.),
+        depth: 24.,
+        material: Material::Wood,
+        one_way: true,
+    });
+    let mut game = Game::new(&level, Some(vec2(100., 320.)));
+    for _ in 0..40 {
+        game.step_with_fall(
+            Input {
+                jump: true,
+                ..Default::default()
+            },
+            false,
+        );
+    }
+    assert!(game.feet().y < 240.);
+    for _ in 0..100 {
+        game.step_with_fall(Input::default(), false);
+    }
+    assert!(game.grounded);
+    assert!((game.feet().y - 240.).abs() < 0.1);
+}
+
+#[test]
+fn explicit_top_only_grass_allows_a_lower_path_but_solid_overlap_stays_solid() {
+    let mut level = flat();
+    level.surfaces.clear();
+    level.spawn = vec2(120., 240.);
+    level.surfaces.push(Surface {
+        id: 100,
+        a: vec2(40., 240.),
+        b: vec2(120., 240.),
+        depth: 100.,
+        material: Material::Grass,
+        one_way: false,
+    });
+    level.surfaces.push(Surface {
+        id: 102,
+        a: vec2(120., 240.),
+        b: vec2(220., 240.),
+        depth: 100.,
+        material: Material::Grass,
+        one_way: false,
+    });
+    level.surfaces.push(Surface {
+        id: 101,
+        a: vec2(40., 300.),
+        b: vec2(320., 300.),
+        depth: 300.,
+        material: Material::Grass,
+        one_way: false,
+    });
+    let mut solid_game = Game::new(&level, None);
+    advance(&mut solid_game, 3, Input::default());
+    for _ in 0..90 {
+        solid_game.step_with_fall(Input::default(), true);
+    }
+    assert!(solid_game.grounded);
+    assert!((solid_game.feet().y - 240.).abs() < 0.1);
+
+    level.surfaces[0].one_way = true;
+    level.surfaces[1].one_way = true;
+    let mut game = Game::new(&level, None);
+    advance(&mut game, 3, Input::default());
+    assert!(game.grounded);
+    assert!((game.feet().y - 240.).abs() < 0.1);
+
+    game.step_with_fall(Input::default(), true);
+    for _ in 0..90 {
+        game.step_with_fall(Input::default(), false);
+    }
+    assert!(game.grounded, "feet {:?}", game.feet());
+    assert!((game.feet().y - 300.).abs() < 0.1, "feet {:?}", game.feet());
+    for _ in 0..60 {
+        game.step(Input {
+            direction: 1.,
+            ..Default::default()
+        });
+    }
+    assert!(game.position.x > 145., "position {:?}", game.position);
+    assert!(game.grounded, "feet {:?}", game.feet());
+    for _ in 0..90 {
+        game.step_with_fall(Input::default(), true);
+    }
+    assert!(game.grounded);
+    assert!((game.feet().y - 300.).abs() < 0.1);
+}
