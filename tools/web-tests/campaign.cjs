@@ -66,7 +66,13 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).completed[3],key),true);
   await page.reload();await page.locator('canvas[data-ready=true]').waitFor();
   assert.match(await page.locator('[data-level="3"]').getAttribute('class'),/done/);
+  // Release the desktop renderer before testing mobile. SwiftShader shares GPU
+  // resources across contexts, and the desktop app continuously repaints.
+  assert.deepEqual(errors,[]);
+  await page.close();
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  mobile.on('pageerror',e=>errors.push(e.message));
+  mobile.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
   await mobile.goto(base);await mobile.locator('canvas[data-ready=true]').waitFor({timeout:60000});
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await mobile.locator('[data-level="0"]').click();await mobile.locator('#touch').waitFor();
