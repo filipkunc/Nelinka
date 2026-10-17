@@ -7,7 +7,14 @@ use nelinka::{
 // Walk and jump through authored waypoints using only the public player inputs.
 // Coordinates are feet positions on landing surfaces, not teleports.
 fn route(index: usize, points: &[(f32, f32)]) {
-    let level = campaign::level(index).unwrap();
+    let level = nelinka::document::Level::from_json(
+        [
+            include_str!("../old_levels/koruny.json"),
+            include_str!("../old_levels/rokle.json"),
+            include_str!("../old_levels/navrat.json"),
+        ][index - 2],
+    )
+    .unwrap();
     let mut g = Game::new(&level, None);
     let mut tick = 0usize;
     for &(x, y) in points {
@@ -181,7 +188,7 @@ fn campaign_manifest_matches_documents_and_old_saves_migrate_safely() {
     };
     // A valid old pickup ID must never activate an unrelated new object.
     let legacy =
-        nelinka::document::Level::from_json(include_str!("../levels/paseka.json")).unwrap();
+        nelinka::document::Level::from_json(include_str!("../old_levels/paseka.json")).unwrap();
     old.runs[0].activated.push(
         legacy
             .objects
@@ -197,5 +204,28 @@ fn campaign_manifest_matches_documents_and_old_saves_migrate_safely() {
     old.runs[0].activated.push(u32::MAX);
     assert!(campaign::Progress::from_json(&serde_json::to_string(&old).unwrap()).is_err());
     old.version = 99;
+    assert!(campaign::Progress::from_json(&serde_json::to_string(&old).unwrap()).is_err());
+}
+
+#[test]
+fn previous_campaign_preserves_unchanged_chapters_and_resets_replacements() {
+    let mut old = campaign::Progress {
+        version: 2,
+        current: 3,
+        completed: [true; 5],
+        ..Default::default()
+    };
+    let first = campaign::level(0).unwrap();
+    old.runs[0].collected.push(first.treats[0].id);
+    let previous =
+        nelinka::document::Level::from_json(include_str!("../old_levels/koruny.json")).unwrap();
+    old.runs[2].collected.push(previous.treats[0].id);
+    let migrated = campaign::Progress::from_json(&serde_json::to_string(&old).unwrap()).unwrap();
+    assert_eq!(migrated.version, 3);
+    assert_eq!(migrated.current, 3);
+    assert_eq!(migrated.completed, [true, true, false, false, false]);
+    assert_eq!(migrated.runs[0], old.runs[0]);
+    assert_eq!(migrated.runs[2], campaign::RunProgress::default());
+    old.runs[2].collected.push(u32::MAX);
     assert!(campaign::Progress::from_json(&serde_json::to_string(&old).unwrap()).is_err());
 }

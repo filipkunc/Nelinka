@@ -17,11 +17,11 @@ impl Driver {
             game: Game::new(
                 &nelinka::document::Level::from_json(
                     [
-                        include_str!("../levels/paseka.json"),
-                        include_str!("../levels/haj.json"),
-                        include_str!("../levels/reka.json"),
-                        include_str!("../levels/houby.json"),
-                        include_str!("../levels/slavnost.json"),
+                        include_str!("../old_levels/paseka.json"),
+                        include_str!("../old_levels/haj.json"),
+                        include_str!("../old_levels/reka.json"),
+                        include_str!("../old_levels/houby.json"),
+                        include_str!("../old_levels/slavnost.json"),
                     ][index],
                 )
                 .unwrap(),

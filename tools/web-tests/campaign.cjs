@@ -2,7 +2,7 @@ const {chromium}=require('@playwright/test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const key='nelinka-campaign-v2';
+const key='nelinka-campaign-v3';
 const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.html';
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
@@ -26,7 +26,7 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
    console.log("Checking chapter",i+1);
    await page.locator(`[data-level="${i}"]`).click();
    await page.locator('#overlay').waitFor({state:'hidden'});
-   assert.match(await page.locator('#stats').textContent(), new RegExp(`Kachňátka 0/${i===0?2:3}`));
+   assert.match(await page.locator('#stats').textContent(), new RegExp(`Kachňátka 0/${i===0?2:i===2?1:3}`));
    if(i===0) {
     const queued=await page.evaluate(()=>{
       window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));
@@ -47,22 +47,22 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   }
   assert.equal(await page.evaluate(()=>localStorage.getItem('nelinka-workshop-level-v2')),'editor-save-must-stay');
   assert.equal(await page.evaluate(()=>localStorage.getItem('nelinka-campaign-v1')),legacy);
-  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).version,key),2);
+  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).version,key),3);
   await page.reload();await page.locator('canvas[data-ready=true]').waitFor();
-  assert.match(await page.locator('#continue').textContent(),/Návrat za světluškami/);
+  assert.match(await page.locator('#continue').textContent(),/Poslední výprava/);
   // Resume a validated checkpoint with real IDs, then walk home. No gameplay test hooks.
-  const level=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../levels/rokle.json'),'utf8'));
+  const level=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../levels/zacatek.json'),'utf8'));
   const progress=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
   progress.current=3;
   progress.runs[3]={checkpoint:level.objects.filter(o=>o.kind==='checkpoint').at(-1).id,activated:level.objects.filter(o=>['duckling','key','secret','gate','flower_bridge'].includes(o.kind)).map(o=>o.id),collected:[]};
   await page.evaluate(({key,progress})=>localStorage.setItem(key,JSON.stringify(progress)),{key,progress});
   await page.reload();await page.locator('canvas[data-ready=true]').waitFor();
   await page.locator('#continue').click();await page.locator('#overlay').waitFor({state:'hidden'});
-  await page.keyboard.down('ArrowRight');
-  await page.locator('#next').waitFor({timeout:20000});await page.keyboard.up('ArrowRight');
+  await page.keyboard.down('ArrowLeft');
+  await page.locator('#next').waitFor({timeout:20000});await page.keyboard.up('ArrowLeft');
   await page.screenshot({path:path.join(shots,'campaign-won.png')});
   await page.locator('#next').click();await page.locator('#overlay').waitFor({state:'hidden'});
-  assert.match(await page.locator('#chapter').textContent(),/Návrat za světluškami/);
+  assert.match(await page.locator('#chapter').textContent(),/Poslední výprava/);
   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).completed[3],key),true);
   await page.reload();await page.locator('canvas[data-ready=true]').waitFor();
   assert.match(await page.locator('[data-level="3"]').getAttribute('class'),/done/);

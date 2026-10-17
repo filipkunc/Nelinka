@@ -25,7 +25,7 @@ const key = 'nelinka-workshop-level-v2';
     await press('g');
     await page.screenshot({ path: path.join(shots, 'meadow-editor.png') });
     // Begin the normal meadow near its bridge so the river bank is visible.
-    const meadow = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../levels/meadow.json'), 'utf8'));
+    const meadow = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../old_levels/meadow.json'), 'utf8'));
     meadow.spawn = [680, 448];
     await page.evaluate(({key, meadow}) => localStorage.setItem(key, JSON.stringify(meadow)), {key, meadow});
     await page.reload(); await ready(); await press('Tab'); await page.waitForTimeout(400);

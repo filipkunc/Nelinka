@@ -599,7 +599,7 @@ fn level_format_has_one_terrain_collection_and_rejects_the_prototype() {
     old["version"] = serde_json::json!(1);
     assert!(Level::from_json(&old.to_string()).is_err());
     assert_eq!(
-        Level::from_json(include_str!("../levels/meadow.json")).unwrap(),
+        Level::from_json(include_str!("../old_levels/meadow.json")).unwrap(),
         level
     );
 }

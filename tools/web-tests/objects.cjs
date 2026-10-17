@@ -65,7 +65,7 @@ const key = 'nelinka-workshop-level-v2';
     await press('Control+z');assert.deepEqual(await save(),sign);
     await click(...screen(sign.objects[0].position));await click(1280,224);await press('End');await page.keyboard.type('discard',{delay:40});await press('Escape');assert.deepEqual(await save(),sign);
     // A real version-2 save migrates in the existing browser storage slot.
-    const old=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../levels/meadow.json'),'utf8'));
+    const old=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../old_levels/meadow.json'),'utf8'));
     await load(old);assert.deepEqual(await save(),original);
     await ui.tour(); // Objects tour; one undo restores the user's document.
     const tour=await save();assert.equal(tour.objects.length,24);

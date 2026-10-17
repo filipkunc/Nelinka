@@ -62,7 +62,7 @@ pub struct App {
 }
 impl App {
     pub fn new(play: bool, sounds: crate::sound::Sounds) -> Self {
-        let demo = Level::from_json(include_str!("../levels/meadow.json"))
+        let demo = Level::from_json(include_str!("../levels/uvod.json"))
             .expect("Bundled level is validated by tests");
         let (level, status) = match storage::load() {
             Ok(l) => (l, "Loaded your saved level".into()),

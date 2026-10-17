@@ -478,8 +478,8 @@ are documented in [levels/README.md](levels/README.md). All chapters are
 selectable; unfinished runs resume their checkpoints and rescued companions.
 Completed chapters replay from the start, preserving completion badges and
 best treat counts. Restart clears only the current run. Native campaign saves
-use `campaign-progress-v2.json`; browser campaign saves use `nelinka-campaign-v2`.
-The previous campaign saves remain intact; the new routes start with fresh progress.
+use `campaign-progress-v3.json`; browser campaign saves use `nelinka-campaign-v3`.
+The previous campaign saves remain intact; migration preserves the first two chapters and resets the three replacement routes.
 The authored editor document and undo history are never used by the campaign.
 
 After committing a release, run `python3 scripts/package-web.py`. It rebuilds

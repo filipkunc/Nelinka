@@ -19,7 +19,7 @@ const key = 'nelinka-workshop-level-v2';
     page.on('console', m => {
       if (m.type()==='error' || /PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text())) errors.push(m.text());
     });
-    const level = JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../levels/meadow.json'),'utf8'));
+    const level = JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../old_levels/meadow.json'),'utf8'));
     level.spawn = [710,448];
     await page.addInitScript(({key,level}) => localStorage.setItem(key,JSON.stringify(level)),{key,level});
     await page.goto(process.env.NELINKA_URL || 'http://127.0.0.1:8765');

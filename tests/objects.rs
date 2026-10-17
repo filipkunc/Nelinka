@@ -38,7 +38,7 @@ fn all_types_roundtrip_and_old_levels_migrate_without_id_changes() {
         add(&mut l, kind, vec2(600., 350.));
     }
     assert_eq!(Level::from_json(&l.to_json().unwrap()).unwrap(), l);
-    let old = include_str!("../levels/meadow.json");
+    let old = include_str!("../old_levels/meadow.json");
     let migrated = Level::from_json(old).unwrap();
     assert_eq!(migrated.version, VERSION);
     assert!(migrated.objects.is_empty());

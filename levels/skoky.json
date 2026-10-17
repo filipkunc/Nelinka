@@ -1,0 +1,990 @@
+{
+  "version": 5,
+  "name": "Untitled",
+  "spawn": [
+    150.0,
+    448.0
+  ],
+  "exit": [
+    2854.0,
+    -384.0
+  ],
+  "surfaces": [
+    {
+      "id": 0,
+      "a": [
+        -256.0,
+        448.0
+      ],
+      "b": [
+        448.0,
+        448.0
+      ],
+      "depth": 1088.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 8,
+      "a": [
+        624.0,
+        -304.0
+      ],
+      "b": [
+        688.0,
+        -304.0
+      ],
+      "depth": 1232.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 9,
+      "a": [
+        448.0,
+        -136.0
+      ],
+      "b": [
+        656.0,
+        -80.0
+      ],
+      "depth": 32.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 10,
+      "a": [
+        656.0,
+        -160.0
+      ],
+      "b": [
+        880.0,
+        -208.0
+      ],
+      "depth": 32.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 11,
+      "a": [
+        480.0,
+        -256.0
+      ],
+      "b": [
+        656.0,
+        -216.0
+      ],
+      "depth": 26.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 12,
+      "a": [
+        656.0,
+        -288.0
+      ],
+      "b": [
+        864.0,
+        -320.0
+      ],
+      "depth": 24.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 13,
+      "a": [
+        432.0,
+        64.0
+      ],
+      "b": [
+        624.0,
+        48.0
+      ],
+      "depth": 40.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 7,
+      "a": [
+        448.0,
+        928.0
+      ],
+      "b": [
+        1536.0,
+        928.0
+      ],
+      "depth": 224.0,
+      "material": "soil",
+      "one_way": false
+    },
+    {
+      "id": 14,
+      "a": [
+        688.0,
+        23.496887
+      ],
+      "b": [
+        816.0,
+        7.496887
+      ],
+      "depth": 40.0,
+      "material": "wood",
+      "one_way": true
+    },
+    {
+      "id": 18,
+      "a": [
+        432.0,
+        64.0
+      ],
+      "b": [
+        624.0,
+        48.0
+      ],
+      "depth": 8.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 39,
+      "a": [
+        1376.0,
+        -288.0
+      ],
+      "b": [
+        2096.0,
+        -288.0
+      ],
+      "depth": 256.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 43,
+      "a": [
+        2416.0,
+        -288.0
+      ],
+      "b": [
+        2704.0,
+        -384.0
+      ],
+      "depth": 256.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 44,
+      "a": [
+        2864.0,
+        -400.0
+      ],
+      "b": [
+        3360.0,
+        -304.0
+      ],
+      "depth": 256.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 45,
+      "a": [
+        2704.0,
+        -384.0
+      ],
+      "b": [
+        2864.0,
+        -400.0
+      ],
+      "depth": 256.0,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 63,
+      "a": [
+        1232.0,
+        -256.0
+      ],
+      "b": [
+        1376.0,
+        -288.0
+      ],
+      "depth": 256.0,
+      "material": "grass",
+      "one_way": false
+    }
+  ],
+  "treats": [
+    {
+      "id": 19,
+      "position": [
+        496.0,
+        -144.0
+      ]
+    },
+    {
+      "id": 20,
+      "position": [
+        512.0,
+        -288.0
+      ]
+    },
+    {
+      "id": 21,
+      "position": [
+        496.0,
+        384.0
+      ]
+    },
+    {
+      "id": 22,
+      "position": [
+        672.0,
+        320.0
+      ]
+    },
+    {
+      "id": 23,
+      "position": [
+        848.0,
+        272.0
+      ]
+    },
+    {
+      "id": 24,
+      "position": [
+        1040.0,
+        224.0
+      ]
+    },
+    {
+      "id": 25,
+      "position": [
+        960.0,
+        80.0
+      ]
+    },
+    {
+      "id": 26,
+      "position": [
+        784.0,
+        384.0
+      ]
+    },
+    {
+      "id": 27,
+      "position": [
+        1072.0,
+        384.0
+      ]
+    },
+    {
+      "id": 54,
+      "position": [
+        1616.0,
+        -368.0
+      ]
+    },
+    {
+      "id": 55,
+      "position": [
+        1632.0,
+        -448.0
+      ]
+    },
+    {
+      "id": 56,
+      "position": [
+        1888.0,
+        -512.0
+      ]
+    },
+    {
+      "id": 57,
+      "position": [
+        1504.0,
+        -464.0
+      ]
+    },
+    {
+      "id": 58,
+      "position": [
+        1952.0,
+        -512.0
+      ]
+    },
+    {
+      "id": 59,
+      "position": [
+        2208.0,
+        -336.0
+      ]
+    },
+    {
+      "id": 60,
+      "position": [
+        2288.0,
+        -336.0
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": 1,
+      "kind": "water",
+      "position": [
+        992.0,
+        448.0
+      ],
+      "size": [
+        1088.0,
+        480.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 2,
+      "kind": "waterfall",
+      "position": [
+        992.0,
+        -912.0
+      ],
+      "size": [
+        256.0,
+        1376.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 3,
+      "kind": "flower_bridge",
+      "position": [
+        400.0,
+        368.0
+      ],
+      "size": [
+        110.0,
+        18.0
+      ],
+      "travel": [
+        176.0,
+        -56.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 4,
+      "kind": "leaf_lift",
+      "position": [
+        1296.0,
+        416.0
+      ],
+      "size": [
+        165.0,
+        34.0
+      ],
+      "travel": [
+        -192.0,
+        -400.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 5,
+      "kind": "sinking_stone",
+      "position": [
+        1040.0,
+        256.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 6,
+      "kind": "sinking_stone",
+      "position": [
+        960.0,
+        112.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 15,
+      "kind": "moving_log",
+      "position": [
+        784.0,
+        432.0
+      ],
+      "size": [
+        182.0,
+        48.0
+      ],
+      "travel": [
+        230.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 16,
+      "kind": "moving_log",
+      "position": [
+        1104.0,
+        416.0
+      ],
+      "size": [
+        182.0,
+        48.0
+      ],
+      "travel": [
+        166.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 17,
+      "kind": "mushroom",
+      "position": [
+        544.0,
+        0.0
+      ],
+      "size": [
+        90.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 28,
+      "kind": "bee",
+      "position": [
+        752.0,
+        -32.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 29,
+      "kind": "frog",
+      "position": [
+        464.0,
+        48.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 130.0,
+      "text": ""
+    },
+    {
+      "id": 30,
+      "kind": "hedgehog",
+      "position": [
+        576.0,
+        -128.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 46.0,
+      "text": ""
+    },
+    {
+      "id": 31,
+      "kind": "hedgehog",
+      "position": [
+        752.0,
+        -208.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 46.0,
+      "text": ""
+    },
+    {
+      "id": 32,
+      "kind": "bee",
+      "position": [
+        704.0,
+        -336.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 33,
+      "kind": "leaf_lift",
+      "position": [
+        656.0,
+        -320.0
+      ],
+      "size": [
+        165.0,
+        18.0
+      ],
+      "travel": [
+        608.0,
+        -112.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 34,
+      "kind": "sinking_stone",
+      "position": [
+        1104.0,
+        -368.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 35,
+      "kind": "stone",
+      "position": [
+        1472.0,
+        -448.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 37,
+      "kind": "sinking_stone",
+      "position": [
+        1920.0,
+        -496.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 38,
+      "kind": "duckling",
+      "position": [
+        1728.0,
+        -512.0
+      ],
+      "size": [
+        30.0,
+        30.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 40,
+      "kind": "checkpoint",
+      "position": [
+        1456.0,
+        -432.0
+      ],
+      "size": [
+        32.0,
+        75.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 36,
+      "kind": "stone",
+      "position": [
+        1728.0,
+        -496.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 41,
+      "kind": "mushroom",
+      "position": [
+        1616.0,
+        -336.0
+      ],
+      "size": [
+        90.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 42,
+      "kind": "water",
+      "position": [
+        2256.0,
+        -288.0
+      ],
+      "size": [
+        320.0,
+        256.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 46,
+      "kind": "frog",
+      "position": [
+        2528.0,
+        -336.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 130.0,
+      "text": ""
+    },
+    {
+      "id": 47,
+      "kind": "hedgehog",
+      "position": [
+        2656.0,
+        -400.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 46.0,
+      "text": ""
+    },
+    {
+      "id": 48,
+      "kind": "hedgehog",
+      "position": [
+        1760.0,
+        -304.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 46.0,
+      "text": ""
+    },
+    {
+      "id": 49,
+      "kind": "frog",
+      "position": [
+        1904.0,
+        -304.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 130.0,
+      "text": ""
+    },
+    {
+      "id": 50,
+      "kind": "hedgehog",
+      "position": [
+        1472.0,
+        -288.0
+      ],
+      "size": [
+        44.0,
+        29.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 46.0,
+      "text": ""
+    },
+    {
+      "id": 51,
+      "kind": "bee",
+      "position": [
+        1840.0,
+        -544.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 52,
+      "kind": "bee",
+      "position": [
+        1584.0,
+        -528.0
+      ],
+      "size": [
+        36.0,
+        28.0
+      ],
+      "travel": [
+        80.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 85.0,
+      "text": ""
+    },
+    {
+      "id": 53,
+      "kind": "moving_log",
+      "position": [
+        2240.0,
+        -304.0
+      ],
+      "size": [
+        150.0,
+        48.0
+      ],
+      "travel": [
+        70.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 61,
+      "kind": "gate",
+      "position": [
+        2064.0,
+        -464.0
+      ],
+      "size": [
+        74.0,
+        180.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 62,
+      "kind": "key",
+      "position": [
+        832.0,
+        -224.0
+      ],
+      "size": [
+        30.0,
+        30.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 64,
+      "kind": "sign",
+      "position": [
+        800.0,
+        -304.0
+      ],
+      "size": [
+        110.0,
+        65.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": "  Nezapomeň klíč"
+    }
+  ],
+  "layers": {
+    "15": -1,
+    "38": 1
+  }
+}
