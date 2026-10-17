@@ -34,7 +34,13 @@ loader = release / 'nelinka.js'
 source = loader.read_text().replace('nelinka_bg.wasm', f'nelinka_bg.wasm?v={commit[:12]}')
 for snippet in (release / 'snippets').rglob('*.js'):
     name = snippet.relative_to(release).as_posix()
-    source = source.replace(name, f'{name}?v={commit[:12]}')
+    # Only ES module specifiers are URLs. The same strings also appear as
+    # WebAssembly import-object keys, which must match the compiled module.
+    source = ''.join(
+        line.replace(name, f'{name}?v={commit[:12]}')
+        if line.startswith('import ') else line
+        for line in source.splitlines(keepends=True)
+    )
 loader.write_text(source)
 credits = release / 'credits'
 credits.mkdir()

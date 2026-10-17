@@ -37,6 +37,8 @@ jobs:
           done
           npm test --prefix tools/web-tests
           npm run test:wgpu --prefix tools/web-tests
+          python3 scripts/package-web.py
+          NELINKA_CAMPAIGN_URL=http://127.0.0.1:8765/release/ node tools/web-tests/campaign.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: nelinka-web
