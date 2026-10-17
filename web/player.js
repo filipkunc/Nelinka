@@ -65,10 +65,10 @@
   window.addEventListener('keydown', event => {
     if (event.code === 'Escape' && !event.repeat) { if (current?.mode === 'playing') action(5); else if (current?.mode === 'paused') action(2); }
     if (current?.mode === 'playing' && keys[event.code]) { event.preventDefault(); held.set(event.code, keys[event.code]); if (!event.repeat) player.latched |= keys[event.code] & 12; bits(); }
-  });
-  window.addEventListener('keyup', event => { held.delete(event.code); bits(); });
+  }, {capture: true});
+  window.addEventListener('keyup', event => { held.delete(event.code); bits(); }, {capture: true});
   function suspend() { clearInput(); if (current?.mode === 'playing') action(5); }
   window.addEventListener('blur', suspend);
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
-  window.addEventListener('error', () => { $('notice').hidden = false; $('notice').textContent = 'Hru se nepodařilo načíst. Zkus obnovit stránku v prohlížeči s podporou WebGL.'; });
+  window.addEventListener('error', () => { $('notice').hidden = false; $('notice').textContent = 'Hru se nepodařilo načíst. Zkus obnovit stránku v prohlížeči s podporou WebGPU.'; });
 })();

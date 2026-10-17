@@ -1,5 +1,7 @@
 //! One shared native/WebAudio sound bank for campaign and editor playtests.
-use macroquad::audio::{PlaySoundParams, Sound, load_sound_from_bytes, play_sound, stop_sound};
+use crate::platform::audio::{
+    PlaySoundParams, Sound, load_sound_from_bytes, play_sound, stop_sound,
+};
 use nelinka::{
     simulation::Game,
     sound_cues::{SoundCue, SoundCues},
@@ -67,7 +69,6 @@ impl Sounds {
                 play_sound(
                     sound,
                     PlaySoundParams {
-                        looped: false,
                         volume: if cue == SoundCue::Bark { 0.7 } else { 0.55 },
                     },
                 );

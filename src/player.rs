@@ -1,28 +1,16 @@
 //! Campaign presentation; the authored levels and progress stay in the headless core.
+use crate::platform::*;
 use crate::render::{PAPER, Renderer, View, button, label};
-use macroquad::prelude::*;
 use nelinka::{
     camera::FollowCamera,
     campaign::{self, Progress},
     simulation::{DT, Game, Input},
 };
 
-#[cfg(target_arch = "wasm32")]
-#[link(wasm_import_module = "env")]
-unsafe extern "C" {
-    fn nelinka_player_mode() -> i32;
-    fn nelinka_player_action() -> i32;
-    fn nelinka_player_input() -> i32;
-    fn nelinka_player_consumed();
-    fn nelinka_player_load(pointer: *mut u8, capacity: usize) -> i32;
-    fn nelinka_player_publish(pointer: *const u8, length: usize);
-    fn nelinka_player_save(pointer: *const u8, length: usize);
-}
 pub fn enabled() -> bool {
     #[cfg(target_arch = "wasm32")]
-    // Host returns a scalar; no shared memory.
-    unsafe {
-        nelinka_player_mode() == 1
+    {
+        crate::web::player_mode()
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -35,16 +23,14 @@ fn key_down(key: KeyCode) -> bool {
 fn load() -> Progress {
     #[cfg(target_arch = "wasm32")]
     {
-        let mut bytes = vec![0; 100_000];
-        // Host bounds-checks against this allocated capacity.
-        let len = unsafe { nelinka_player_load(bytes.as_mut_ptr(), bytes.len()) };
-        if len > 0 && len as usize <= bytes.len() {
-            return std::str::from_utf8(&bytes[..len as usize])
-                .ok()
-                .and_then(|s| Progress::from_json(s).ok())
-                .unwrap_or_default();
+        let mut text = crate::web::load("nelinka-campaign-v2");
+        if text.is_empty() {
+            text = crate::web::load("nelinka-campaign-v1");
         }
-        Progress::default()
+        if text.len() > 100_000 {
+            return Progress::default();
+        }
+        Progress::from_json(&text).unwrap_or_default()
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -58,9 +44,8 @@ fn load() -> Progress {
 fn save(progress: &Progress) {
     let json = serde_json::to_string(progress).expect("Serializable progress");
     #[cfg(target_arch = "wasm32")]
-    // Host copies these borrowed bytes synchronously.
-    unsafe {
-        nelinka_player_save(json.as_ptr(), json.len());
+    if !crate::web::save("nelinka-campaign-v2", &json) {
+        crate::web::storage_error();
     }
     #[cfg(not(target_arch = "wasm32"))]
     if let Err(error) = std::fs::write("campaign-progress-v2.json.tmp", json)
@@ -158,7 +143,7 @@ impl Player {
     pub fn frame(&mut self) {
         #[cfg(target_arch = "wasm32")]
         // Scalar mailbox values, consumed once per frame.
-        let (action, bits) = unsafe { (nelinka_player_action(), nelinka_player_input()) };
+        let (action, bits) = (crate::web::player_action(), crate::web::player_input());
         #[cfg(not(target_arch = "wasm32"))]
         let (action, bits) = (0, 0);
         if enabled() {
@@ -199,9 +184,7 @@ impl Player {
             if stepped {
                 #[cfg(target_arch = "wasm32")]
                 // Clear queued taps only after a simulation tick consumes them.
-                unsafe {
-                    nelinka_player_consumed();
-                }
+                crate::web::player_consumed();
             }
             let previous = self.progress.clone();
             self.progress.update(self.index, &self.game);
@@ -248,10 +231,7 @@ impl Player {
             return;
         }
         #[cfg(target_arch = "wasm32")]
-        // Host decodes synchronously and retains no pointer into WASM memory.
-        unsafe {
-            nelinka_player_publish(json.as_ptr(), json.len());
-        }
+        crate::web::publish(&json);
         self.published = json;
     }
     fn native_ui(&mut self) {

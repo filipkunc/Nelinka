@@ -1,6 +1,6 @@
 //! Cosmetic stream shader. Neither waves nor ripples feed the simulation.
+use crate::platform::*;
 use crate::render::View;
-use macroquad::prelude::*;
 use nelinka::objects::{Object, ObjectKind};
 
 #[derive(Clone, Copy)]
@@ -9,50 +9,10 @@ pub struct Ripple {
     pub started: f32,
     pub strength: f32,
 }
-pub struct WaterRenderer {
-    material: Material,
-    waterfall: Material,
-}
+pub struct WaterRenderer;
 impl WaterRenderer {
     pub fn new() -> Self {
-        let material = load_material(
-            ShaderSource::Glsl {
-                vertex: include_str!("../assets/shaders/water.vert"),
-                fragment: include_str!("../assets/shaders/water.frag"),
-            },
-            MaterialParams {
-                uniforms: vec![
-                    UniformDesc::new("Time", UniformType::Float1),
-                    UniformDesc::new("Water", UniformType::Float4),
-                    UniformDesc::new("Viewport", UniformType::Float4),
-                    UniformDesc::new("Ripple0", UniformType::Float4),
-                    UniformDesc::new("Ripple1", UniformType::Float4),
-                    UniformDesc::new("Ripple2", UniformType::Float4),
-                    UniformDesc::new("Ripple3", UniformType::Float4),
-                ],
-                ..Default::default()
-            },
-        )
-        .expect("Embedded stream shader must compile on OpenGL/WebGL");
-        let waterfall = load_material(
-            ShaderSource::Glsl {
-                vertex: include_str!("../assets/shaders/water.vert"),
-                fragment: include_str!("../assets/shaders/waterfall.frag"),
-            },
-            MaterialParams {
-                uniforms: vec![
-                    UniformDesc::new("Time", UniformType::Float1),
-                    UniformDesc::new("Water", UniformType::Float4),
-                    UniformDesc::new("Viewport", UniformType::Float4),
-                ],
-                ..Default::default()
-            },
-        )
-        .expect("Embedded waterfall shader must compile on OpenGL/WebGL");
-        Self {
-            material,
-            waterfall,
-        }
+        Self
     }
     pub fn draw(&self, object: &Object, view: View, time: f32, ripples: &[Ripple]) {
         let origin = object.position - vec2(object.size.x * 0.5, 0.);
@@ -62,25 +22,21 @@ impl WaterRenderer {
             return;
         }
         let waterfall = object.kind == ObjectKind::Waterfall;
-        let material = if waterfall {
-            &self.waterfall
-        } else {
-            &self.material
-        };
-        material.set_uniform("Time", time);
-        material.set_uniform(
-            "Water",
-            [origin.x.rem_euclid(4096.), object.size.x, object.size.y, 0.],
-        );
-        material.set_uniform(
-            "Viewport",
-            [
-                screen_width(),
-                screen_height(),
-                view.screen(origin).y,
-                view.zoom,
-            ],
-        );
+        let mut uniforms = [0.; 32];
+        uniforms[0] = time;
+        uniforms[1] = if waterfall { 1. } else { 0. };
+        uniforms[4..8].copy_from_slice(&[
+            origin.x.rem_euclid(4096.),
+            object.size.x,
+            object.size.y,
+            0.,
+        ]);
+        uniforms[8..12].copy_from_slice(&[
+            screen_width(),
+            screen_height(),
+            view.screen(origin).y,
+            view.zoom,
+        ]);
         let nearby: Vec<_> = ripples
             .iter()
             .rev()
@@ -92,7 +48,7 @@ impl WaterRenderer {
             })
             .take(4)
             .collect();
-        for (i, name) in ["Ripple0", "Ripple1", "Ripple2", "Ripple3"]
+        for (i, _name) in ["Ripple0", "Ripple1", "Ripple2", "Ripple3"]
             .into_iter()
             .enumerate()
         {
@@ -105,10 +61,10 @@ impl WaterRenderer {
                 ]
             });
             if !waterfall {
-                material.set_uniform(name, value);
+                uniforms[12 + i * 4..16 + i * 4].copy_from_slice(&value);
             }
         }
-        gl_use_material(material);
+
         let vertices = [
             vec2(0., -6.),
             vec2(object.size.x, -6.),
@@ -121,12 +77,14 @@ impl WaterRenderer {
             Vertex::new(p.x, p.y, 0., local.x, local.y, WHITE)
         })
         .collect();
-        draw_mesh(&Mesh {
-            vertices,
-            indices: vec![0, 1, 2, 0, 2, 3],
-            texture: None,
-        });
-        gl_use_default_material();
+        draw_water(
+            &Mesh {
+                vertices,
+                indices: vec![0, 1, 2, 0, 2, 3],
+                texture: None,
+            },
+            uniforms,
+        );
         if waterfall {
             // Low, soft spray at the foot of the falling sheet.
             for i in 0..18 {

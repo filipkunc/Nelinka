@@ -1,6 +1,6 @@
 //! Painted scenery is cosmetic. All walkable surfaces still come from the document.
+use crate::platform::*;
 use crate::render::View;
-use macroquad::prelude::*;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -62,37 +62,36 @@ impl Scenery {
         let [sx, sy, sw, sh] = self.atlas.plants[kind];
         let height = width * sh / sw;
         let p = view.screen(root);
-        if p.x + width * view.zoom < 0.
-            || p.x - width * view.zoom > screen_width()
+        if p.x + width * view.zoom < view.bounds().x
+            || p.x - width * view.zoom > view.bounds().right()
             || p.y < view.margin().y - 20.
-            || p.y - height * view.zoom > screen_height()
+            || p.y - height * view.zoom > view.bounds().bottom()
         {
             return;
         }
         let axis = vec2(angle.cos(), angle.sin());
         let up = vec2(angle.sin(), -angle.cos());
-        let sway = (time * 1.7 + root.x * 0.017).sin() * 1.5;
-        let points = [(-0.5, 1.), (0.5, 1.), (0.5, 0.), (-0.5, 0.)];
-        let vertices = points
-            .into_iter()
-            .map(|(x, y)| {
-                let world = root + axis * (x * width + sway * y) + up * (y * height);
-                let p = view.screen(world);
-                Vertex::new(
-                    p.x,
-                    p.y,
-                    0.,
-                    (sx + 0.5 + (x + 0.5) * (sw - 1.)) / self.plants.width(),
-                    (sy + 0.5 + (1. - y) * (sh - 1.)) / self.plants.height(),
-                    WHITE,
-                )
-            })
-            .collect();
-        draw_mesh(&Mesh {
-            vertices,
-            indices: vec![0, 1, 2, 0, 2, 3],
-            texture: Some(self.plants.clone()),
-        });
+        let _ = time;
+        let ax = axis * width * view.zoom;
+        let ay = -up * height * view.zoom;
+        let origin = p - ax * 0.5 - ay;
+        draw_instance(
+            &self.plants,
+            Instance {
+                origin: origin.to_array(),
+                axis_x: ax.to_array(),
+                axis_y: ay.to_array(),
+                uv_origin: [
+                    (sx + 0.5) / self.plants.width(),
+                    (sy + 0.5) / self.plants.height(),
+                ],
+                uv_x: [(sw - 1.) / self.plants.width(), 0.],
+                uv_y: [0., (sh - 1.) / self.plants.height()],
+                bend: [0., 0., 1.5 * view.zoom, root.x * 0.017],
+                ..Default::default()
+            },
+            false,
+        );
     }
 
     /// Tufts follow the surface; tall plants grow upright behind the character.
@@ -104,7 +103,7 @@ impl Scenery {
             let mut root = a.lerp(b, t);
             root.y += 5.;
             let screen = view.screen(root);
-            if screen.x < -80. || screen.x > screen_width() + 80. {
+            if screen.x < view.bounds().x - 80. || screen.x > view.bounds().right() + 80. {
                 continue;
             }
             let seed = (root.x * 0.137 + root.y * 0.071).sin();

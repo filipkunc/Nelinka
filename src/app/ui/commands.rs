@@ -34,19 +34,19 @@ impl App {
                     SelectionCommand::Back => self.editor.reorder_selection(false),
                 }
                 if menu {
-                    ui.close_menu();
+                    ui.close();
                 }
             }
         }
     }
 
     /// The transparent central panel only supplies egui's popup handling. Canvas
-    /// dragging stays in Macroquad, except while a menu owns the interaction.
-    pub(super) fn canvas_menu(&mut self, ctx: &egui::Context) -> (bool, bool) {
+    /// dragging stays in the application, except while a menu owns the interaction.
+    pub(super) fn canvas_menu(&mut self, root: &mut egui::Ui) -> (bool, bool) {
         let mut menu_input = false;
         let response = egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
+            .show_inside(root, |ui| {
                 let response = ui.allocate_rect(ui.max_rect(), egui::Sense::click());
                 if self.game.is_none() && self.ui.sign.is_none() {
                     let was_open = response.context_menu_opened();
@@ -79,7 +79,7 @@ impl App {
                             .clicked()
                         {
                             self.ui.inspector = true;
-                            ui.close_menu();
+                            ui.close();
                         }
                         if ui
                             .add(egui::Button::new("Undo").shortcut_text("Ctrl+Z"))
@@ -87,7 +87,7 @@ impl App {
                         {
                             self.finish_drag();
                             self.editor.undo();
-                            ui.close_menu();
+                            ui.close();
                         }
                         if ui
                             .add(egui::Button::new("Redo").shortcut_text("Ctrl+Shift+Z"))
@@ -95,7 +95,7 @@ impl App {
                         {
                             self.finish_drag();
                             self.editor.redo();
-                            ui.close_menu();
+                            ui.close();
                         }
                         ui.separator();
                         if ui
@@ -103,7 +103,7 @@ impl App {
                             .clicked()
                         {
                             self.start(true);
-                            ui.close_menu();
+                            ui.close();
                         }
                     });
                     // Include the dismissing frame: its click must not paint, erase,

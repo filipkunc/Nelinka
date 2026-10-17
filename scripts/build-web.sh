@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build --locked --release --target wasm32-unknown-unknown
+bindgen="${WASM_BINDGEN:-wasm-bindgen}"
+if ! command -v "$bindgen" >/dev/null; then
+  echo 'Install the matching web tool: cargo install wasm-bindgen-cli --version 0.2.129 --locked' >&2
+  exit 1
+fi
+cargo build --locked --release --target wasm32-unknown-unknown --bin nelinka
 mkdir -p dist
-cp target/wasm32-unknown-unknown/release/nelinka.wasm dist/nelinka.wasm
-cp web/index.html web/mq_js_bundle.js web/quad-url.js web/sapp_jsutils.js web/storage.js web/player.html web/player.js web/player.css web/LICENSE-* dist/
+# Remove only artifacts from the retired loader; preserve unrelated dist contents.
+rm -f dist/nelinka.wasm dist/mq_js_bundle.js dist/sapp_jsutils.js dist/quad-url.js dist/LICENSE-egui-macroquad-MIT dist/LICENSE-quad-url-MIT
+"$bindgen" --target web --out-dir dist --out-name nelinka target/wasm32-unknown-unknown/release/nelinka.wasm
+cp web/index.html web/storage.js web/player.html web/player.js web/player.css web/LICENSE-* dist/
 cp assets/nelinka-bark.wav assets/AUDIO.txt dist/
 cp web/THIRD_PARTY.md dist/
-cp vendor/egui-macroquad/LICENSE-MIT dist/LICENSE-egui-macroquad-MIT
 printf 'Built dist/. Serve with: python3 -m http.server 8080 --directory dist\n'

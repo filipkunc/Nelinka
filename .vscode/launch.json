@@ -2,7 +2,7 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Nelinka: Editor",
+            "name": "Nelinka: Editor (Debug)",
             "type": "lldb",
             "request": "launch",
             "cargo": {
@@ -23,7 +23,7 @@
             "cwd": "${workspaceFolder}"
         },
         {
-            "name": "Nelinka: Play",
+            "name": "Nelinka: Play (Debug)",
             "type": "lldb",
             "request": "launch",
             "cargo": {
@@ -42,6 +42,52 @@
             },
             "args": [
                 "--play"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Nelinka: Performance (Release, VSync)",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "build",
+                    "--release",
+                    "--locked",
+                    "--manifest-path",
+                    "${workspaceFolder}/Cargo.toml",
+                    "--bin",
+                    "nelinka"
+                ],
+                "filter": {
+                    "name": "nelinka",
+                    "kind": "bin"
+                }
+            },
+            "args": [],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Nelinka: Performance (Release, Uncapped)",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "build",
+                    "--release",
+                    "--locked",
+                    "--manifest-path",
+                    "${workspaceFolder}/Cargo.toml",
+                    "--bin",
+                    "nelinka"
+                ],
+                "filter": {
+                    "name": "nelinka",
+                    "kind": "bin"
+                }
+            },
+            "args": [
+                "--uncapped"
             ],
             "cwd": "${workspaceFolder}"
         }

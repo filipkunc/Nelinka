@@ -15,8 +15,9 @@ release = root / 'dist' / 'release'
 if release.exists():
     shutil.rmtree(release)
 release.mkdir()
-for name in ['nelinka.wasm', 'mq_js_bundle.js', 'quad-url.js', 'sapp_jsutils.js', 'storage.js', 'player.js', 'player.css', 'nelinka-bark.wav', 'AUDIO.txt', 'LICENSE-APACHE', 'LICENSE-MIT', 'LICENSE-quad-url-MIT', 'LICENSE-egui-macroquad-MIT', 'THIRD_PARTY.md']:
+for name in ['nelinka.js', 'nelinka_bg.wasm', 'storage.js', 'player.js', 'player.css', 'nelinka-bark.wav', 'AUDIO.txt', 'LICENSE-APACHE', 'LICENSE-MIT', 'THIRD_PARTY.md']:
     shutil.copy2(root / 'dist' / name, release / name)
+shutil.copytree(root / 'dist' / 'snippets', release / 'snippets')
 shutil.copy2(root / 'web' / 'player.html', release / 'index.html')
 shutil.copy2(root / 'web' / 'index.html', release / 'workshop.html')
 # The website keeps a stable entry URL. Version asset requests so a browser
@@ -24,9 +25,17 @@ shutil.copy2(root / 'web' / 'index.html', release / 'workshop.html')
 for name in ['index.html', 'workshop.html']:
     page = release / name
     html = page.read_text()
-    for asset in ['mq_js_bundle.js', 'quad-url.js', 'sapp_jsutils.js', 'storage.js', 'player.js', 'player.css', 'nelinka.wasm']:
+    for asset in ['nelinka.js', 'storage.js', 'player.js', 'player.css']:
         html = html.replace(asset, f'{asset}?v={commit[:12]}')
     page.write_text(html)
+# The generated module loads WASM and inline bridge modules using relative URLs.
+# Version those imports too, so the whole artifact advances as one release.
+loader = release / 'nelinka.js'
+source = loader.read_text().replace('nelinka_bg.wasm', f'nelinka_bg.wasm?v={commit[:12]}')
+for snippet in (release / 'snippets').rglob('*.js'):
+    name = snippet.relative_to(release).as_posix()
+    source = source.replace(name, f'{name}?v={commit[:12]}')
+loader.write_text(source)
 credits = release / 'credits'
 credits.mkdir()
 for pattern in ['*PROVENANCE.txt', '*LICENSE*', 'CREDITS.md']:

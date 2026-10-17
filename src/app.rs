@@ -1,8 +1,8 @@
 mod ui;
 #[cfg(not(target_arch = "wasm32"))]
 mod workspace_ui;
+use crate::platform::*;
 use crate::{render::*, storage};
-use macroquad::prelude::*;
 use nelinka::document::Material;
 use nelinka::objects::{Object, ObjectHandle, ObjectKind};
 use nelinka::{
@@ -205,7 +205,7 @@ impl App {
             Err(e) => self.status = e,
         }
     }
-    pub fn frame(&mut self) {
+    pub fn frame(&mut self, root: &mut eframe::egui::Ui) {
         #[cfg(not(target_arch = "wasm32"))]
         self.workspace_shortcuts();
         if !self.ui.keyboard && is_key_pressed(KeyCode::Tab) {
@@ -215,8 +215,7 @@ impl App {
                 self.start(false);
             }
         }
-        self.ui();
-        while get_char_pressed().is_some() {}
+        self.ui(root);
         let mouse: Vec2 = mouse_position().into();
         let ctrl = is_key_down(KeyCode::LeftControl)
             || is_key_down(KeyCode::RightControl)
@@ -392,7 +391,6 @@ impl App {
         if self.game.is_none() && self.ui.palette_drag.is_none() {
             self.ghost(view, mouse);
         }
-        egui_macroquad::draw();
         self.last_mouse = mouse;
     }
     fn pointer(&mut self, mouse: Vec2) {

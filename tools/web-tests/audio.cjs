@@ -18,7 +18,7 @@ const assert=require('node:assert/strict');
   await page.keyboard.down('e');await page.waitForTimeout(900);await page.keyboard.up('e');
   let plays=await page.evaluate(()=>audioPlays);
   assert.equal(plays.filter(s=>Math.abs(s.duration-0.4)<0.01).length,1,'held bark plays once');
-  assert.ok(plays.every(s=>s.state==='running'&&s.peak>0),'audio is unlocked and non-silent');
+  assert.ok(plays.every(s=>s.state==='running'&&s.peak>0),`audio is unlocked and non-silent: ${JSON.stringify(plays)}`);
   await press('Space');await page.waitForTimeout(900);
   plays=await page.evaluate(()=>audioPlays);
   assert.ok(plays.some(s=>Math.abs(s.duration-0.19)<0.01),'jump cue');

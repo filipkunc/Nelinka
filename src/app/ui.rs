@@ -1,7 +1,7 @@
 //! Editor widgets live apart from scene rendering and headless document operations.
 use super::*;
 mod commands;
-use egui_macroquad::egui::{self, Color32, RichText};
+use crate::platform::ui::egui::{self, Color32, RichText};
 
 pub(super) struct EditorUi {
     pub canvas: Rect,
@@ -11,7 +11,7 @@ pub(super) struct EditorUi {
     category: &'static str,
     inspector: bool,
     toolbar_menu: bool,
-    thumbnails: Vec<egui::TextureHandle>,
+    thumbnails: Vec<egui::TextureId>,
     pub palette_drag: Option<Tool>,
     pub(super) sign: Option<(u32, String)>,
     pub(super) property_edit: bool,
@@ -66,18 +66,10 @@ pub(super) fn palette() -> Vec<(&'static str, &'static str, Tool)> {
 }
 
 impl App {
-    pub(super) fn ui(&mut self) {
-        // EguiMq does not seed native DPI until it changes; match Macroquad from frame one.
-        egui_macroquad::cfg(|ctx| {
-            ctx.set_pixels_per_point(screen_dpi_scale());
-            // Our Linux backend is X11: Miniquad reports one unit per wheel notch,
-            // but egui-macroquad 0.17.3 divides native deltas by 90. Compensate
-            // before egui smooths the input, for 60 logical pixels per notch.
-            // Browser/Windows/macOS use different units and keep their defaults.
-            #[cfg(target_os = "linux")]
-            ctx.options_mut(|options| options.line_scroll_speed = 90. * 60.);
-        });
-        egui_macroquad::ui(|ctx| {
+    pub(super) fn ui(&mut self, root: &mut egui::Ui) {
+        let context = root.ctx().clone();
+        let ctx = &context;
+        {
             // Tab belongs to playtest only when no text/number editor owns focus.
             // Remove that event before egui can use it to focus the search box.
             if !self.ui.keyboard && is_key_pressed(KeyCode::Tab) {
@@ -99,38 +91,32 @@ impl App {
                 });
             }
             if self.ui.thumbnails.is_empty() {
-                let mut style = (*ctx.style()).clone();
+                let mut style = (*ctx.global_style()).clone();
                 style.visuals = egui::Visuals::dark();
                 style.visuals.panel_fill = Color32::from_rgb(29, 35, 39);
                 style.visuals.window_fill = style.visuals.panel_fill;
                 style.visuals.selection.bg_fill = Color32::from_rgb(57, 100, 82);
                 style.spacing.button_padding = egui::vec2(10., 6.);
                 style.spacing.item_spacing = egui::vec2(8., 8.);
-                ctx.set_style(style);
+                ctx.set_global_style(style);
                 for (name, _, tool) in palette() {
                     let image = self.renderer.thumbnail(tool);
-                    self.ui.thumbnails.push(ctx.load_texture(
-                        name,
-                        egui::ColorImage::from_rgba_unmultiplied(
-                            [image.width as usize, image.height as usize],
-                            &image.bytes,
-                        ),
-                        egui::TextureOptions::LINEAR,
-                    ));
+                    let _ = name;
+                    self.ui.thumbnails.push(image.egui_id());
                 }
             }
             #[cfg(not(target_arch = "wasm32"))]
             let workspace_modal = self.workspace_ui.dialog.is_some();
             let toolbar_menu_was_open = self.ui.toolbar_menu;
             self.ui.toolbar_menu = false;
-            self.toolbar(ctx);
+            self.toolbar(root);
             #[cfg(not(target_arch = "wasm32"))]
-            egui::TopBottomPanel::top("level-tabs-panel")
-                .exact_height(38.)
-                .show(ctx, |ui| self.tab_bar(ui));
-            egui::TopBottomPanel::bottom("status")
-                .exact_height(36.)
-                .show(ctx, |ui| {
+            egui::Panel::top("level-tabs-panel")
+                .exact_size(38.)
+                .show_inside(root, |ui| self.tab_bar(ui));
+            egui::Panel::bottom("status")
+                .exact_size(36.)
+                .show_inside(root, |ui| {
                     ui.horizontal_centered(|ui| {
                         ui.label(RichText::new(&self.status).small());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -138,10 +124,10 @@ impl App {
                         });
                     });
                 });
-            egui::SidePanel::left("palette")
-                .exact_width(PANEL)
+            egui::Panel::left("palette")
+                .exact_size(PANEL)
                 .resizable(false)
-                .show(ctx, |ui| {
+                .show_inside(root, |ui| {
                     if self.game.is_some() {
                         self.playtest_panel(ui);
                     } else {
@@ -173,19 +159,19 @@ impl App {
                     }
                 });
             if self.ui.inspector {
-                egui::SidePanel::right("inspector")
-                    .exact_width(PANEL)
+                egui::Panel::right("inspector")
+                    .exact_size(PANEL)
                     .resizable(false)
-                    .show(ctx, |ui| {
+                    .show_inside(root, |ui| {
                         ui.add_space(8.);
                         ui.label(RichText::new("INSPECTOR").small().strong());
                         ui.separator();
                         egui::ScrollArea::vertical().show(ui, |ui| self.properties(ui));
                     });
             }
-            let rect = ctx.available_rect();
+            let rect = root.available_rect_before_wrap();
             self.ui.canvas = Rect::new(rect.min.x, rect.min.y, rect.width(), rect.height());
-            let (canvas_pointer, menu_input) = self.canvas_menu(ctx);
+            let (canvas_pointer, menu_input) = self.canvas_menu(root);
             let menu_input = menu_input || self.ui.toolbar_menu || toolbar_menu_was_open;
 
             #[cfg(not(target_arch = "wasm32"))]
@@ -206,8 +192,9 @@ impl App {
                     }
                 });
             }
-            self.ui.keyboard = ctx.wants_keyboard_input() || self.ui.sign.is_some() || menu_input;
-            self.ui.pointer = (ctx.is_pointer_over_area() && !canvas_pointer)
+            self.ui.keyboard =
+                ctx.egui_wants_keyboard_input() || self.ui.sign.is_some() || menu_input;
+            self.ui.pointer = (ctx.is_pointer_over_egui() && !canvas_pointer)
                 || self.ui.sign.is_some()
                 || menu_input;
             #[cfg(not(target_arch = "wasm32"))]
@@ -216,7 +203,7 @@ impl App {
                 self.ui.pointer = true;
             }
             if self.ui.property_edit
-                && !ctx.wants_keyboard_input()
+                && !ctx.egui_wants_keyboard_input()
                 && !ctx.input(|i| i.pointer.any_down())
             {
                 self.finish_drag();
@@ -248,21 +235,21 @@ impl App {
                         egui::Id::new("drag-preview"),
                     ));
                     painter.image(
-                        self.ui.thumbnails[index].id(),
+                        self.ui.thumbnails[index],
                         egui::Rect::from_center_size(p, egui::vec2(90., 64.)),
                         egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
                         Color32::WHITE,
                     );
                 }
             }
-        });
+        }
     }
 
-    fn toolbar(&mut self, ctx: &egui::Context) {
+    fn toolbar(&mut self, root: &mut egui::Ui) {
         let play = self.game.is_some();
-        egui::TopBottomPanel::top("toolbar")
-            .exact_height(88.)
-            .show(ctx, |ui| {
+        egui::Panel::top("toolbar")
+            .exact_size(88.)
+            .show_inside(root, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("NELINKA").strong().size(18.));
                     ui.separator();
@@ -303,21 +290,21 @@ impl App {
                             {
                                 if ui.button("New level · Ctrl+N").clicked() {
                                     self.new_tab();
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button("Save As… · Ctrl+Shift+S").clicked() {
                                     self.dialog(
                                         super::workspace_ui::Dialog::SaveAs { after: None },
                                         "level-copy.json".into(),
                                     );
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button("Open folder…").clicked() {
                                     self.dialog(
                                         super::workspace_ui::Dialog::OpenFolder,
                                         self.workspace.root.display().to_string(),
                                     );
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 ui.separator();
                             }
@@ -343,7 +330,7 @@ impl App {
                                     self.editor.camera = self.editor.level.spawn + vec2(100., -80.);
                                 }
                                 self.status = "Objects tour loaded.".into();
-                                ui.close_menu();
+                                ui.close();
                             }
                         });
                     });
@@ -493,7 +480,7 @@ impl App {
                         egui::vec2(76., 60.),
                     );
                     ui.painter().image(
-                        self.ui.thumbnails[index].id(),
+                        self.ui.thumbnails[index],
                         image,
                         egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
                         Color32::WHITE,

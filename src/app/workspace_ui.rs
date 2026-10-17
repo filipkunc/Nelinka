@@ -1,5 +1,5 @@
 use super::*;
-use egui_macroquad::egui::{self, RichText};
+use crate::platform::ui::egui::{self, RichText};
 use nelinka::workspace::{Entry, new_level};
 use std::path::PathBuf;
 
@@ -247,22 +247,22 @@ impl App {
             ui.menu_button("…", |ui| {
                 if ui.button("New level").clicked() {
                     self.new_tab();
-                    ui.close_menu();
+                    ui.close();
                 }
                 if ui.button("New folder…").clicked() {
                     self.dialog(Dialog::NewFolder, "new-folder".into());
-                    ui.close_menu();
+                    ui.close();
                 }
                 if ui.button("Open folder…").clicked() {
                     self.dialog(
                         Dialog::OpenFolder,
                         self.workspace.root.display().to_string(),
                     );
-                    ui.close_menu();
+                    ui.close();
                 }
                 if ui.button("Refresh").clicked() {
                     self.refresh_explorer();
-                    ui.close_menu();
+                    ui.close();
                 }
             });
         });
@@ -315,7 +315,7 @@ impl App {
                 .to_string();
             if ui.button("Rename…").clicked() {
                 self.dialog(Dialog::Rename(entry.path.clone()), relative.clone());
-                ui.close_menu();
+                ui.close();
             }
             if entry.children.is_none() {
                 if ui.button("Duplicate…").clicked() {
@@ -328,15 +328,15 @@ impl App {
                             .display()
                             .to_string(),
                     );
-                    ui.close_menu();
+                    ui.close();
                 }
                 if ui.button("Move to trash…").clicked() {
                     self.dialog(Dialog::Remove(entry.path.clone()), String::new());
-                    ui.close_menu();
+                    ui.close();
                 }
             } else if ui.button("New subfolder…").clicked() {
                 self.dialog(Dialog::NewFolder, format!("{relative}/new-folder"));
-                ui.close_menu();
+                ui.close();
             }
         });
     }

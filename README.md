@@ -20,10 +20,11 @@ cargo run --release -- --play
 cargo run --release -- --campaign
 ```
 
-The native editor uses egui 0.31.1 for its interface, integrated through
-egui-macroquad 0.17.3, with a small vendored fix for X11 text entry after
-modifier shortcuts (see `vendor/egui-macroquad/PATCHES.md`). The game canvas still uses Macroquad 0.4.16 / Miniquad. OpenGL is required. Linux native rendering and browser WebGL are the
-initial verification targets. Windows and macOS have not been tested.
+The editor and campaign use wgpu 29 with egui/eframe 0.34.3 on native platforms
+and in the browser. Linux Vulkan on NVIDIA and browser WebGPU/WebGL2 are the verification
+targets. Windows and macOS have not been tested. Native audio uses rodio; browser
+audio uses WebAudio. On Linux, building requires ALSA development headers
+(`alsa-lib-devel` on Fedora, `libasound2-dev` on Debian/Ubuntu).
 
 The native editor opens a legacy `level.json` save if present, otherwise a sample
 level. Use the explorer to open named levels from `levels/`, or **Level → Open
@@ -120,16 +121,11 @@ The palette and direct placement workflow take inspiration from
 that project is included. Palette thumbnails are cached renders of Nelinka's
 own terrain, character and object drawing routines.
 
-A native editor with a separate browser game is an acceptable target. This pass
-introduces a proper UI library without replacing the game renderer. Egui also
-has a wgpu integration, allowing a later renderer port. That port still needs
-mesh/texture submission, water shaders, viewport rendering, input and storage
-integration, and native/browser parity checks; it is not implemented here.
-[GPUI Kit](https://gpui-kit.com/docs/) remains an alternative for a dedicated
-native editor. Its documentation currently labels browser use as showcase-only,
-and its retained UI model would need a separate game viewport integration.
-The current egui-miniquad adapter does not provide screen-reader or IME
-integration; this pass does not claim complete native accessibility.
+Both entry points now use the same command-recording drawing interface and wgpu
+backend. Eframe owns window/input integration and egui submission. Scene rendering
+stays separate from UI painting, with GPU-rendered palette thumbnails. The native
+editor retains its workspace and save dialogs; the browser campaign retains its
+HTML menus and touch controls.
 
 ## Rendering and physics
 
@@ -215,25 +211,26 @@ hedgehog and duckling use registered painted animation sheets; the original sour
 files and puppy art are retained unchanged.
 `assets/MEADOW-OBJECTS-V2-PROVENANCE.txt` records the new atlas prompt and references.
 
-Water uses an OpenGL/WebGL fragment shader: moving surface waves, distorted scene
+Water uses WGSL fragment shaders: moving surface waves, distorted scene
 reflections, refraction, drifting highlights, underwater light patterns and a soft
 shoreline. Platform wakes and water-entry splashes create expanding ripples.
 Barks emit soft expanding arcs; pickups, checkpoints and flowers release small
 motes; sinking stones shed grains and pulse before descending. All effects are
 cosmetic and leave authored geometry, collision and saves untouched. The shader
 uses the scene framebuffer, updates its viewport sampling after resizing, and
-restores the default material before drawing the character and interface.
+starts a new ordered pass before drawing the character and interface.
 
 ## Build for the web
 
 ```sh
 rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.129 --locked
 bash scripts/build-web.sh
 python3 -m http.server 8080 --directory dist
 ```
 
 Open `http://localhost:8080`. The same Rust editor and simulation run in WebAssembly.
-The vendored loader and all paths are relative, so the output can later be served
+The generated wasm-bindgen loader and all paths are relative, so the output can later be served
 at `/nelinka/`. There is no backend, CDN or cross-origin isolation requirement.
 The preview includes the editor; this is not yet the production game interface.
 
@@ -281,7 +278,7 @@ npx playwright install chromium
 npm test
 ```
 
-Set `NELINKA_URL` to test another address. These checks use a real WebGL canvas
+Set `NELINKA_URL` to test another address. These checks use a real wgpu canvas (WebGL2 fallback); `npm run test:wgpu --prefix tools/web-tests` explicitly exercises WebGPU at 2× pixel density
 and mouse/keyboard input, then inspect the saved level. They exercise shape
 creation, undo/redo, body/endpoint/thickness dragging, playtest isolation, persistence and invalid
 loads, object placement, sign editing, version-2 migration, tour loading, and stopping play before/after completing a level. The palette checks exercise search focus,
@@ -331,7 +328,7 @@ after a few frames and exits, for visual checks on a machine with a display.
 | `water.rs` / `effects.rs` | Water shader, ripples and bounded cosmetic particles |
 | `app.rs` | Editor input and playtest lifecycle |
 | `app/ui.rs` | Egui toolbar, searchable visual palette, drag-and-drop and inspector |
-| `render.rs` | OpenGL/WebGL textured meshes, character deformation and drawing |
+| `render.rs`, `platform/` | Cached scene commands, instanced wgpu drawing, window/input and audio |
 | `scenery.rs` | Painted panorama, atlas regions and surface vegetation |
 | `animation.rs` | GPU-independent walk registration and stride sampling |
 | `camera.rs` | Play camera follow and teleport handling without a graphics context |
@@ -394,6 +391,84 @@ and the cosmetic waddle does not move the authored rescue target.
 
 Sleeping frogs and bees close their eyes until they wake, following the creature’s
 facing and slope. Hedgehogs retain their curled-up, closed-eye sleeping poses.
+
+## Command buffers and GPU profiling
+
+`cargo run --release` starts the complete wgpu editor. `--play` starts an editor
+playtest and `--campaign` starts the campaign. The port covers terrain, branch
+decoration, all objects, animated sprites, water, effects, UI, audio, and browser
+storage/input; it does not change persisted level semantics or artwork provenance.
+
+The high-level drawing API records ordered commands. Adjacent compatible commands
+use instancing; transparent draws retain painter's order. Terrain and branch
+commands rebuild when the authored snapshot changes. GPU geometry is cached;
+quads, ellipses and deforming sprites share meshes. Instance transforms, foliage
+sway, puppy landing bend and object deformation execute in WGSL. Stream buffers,
+native staging uploads, water uniforms and scene snapshots are reused. Water copies the
+already-rendered scene at its authored position in the command stream, preserving
+overlapping pool and waterfall behavior. UI thumbnails stay on the GPU. Browser
+uploads use the browser-managed queue; the native backend recycles mapped staging
+buffers.
+
+For measurements in VS Code, select **Nelinka: Performance (Release, VSync)**
+or **Nelinka: Performance (Release, Uncapped)** and use **Run Without Debugging**
+(Ctrl+F5). The existing Editor/Play configurations are explicitly labeled Debug;
+they compile the application and dependencies without optimization. The frame
+panel and CSV identify build mode and requested presentation mode. VSync targets
+the display cadence; uncapped mode requests no VSync but the compositor may still
+limit presentation.
+
+For repeatable captures without keyboard input, use
+`cargo run --release -- --play --uncapped --frames 1200 --frame-csv /tmp/nelinka-frames.csv`.
+The CSV records the final 300 frames, excluding startup from a sufficiently long
+run. It uses the ordinary startup level (`level.json`); use a disposable working
+directory containing a copy when benchmarking an authored level. Keep resolution,
+camera, scene and other GPU workloads consistent between comparisons.
+
+Press **F10** in the editor or campaign to toggle frame diagnostics: a rolling
+300-frame graph, average FPS, mean/p95 frame interval, previous-frame host CPU
+cost, scene commands/draws, water passes, cached meshes and instance upload size.
+Frame intervals include presentation pacing; host CPU time includes egui and
+render submission, not GPU execution. Draw/upload counts exclude UI and thumbnails; the mesh cache is shared.
+Use **Copy frame CSV** to export the rolling samples (also available in browsers).
+
+On native builds, **F9** or **Save screenshot + CSV** writes a PNG and companion
+CSV under `captures/` without ending the game. The CSV contains the recent frames
+at the request; the screenshot arrives asynchronously from the following paint.
+For an actual GPU timeline, run `scripts/capture-frame.sh --play` (or
+`--campaign`). This builds release and records 600 frames with Nsight Systems;
+set `CAPTURE_FRAMES` for a longer capture or `NSYS` for its executable path.
+Pass `--uncapped` for throughput experiments. The resulting `.nsys-rep` contains
+Vulkan calls and scene/water/UI GPU markers; it is not a RenderDoc replay capture.
+
+Native captures and bounded runs:
+
+```sh
+cargo build --release
+# Capture the complete editor, including its UI:
+target/release/nelinka --screenshot /tmp/nelinka-editor.png
+# Capture Vulkan API calls and named GPU passes on NVIDIA:
+WGPU_DEBUG=1 nsys profile --trace=vulkan,vulkan-annotations --sample=none --cpuctxsw=none -o /tmp/nelinka-full \
+  target/release/nelinka --play --frames 600
+# Opt out of vsync for a separate throughput experiment:
+target/release/nelinka --play --frames 600 --uncapped
+```
+
+Keep the window visible during captures. Compare the same level, camera, resolution
+and presentation settings; frame rates from the early preview are not a baseline
+for the complete game. Nsight overhead and compositor pacing affect measurements.
+No performance percentage is claimed without a matched baseline.
+
+The optional `nelinka-wgpu` binary remains a small deterministic GPU regression
+harness for the original instanced terrain/sprite path, not the application entry
+point. It supports offscreen captures, JSON input replays and layer/buffer-growth
+checks. It intentionally excludes objects, editor UI and audio:
+
+```sh
+cargo build --release --no-default-features --features wgpu-preview --bin nelinka-wgpu
+python3 tools/native-tests/wgpu.py
+target/release/nelinka-wgpu --play --headless /tmp/nelinka-replay.png --frames 120
+```
 
 ## Campaign and website releases
 

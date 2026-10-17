@@ -4,7 +4,7 @@ use crate::{
     objects::ObjectKind,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DrawItem {
     Surface(usize),
     Grass(usize),
@@ -12,6 +12,9 @@ pub enum DrawItem {
     Treat(usize),
 }
 impl DrawItem {
+    pub fn sort_key(self, level: &Level) -> (i32, u8) {
+        (level.layer(self.id(level)), self.pass(level))
+    }
     pub fn id(self, level: &Level) -> u32 {
         match self {
             Self::Surface(i) | Self::Grass(i) => level.surfaces[i].id,
@@ -47,6 +50,6 @@ pub fn draw_order(level: &Level) -> Vec<DrawItem> {
     }
     items.extend((0..level.objects.len()).map(DrawItem::Object));
     items.extend((0..level.treats.len()).map(DrawItem::Treat));
-    items.sort_by_key(|item| (level.layer(item.id(level)), item.pass(level)));
+    items.sort_by_key(|item| item.sort_key(level));
     items
 }

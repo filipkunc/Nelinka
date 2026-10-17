@@ -1,8 +1,8 @@
 //! Painted objects and registered creature animation; original source art is retained.
 mod gate;
 mod sleep;
+use crate::platform::*;
 use crate::render::{View, label};
-use macroquad::prelude::*;
 use nelinka::{
     creature_animation::{
         CreatureAtlas, CreaturePose, CreatureSheet, duckling_pose, hedgehog_pose,
@@ -157,44 +157,33 @@ impl ObjectArt {
         angle: f32,
     ) {
         let [sx, sy, sw, sh] = self.atlas.sprites[index];
-        let mut vertices = vec![];
-        let mut indices = vec![];
-        for y in 0..=4 {
-            for x in 0..=8 {
-                let u = x as f32 / 8.;
-                let v = y as f32 / 4.;
-                let offset = (u * std::f32::consts::PI).sin() * (1. - v) * sway;
-                // The log atlas includes a sprout above the trunk. Register the
-                // moss rim (29% down the crop) to the physical walking surface.
-                let log_y = (v - 0.29) / 0.71;
-                let feet = vec2(rect.x + rect.w * 0.5, rect.bottom());
-                let local = vec2(
-                    (u - 0.5) * rect.w + offset * 0.3,
-                    ((if index == 6 { log_y } else { v }) - 1.) * rect.h + offset,
-                );
-                let tangent = vec2(angle.cos(), angle.sin());
-                let p = view.screen(feet + tangent * local.x + tangent.perp() * local.y);
-                vertices.push(Vertex::new(
-                    p.x,
-                    p.y,
+        let tangent = vec2(angle.cos(), angle.sin());
+        let normal = tangent.perp();
+        let feet = vec2(rect.x + rect.w * 0.5, rect.bottom());
+        let ax = tangent * rect.w * view.zoom;
+        let ay = normal * rect.h * view.zoom / if index == 6 { 0.71 } else { 1. };
+        let origin = view.screen(feet) - ax * 0.5 - ay;
+        let bend = (tangent * 0.3 + normal) * sway * view.zoom;
+        draw_instance(
+            &self.painted,
+            Instance {
+                origin: origin.to_array(),
+                axis_x: ax.to_array(),
+                axis_y: ay.to_array(),
+                uv_origin: [
+                    (sx + 0.5 + if flip { sw - 1. } else { 0. }) / self.painted.width(),
+                    (sy + 0.5) / self.painted.height(),
+                ],
+                uv_x: [
+                    (sw - 1.) / self.painted.width() * if flip { -1. } else { 1. },
                     0.,
-                    (sx + 0.5 + (if flip { 1. - u } else { u }) * (sw - 1.)) / self.painted.width(),
-                    (sy + 0.5 + v * (sh - 1.)) / self.painted.height(),
-                    WHITE,
-                ));
-            }
-        }
-        for y in 0..4 {
-            for x in 0..8 {
-                let i = (y * 9 + x) as u16;
-                indices.extend([i, i + 1, i + 10, i, i + 10, i + 9]);
-            }
-        }
-        draw_mesh(&Mesh {
-            vertices,
-            indices,
-            texture: Some(self.painted.clone()),
-        });
+                ],
+                uv_y: [0., (sh - 1.) / self.painted.height()],
+                bend: [bend.x, bend.y, 0., 0.],
+                ..Default::default()
+            },
+            true,
+        );
     }
     fn centered(&self, index: usize, center: Vec2, size: Vec2, view: View, sway: f32) {
         self.sprite(

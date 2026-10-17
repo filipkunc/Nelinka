@@ -6,6 +6,7 @@ pub mod creature_animation;
 pub mod creature_ground;
 pub mod document;
 pub mod draw_order;
+pub mod drawing;
 pub mod editor;
 pub mod geometry;
 pub mod objects;

@@ -1,6 +1,6 @@
 use crate::scenery::Scenery;
 mod branch;
-use macroquad::prelude::*;
+use crate::platform::*;
 use nelinka::animation::walk_pose;
 use nelinka::document::Material;
 use nelinka::{
@@ -66,6 +66,9 @@ pub struct Renderer {
     effects: crate::effects::Effects,
     actions: Texture2D,
     walk: Texture2D,
+    cached_level: Option<Level>,
+    cached_terrain: std::collections::HashMap<nelinka::draw_order::DrawItem, Vec<Command>>,
+    cached_polygons: Vec<Polygon>,
 }
 impl Renderer {
     pub fn new() -> Self {
@@ -97,10 +100,13 @@ impl Renderer {
             effects: crate::effects::Effects::default(),
             actions,
             walk,
+            cached_level: None,
+            cached_terrain: Default::default(),
+            cached_polygons: Vec::new(),
         }
     }
     /// Cache actual game artwork once for the object library. No authored state is used.
-    pub fn thumbnail(&self, tool: nelinka::editor::Tool) -> Image {
+    pub fn thumbnail(&self, tool: nelinka::editor::Tool) -> Texture2D {
         use nelinka::{
             editor::{Tool, make_surface},
             objects::{Object, ObjectKind},
@@ -203,7 +209,7 @@ impl Renderer {
         }
         // Flush the offscreen pass before reading; changing camera also restores drawing state.
         set_default_camera();
-        target.texture.get_texture_data()
+        target.texture
     }
     fn material(&self, points: &[Vec2], mapping: TextureMapping, view: View) {
         let TextureMapping {
@@ -215,7 +221,10 @@ impl Renderer {
         // Two source pixels per world unit in BOTH axes, for every material.
         let repeat = vec2(sw, sh) * 0.5;
         let lo = view.world(view.margin() - vec2(40., 40.));
-        let hi = view.world(vec2(view.bounds().right() + 40., screen_height() + 40.));
+        let hi = view.world(vec2(
+            view.bounds().right() + 40.,
+            view.bounds().bottom() + 40.,
+        ));
         let points = clip_rect(points, lo, hi);
         for piece in texture_pieces(&points, origin, tangent, repeat) {
             let vertices = piece
@@ -248,51 +257,30 @@ impl Renderer {
             });
         }
     }
-    pub fn scene(
-        &mut self,
-        level: &Level,
-        view: View,
-        game: Option<(&Game, RenderPose)>,
-        selection: Option<Selection>,
-        grid: bool,
-        collisions: bool,
-    ) {
-        self.scenery.background(view);
-        let time = game.map_or(get_time() as f32, |(_, pose)| pose.time);
-        self.effects.update(game.map(|(g, _)| g));
+
+    fn rebuild_terrain(&mut self, level: &Level) {
+        use nelinka::draw_order::DrawItem;
         let polygons: Vec<_> = level.surfaces.iter().map(Polygon::from_surface).collect();
-        let grounded_preview = |object: &nelinka::objects::Object| {
-            let mut preview = nelinka::objects::ObjectState::new(object);
-            preview.place_on_terrain(object, &polygons);
-            preview
-        };
-        if grid {
-            let lo = view.world(view.bounds().point());
-            let hi = view.world(view.bounds().point() + view.bounds().size());
-            for x in (lo.x / TILE).floor() as i32..=(hi.x / TILE).ceil() as i32 {
-                let a = view.screen(vec2(x as f32 * TILE, lo.y));
-                let b = view.screen(vec2(x as f32 * TILE, hi.y));
-                draw_line(a.x, a.y, b.x, b.y, 1., Color::new(0.2, 0.35, 0.25, 0.13));
-            }
-            for y in (lo.y / TILE).floor() as i32..=(hi.y / TILE).ceil() as i32 {
-                let a = view.screen(vec2(lo.x, y as f32 * TILE));
-                let b = view.screen(vec2(hi.x, y as f32 * TILE));
-                draw_line(a.x, a.y, b.x, b.y, 1., Color::new(0.2, 0.35, 0.25, 0.13));
-            }
-        }
-        let lo = view.world(view.margin() - vec2(120., 180.));
-        let hi = view.world(vec2(view.bounds().right() + 120., screen_height() + 120.));
         let earth: Vec<_> = level
             .surfaces
             .iter()
             .filter(|s| s.material != Material::Wood)
             .collect();
         let earth_polygons: Vec<_> = earth.iter().map(|s| Polygon::from_surface(s)).collect();
-        // Preserve the legacy passes within a layer; explicit layers move the
-        // complete item (including its grass) across every visual category.
+        let view = View {
+            center: Vec2::ZERO,
+            zoom: 1.,
+            canvas: Some(Rect::new(-1_000_000., -1_000_000., 2_000_000., 2_000_000.)),
+        };
+        let lo = vec2(-1_000_000., -1_000_000.);
+        let hi = -lo;
+        let time = 0.;
+        let mut cached = std::collections::HashMap::new();
         for item in nelinka::draw_order::draw_order(level) {
-            use nelinka::draw_order::DrawItem;
-            match item {
+            if !matches!(item, DrawItem::Surface(_) | DrawItem::Grass(_)) {
+                continue;
+            }
+            let commands = capture(|| match item {
                 DrawItem::Surface(i) => {
                     let surface = &level.surfaces[i];
                     let wood = surface.material == Material::Wood;
@@ -342,6 +330,60 @@ impl Renderer {
                             let q = a.lerp(b, ((x + 1) as f32 * 64. - a.x) / len);
                             self.scenery.flowers(p, q, view, time);
                         }
+                    }
+                }
+                _ => {}
+            });
+            cached.insert(item, commands);
+        }
+        self.cached_polygons = polygons;
+        self.cached_terrain = cached;
+        self.cached_level = Some(level.clone());
+    }
+    pub fn scene(
+        &mut self,
+        level: &Level,
+        view: View,
+        game: Option<(&Game, RenderPose)>,
+        selection: Option<Selection>,
+        grid: bool,
+        collisions: bool,
+    ) {
+        self.scenery.background(view);
+        let time = game.map_or(get_time() as f32, |(_, pose)| pose.time);
+        scene_time(time);
+        self.effects.update(game.map(|(g, _)| g));
+        if self.cached_level.as_ref() != Some(level) {
+            self.rebuild_terrain(level);
+        }
+        let polygons = &self.cached_polygons;
+        let grounded_preview = |object: &nelinka::objects::Object| {
+            let mut preview = nelinka::objects::ObjectState::new(object);
+            preview.place_on_terrain(object, polygons);
+            preview
+        };
+        if grid {
+            let lo = view.world(view.bounds().point());
+            let hi = view.world(view.bounds().point() + view.bounds().size());
+            for x in (lo.x / TILE).floor() as i32..=(hi.x / TILE).ceil() as i32 {
+                let a = view.screen(vec2(x as f32 * TILE, lo.y));
+                let b = view.screen(vec2(x as f32 * TILE, hi.y));
+                draw_line(a.x, a.y, b.x, b.y, 1., Color::new(0.2, 0.35, 0.25, 0.13));
+            }
+            for y in (lo.y / TILE).floor() as i32..=(hi.y / TILE).ceil() as i32 {
+                let a = view.screen(vec2(lo.x, y as f32 * TILE));
+                let b = view.screen(vec2(hi.x, y as f32 * TILE));
+                draw_line(a.x, a.y, b.x, b.y, 1., Color::new(0.2, 0.35, 0.25, 0.13));
+            }
+        }
+        // Preserve the legacy passes within a layer; explicit layers move the
+        // complete item (including its grass) across every visual category.
+        for item in nelinka::draw_order::draw_order(level) {
+            use nelinka::draw_order::DrawItem;
+            match item {
+                DrawItem::Surface(_) | DrawItem::Grass(_) => {
+                    if let Some(commands) = self.cached_terrain.get(&item) {
+                        replay(commands, view.zoom, view.origin() - view.center * view.zoom);
                     }
                 }
                 DrawItem::Object(i) => {
@@ -412,7 +454,7 @@ impl Renderer {
         }
         self.effects.draw(view, time);
         if collisions {
-            for p in &polygons {
+            for p in polygons {
                 for (a, b) in p.points.iter().zip(p.points.iter().cycle().skip(1)) {
                     let a = view.screen(*a);
                     let b = view.screen(*b);
@@ -594,39 +636,28 @@ impl Renderer {
             0.,
             Color::new(0.1, 0.15, 0.1, 0.15),
         );
-        let mut vertices = vec![];
-        let mut indices = vec![];
-        for y in 0..=3 {
-            for x in 0..=8 {
-                let u = x as f32 / 8.;
-                let v = y as f32 / 3.;
-                let local = vec2(
-                    (u - 0.5) * width * (1. + squash) * facing,
-                    (v - 1.) * height * (1. - squash),
-                );
-                let bend = (u * std::f32::consts::PI).sin() * squash * 8. * (1. - v);
-                let p = view.screen(feet + tangent * local.x + normal * (local.y + bend));
-                vertices.push(Vertex::new(
-                    p.x,
-                    p.y,
+        let ax = tangent * width * (1. + squash) * facing * view.zoom;
+        let ay = normal * height * (1. - squash) * view.zoom;
+        let origin = view.screen(feet) - ax * 0.5 - ay;
+        draw_instance(
+            texture,
+            Instance {
+                origin: origin.to_array(),
+                axis_x: ax.to_array(),
+                axis_y: ay.to_array(),
+                uv_origin: [crop[0] / texture.width(), crop[1] / texture.height()],
+                uv_x: [crop[2] / texture.width(), 0.],
+                uv_y: [0., crop[3] / texture.height()],
+                bend: [
+                    normal.x * squash * 8. * view.zoom,
+                    normal.y * squash * 8. * view.zoom,
                     0.,
-                    (crop[0] + u * crop[2]) / texture.width(),
-                    (crop[1] + v * crop[3]) / texture.height(),
-                    WHITE,
-                ));
-            }
-        }
-        for y in 0..3 {
-            for x in 0..8 {
-                let i = (y * 9 + x) as u16;
-                indices.extend([i, i + 1, i + 10, i, i + 10, i + 9]);
-            }
-        }
-        draw_mesh(&Mesh {
-            vertices,
-            indices,
-            texture: Some(texture.clone()),
-        });
+                    0.,
+                ],
+                ..Default::default()
+            },
+            true,
+        );
     }
 }
 
@@ -640,7 +671,6 @@ pub fn label(text: &str, x: f32, y: f32, size: f32, color: Color) {
             font_size: 24,
             font_scale: size / 24.,
             color,
-            ..Default::default()
         },
     );
 }

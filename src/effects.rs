@@ -1,6 +1,6 @@
 //! Small bounded, deterministic cosmetic effects, derived from snapshot changes.
+use crate::platform::*;
 use crate::{render::View, water::Ripple};
-use macroquad::prelude::*;
 use nelinka::{objects::ObjectKind, simulation::Game};
 
 struct Burst {

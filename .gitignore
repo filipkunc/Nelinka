@@ -12,3 +12,6 @@
 
 /campaign-progress-v2.json
 /campaign-progress-v2.json.tmp
+
+/tools/native-tests/__pycache__/
+/captures/

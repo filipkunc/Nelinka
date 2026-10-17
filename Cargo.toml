@@ -3,28 +3,46 @@ name = "nelinka"
 version = "0.1.0"
 edition = "2024"
 publish = false
+default-run = "nelinka"
 description = "Nelinka: a textured 2D platformer and integrated level editor"
 
 [dependencies]
 glam = { version = "=0.27.0", features = ["serde"] }
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.149"
-macroquad = { version = "=0.4.16", default-features = false, features = ["audio"], optional = true }
-egui-macroquad = { version = "=0.17.3", default-features = false, optional = true }
+eframe = { version = "=0.34.3", default-features = false, features = ["wgpu", "x11", "wayland", "default_fonts"], optional = true }
+fontdue = { version = "=0.9.4", optional = true }
+
+wgpu = { version = "=29.0.4", optional = true }
+winit = { version = "=0.30.13", optional = true }
+pollster = { version = "=0.4.0", optional = true }
+bytemuck = { version = "=1.25.2", features = ["derive"], optional = true }
+image = { version = "=0.24.9", default-features = false, features = ["png"], optional = true }
 
 [features]
 default = ["desktop"]
-desktop = ["dep:macroquad", "dep:egui-macroquad"]
+desktop = ["dep:eframe", "dep:fontdue", "dep:wgpu", "dep:bytemuck", "dep:image", "dep:pollster", "dep:rodio", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:js-sys"]
+wgpu-preview = ["dep:wgpu", "dep:winit", "dep:pollster", "dep:bytemuck", "dep:image"]
 
 [[bin]]
 name = "nelinka"
 required-features = ["desktop"]
+
+[[bin]]
+name = "nelinka-wgpu"
+path = "src/wgpu_main.rs"
+required-features = ["wgpu-preview"]
 
 [profile.release]
 lto = "thin"
 codegen-units = 1
 
 
-[patch.crates-io]
-# Preserve character-event modifiers on X11 (see vendor/egui-macroquad/PATCHES.md).
-egui-macroquad = { path = "vendor/egui-macroquad" }
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rodio = { version = "=0.21.1", default-features = false, features = ["playback", "wav"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { version = "=0.2.129", optional = true }
+wasm-bindgen-futures = { version = "=0.4.79", optional = true }
+js-sys = { version = "=0.3.106", optional = true }
+web-sys = { version = "=0.3.106", features = ["Window", "Document", "HtmlCanvasElement", "Storage", "AudioContext", "AudioScheduledSourceNode", "AudioBuffer", "AudioBufferSourceNode", "AudioDestinationNode", "GainNode", "AudioParam"], optional = true }
