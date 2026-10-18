@@ -357,9 +357,16 @@ existing name, and Save reports external file changes instead of replacing them.
 The campaign manifest stays separate from editing level files. Folder management
 is native-only; the browser workshop retains its import/export workflow.
 
-Campaign and playtest audio share the credited bark recording and original,
-procedurally generated footsteps, jump/landing, pickup/rescue, checkpoint, spring,
-bridge/gate, enemy-calming, splash/respawn and completion effects. Toggle **Sound**
+Campaign and playtest audio share the credited bark, recorded material-specific
+footsteps/landings (grass, soil, wood and stone), and recorded water splashes.
+Five footstep variants per material and three splashes avoid immediate repeats;
+footsteps follow the shared distance-based walk cycle, with at most two overlapping
+footfalls and stronger landing volume. Supporting collision geometry selects the
+material, including moving logs, stones and leaf platforms. Water impacts are
+identified by the actual respawn cause, including side entry; an enemy near a
+stream does not produce a splash. The level format and save data are unchanged.
+Jump, pickup/rescue, checkpoint, spring, bridge/gate, enemy-calming, respawn and
+completion effects remain procedural. Toggle **Sound**
 in the workshop toolbar; the native campaign also supports **M**. The browser
 campaign remembers its sound preference. Sound starts after a browser interaction,
 never changes gameplay, and stays silent in edit mode. No music is included.

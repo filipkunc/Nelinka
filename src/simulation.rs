@@ -1,5 +1,5 @@
 use crate::{
-    document::{Level, TILE},
+    document::{Level, Material, TILE},
     geometry::Polygon,
     objects::{ObjectKind, ObjectState, SINK_CYCLE},
     presentation::RenderPose,
@@ -16,6 +16,31 @@ pub struct Input {
     pub direction: f32,
     pub jump: bool,
     pub bark: bool,
+}
+
+/// Runtime contact information; authored materials and save schemas stay unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroundMaterial {
+    Grass,
+    Soil,
+    Wood,
+    Stone,
+}
+impl From<Material> for GroundMaterial {
+    fn from(material: Material) -> Self {
+        match material {
+            Material::Grass => Self::Grass,
+            Material::Soil => Self::Soil,
+            Material::Wood => Self::Wood,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RespawnCause {
+    Fall,
+    Enemy,
+    Water,
 }
 
 pub struct World {
@@ -70,6 +95,8 @@ pub struct Game {
     pub position: Vec2,
     pub velocity: Vec2,
     pub grounded: bool,
+    pub ground_material: Option<GroundMaterial>,
+    pub respawn_cause: RespawnCause,
     /// Cosmetic pose follows the supporting surface; collision stays axis-aligned.
     pub ground_angle: f32,
     pub ground_visual_y: f32,
@@ -107,6 +134,8 @@ impl Game {
             position: spawn,
             velocity: Vec2::ZERO,
             grounded: false,
+            ground_material: None,
+            respawn_cause: RespawnCause::Fall,
             ground_angle: 0.,
             ground_visual_y: spawn.y + HALF.y,
             facing: 1.,
@@ -184,6 +213,8 @@ impl Game {
     }
     pub fn respawn(&mut self) {
         self.respawn_count += 1;
+        self.respawn_cause = RespawnCause::Fall;
+        self.ground_material = None;
         self.invincible = 2.;
         self.riding = None;
         self.bark = 0.;
@@ -248,7 +279,7 @@ impl Game {
     }
     fn interact(&mut self) {
         use ObjectKind::*;
-        let mut hurt = false;
+        let mut hurt = None;
         for (object, state) in self.level.objects.iter().zip(&mut self.objects) {
             let near = self.position.distance(state.position) < 48.;
             match object.kind {
@@ -277,20 +308,21 @@ impl Game {
                         && self.invincible == 0.
                         && overlaps(self.position, HALF, lo, hi)
                     {
-                        hurt = true;
+                        hurt.get_or_insert(RespawnCause::Enemy);
                     }
                 }
                 Water => {
                     let (lo, hi) = object.bounds_at(object.position);
                     if overlaps(self.position, HALF, lo + vec2(0., 12.), hi) {
-                        hurt = true;
+                        hurt = Some(RespawnCause::Water);
                     }
                 }
                 _ => {}
             }
         }
-        if hurt {
+        if let Some(cause) = hurt {
             self.respawn();
+            self.respawn_cause = cause;
         }
     }
     pub fn step(&mut self, input: Input) {
@@ -405,6 +437,7 @@ impl Game {
             self.position += self.velocity * DT / steps as f32;
             let candidates = self.world.nearby(self.position);
             self.grounded = false;
+            self.ground_material = None;
             ground_index = None;
             object_ground = None;
 
@@ -439,6 +472,7 @@ impl Game {
                     self.velocity.y = 0.;
                     self.grounded = true;
                     ground_index = Some(index);
+                    self.ground_material = Some(self.level.surfaces[index].material.into());
                 }
             }
 
@@ -462,6 +496,11 @@ impl Game {
                         self.grounded = true;
                         ground_index = None;
                         object_ground = Some((*index, *part));
+                        self.ground_material = Some(match self.level.objects[*index].kind {
+                            ObjectKind::MovingLog => GroundMaterial::Wood,
+                            ObjectKind::Stone | ObjectKind::SinkingStone => GroundMaterial::Stone,
+                            _ => GroundMaterial::Grass,
+                        });
                     }
                 }
             }
@@ -486,6 +525,7 @@ impl Game {
                             self.velocity.y = 0.;
                             if push.y < 0. {
                                 self.grounded = true;
+                                self.ground_material = Some(GroundMaterial::Wood);
                             }
                         }
                     }
@@ -507,6 +547,7 @@ impl Game {
                             self.position.y += push.y / (normal.y * normal.y) - 0.001;
                             self.grounded = true;
                             ground_index = Some(index);
+                            self.ground_material = Some(self.level.surfaces[index].material.into());
                             self.velocity.y = self.velocity.y.min(0.);
                         } else {
                             self.position += push + normal * 0.001;
@@ -540,6 +581,9 @@ impl Game {
                 self.riding = None;
                 state.spring_at = self.time;
             }
+        }
+        if !self.grounded {
+            self.ground_material = None;
         }
         self.ground_visual_y = self.feet().y;
         let mut angle = 0.;

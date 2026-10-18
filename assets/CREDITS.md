@@ -51,3 +51,11 @@ No IronJump source or original commercial game assets were copied.
   `MEADOW-CREATURE-WALKS-PROVENANCE.txt`.
 
 - `nelinka-bark.wav` retains the original website stock bark recording and CC0 attribution in `AUDIO.txt`.
+
+## Material footsteps and water foley
+
+Footsteps and landings use edited CC0 recordings from Kenney's
+[Impact Sounds](https://kenney.nl/assets/impact-sounds). Water impacts use CC0
+recordings from rubberduck's
+[water / splash / slime collection](https://opengameart.org/content/40-cc0-water-splash-slime-sfx).
+See `AUDIO.txt` and `audio/sources.json` for source files, processing and hashes.

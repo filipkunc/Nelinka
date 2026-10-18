@@ -48,6 +48,10 @@ for pattern in ['*PROVENANCE.txt', '*LICENSE*', 'CREDITS.md']:
     for source in (root / 'assets').glob(pattern):
         shutil.copy2(source, credits / source.name)
 shutil.copy2(root / 'levels' / 'README.md', credits / 'LEVELS.md')
+# Foley is embedded in WASM; keep its input/output manifest and original notice.
+(credits / 'audio').mkdir()
+for name in ['sources.json', 'KENNEY-LICENSE.txt']:
+    shutil.copy2(root / 'assets' / 'audio' / name, credits / 'audio' / name)
 manifest = {'repository': 'https://github.com/filipkunc/Nelinka', 'commit': commit, 'chapters': json.loads((root / 'levels' / 'campaign.json').read_text()), 'sha256': {str(p.relative_to(release)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(release.rglob('*')) if p.is_file()}}
 (release / 'release.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
 print(f'Release {commit[:12]}: {release}')

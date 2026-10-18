@@ -22,7 +22,12 @@ const assert=require('node:assert/strict');
   await press('Space');await page.waitForTimeout(900);
   plays=await page.evaluate(()=>audioPlays);
   assert.ok(plays.some(s=>Math.abs(s.duration-0.19)<0.01),'jump cue');
-  assert.ok(plays.some(s=>Math.abs(s.duration-0.16)<0.01),'landing cue');
+  assert.ok(plays.some(s=>Math.abs(s.duration-0.24)<0.01),'recorded grass landing cue');
+  await page.evaluate(()=>audioPlays.length=0);
+  await page.keyboard.down('ArrowLeft');await page.waitForTimeout(600);await page.keyboard.up('ArrowLeft');
+  const steps=(await page.evaluate(()=>audioPlays)).filter(s=>Math.abs(s.duration-0.24)<0.01);
+  assert.ok(steps.length>=2,'walking plays recorded footsteps');
+  for(let i=1;i<steps.length;i++) assert.notEqual(steps[i].signature,steps[i-1].signature,'consecutive footstep recordings differ');
   // Sound checkbox is immediately left of Inspector, in both edit and play mode.
   await page.mouse.click(1310,107);await settle();
   await page.evaluate(()=>audioPlays.length=0);

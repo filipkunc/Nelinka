@@ -1,14 +1,16 @@
 //! Presentation-only sound transitions. No device, window, or gameplay mutations.
-use crate::{objects::ObjectKind, simulation::Game};
-use glam::Vec2;
+use crate::{
+    animation::WALK_STRIDE,
+    objects::ObjectKind,
+    simulation::{Game, GroundMaterial, RespawnCause},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(usize)]
 pub enum SoundCue {
     Bark,
-    Step,
+    Step(GroundMaterial),
     Jump,
-    Land,
+    Land(GroundMaterial),
     Treat,
     Rescue,
     Key,
@@ -21,11 +23,17 @@ pub enum SoundCue {
     Win,
 }
 impl SoundCue {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 20] = [
         Self::Bark,
-        Self::Step,
+        Self::Step(GroundMaterial::Grass),
+        Self::Step(GroundMaterial::Soil),
+        Self::Step(GroundMaterial::Wood),
+        Self::Step(GroundMaterial::Stone),
         Self::Jump,
-        Self::Land,
+        Self::Land(GroundMaterial::Grass),
+        Self::Land(GroundMaterial::Soil),
+        Self::Land(GroundMaterial::Wood),
+        Self::Land(GroundMaterial::Stone),
         Self::Treat,
         Self::Rescue,
         Self::Key,
@@ -47,7 +55,6 @@ pub struct SoundCues {
     velocity_y: f32,
     grounded: bool,
     distance: f32,
-    feet: Vec2,
     respawns: u64,
     checkpoint: Option<u32>,
     won: bool,
@@ -62,7 +69,6 @@ impl SoundCues {
             velocity_y: g.velocity.y,
             grounded: g.grounded,
             distance: g.distance,
-            feet: g.feet(),
             respawns: g.respawn_count,
             checkpoint: g.checkpoint,
             won: g.won,
@@ -122,12 +128,7 @@ impl SoundCues {
             *previous = (state.activated, state.asleep > 0., state.spring_at);
         }
         if g.respawn_count != self.respawns {
-            let water = g.level.objects.iter().any(|o| {
-                o.kind == ObjectKind::Water
-                    && (self.feet.x - o.position.x).abs() < o.size.x * 0.5 + 16.
-                    && (self.feet.y - o.position.y).abs() < 60.
-            });
-            emit(if water {
+            emit(if g.respawn_cause == RespawnCause::Water {
                 SoundCue::Splash
             } else {
                 SoundCue::Respawn
@@ -136,14 +137,20 @@ impl SoundCues {
             if !spring && g.velocity.y < -200. && self.velocity_y >= -1. {
                 emit(SoundCue::Jump);
             }
-            if !self.grounded && g.grounded && self.velocity_y > 120. {
-                emit(SoundCue::Land);
+            if !self.grounded
+                && g.grounded
+                && self.velocity_y > 120.
+                && let Some(material) = g.ground_material
+            {
+                emit(SoundCue::Land(material));
             }
             if g.grounded
                 && self.grounded
-                && (g.distance / 36.).floor() > (self.distance / 36.).floor()
+                && (g.distance / (WALK_STRIDE / 4.)).floor()
+                    > (self.distance / (WALK_STRIDE / 4.)).floor()
+                && let Some(material) = g.ground_material
             {
-                emit(SoundCue::Step);
+                emit(SoundCue::Step(material));
             }
         }
         if g.checkpoint.is_some() && g.checkpoint != self.checkpoint {
@@ -157,7 +164,6 @@ impl SoundCues {
         self.velocity_y = g.velocity.y;
         self.grounded = g.grounded;
         self.distance = g.distance;
-        self.feet = g.feet();
         self.respawns = g.respawn_count;
         self.checkpoint = g.checkpoint;
         self.won = g.won;
