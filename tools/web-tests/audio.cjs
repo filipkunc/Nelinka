@@ -7,6 +7,8 @@ const assert=require('node:assert/strict');
   await require('./audio-probe.cjs')(page);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|Missed function/.test(m.text()))errors.push(m.text());});
+  const fixture=require('../../old_levels/meadow.json');
+  await page.addInitScript(level=>{if(!localStorage.getItem('nelinka-workshop-level-v2'))localStorage.setItem('nelinka-workshop-level-v2',JSON.stringify(level));},fixture);
   await page.goto(process.env.NELINKA_URL || 'http://127.0.0.1:8765');
   await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
   const settle=async()=>{const frame=await page.locator('canvas').getAttribute('data-frame');await page.waitForFunction(f=>+document.querySelector('canvas').dataset.frame>=+f+3,frame);};
