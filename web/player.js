@@ -21,11 +21,11 @@
       $('chapter').textContent = state.chapters[state.index].title;
       $('stats').textContent = `Kachňátka ${state.rescued}/${state.ducks}  ·  Pamlsky ${state.treats}/${state.totalTreats}  ·  Klíč ${state.key ? '✓' : '—'}`;
       const menu = state.mode === 'menu', won = state.mode === 'won';
-      $('title').textContent = menu ? 'Nelinka' : won ? (state.index === 4 ? 'Všichni jsou doma!' : 'Hurá, jsme doma!') : 'Chvilka na oddech';
-      $('description').textContent = menu ? 'Pět cest lesem, malí kamarádi a jedna odvážná fenka. Kam se dnes vydáme?' : won ? `${state.chapters[state.index].title} je za námi. Zachráněná kachňátka: ${state.rescued}/${state.ducks}. Pamlsky: ${state.treats}/${state.totalTreats}.` : state.chapters[state.index].description;
+      $('title').textContent = menu ? 'Nelinka' : won ? (state.index === state.chapters.length - 1 ? 'Všichni jsou doma!' : 'Hurá, jsme doma!') : 'Chvilka na oddech';
+      $('description').textContent = menu ? 'Šest cest lesem a pod zemí, malí kamarádi a jedna odvážná fenka. Kam se dnes vydáme?' : won ? `${state.chapters[state.index].title} je za námi. Zachráněná kachňátka: ${state.rescued}/${state.ducks}. Pamlsky: ${state.treats}/${state.totalTreats}.` : state.chapters[state.index].description;
       $('continue').hidden = won;
       $('continue').textContent = menu ? `Pokračovat · ${state.chapters[state.progress.current].title}` : 'Pokračovat ve hře';
-      $('next').hidden = !won || state.index === 4;
+      $('next').hidden = !won || state.index === state.chapters.length - 1;
       $('restart').hidden = menu;
       $('menu').hidden = menu;
       $('chapters').hidden = !menu;
@@ -46,7 +46,7 @@
       if (changedMode) {
         clearInput();
         if (state.mode === 'playing') $('glcanvas').focus();
-        else (won && state.index < 4 ? $('next') : won ? $('menu') : $('continue')).focus({preventScroll: true});
+        else (won && state.index < state.chapters.length - 1 ? $('next') : won ? $('menu') : $('continue')).focus({preventScroll: true});
       }
     }
   };

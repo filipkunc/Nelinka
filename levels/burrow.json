@@ -45,7 +45,7 @@
         720
       ],
       "b": [
-        2240,
+        1840,
         720
       ],
       "depth": 600,
@@ -205,6 +205,62 @@
       "depth": 65,
       "material": "rock",
       "one_way": false
+    },
+    {
+      "id": 32,
+      "a": [
+        1840,
+        880
+      ],
+      "b": [
+        2000,
+        880
+      ],
+      "depth": 440,
+      "material": "rock",
+      "one_way": false
+    },
+    {
+      "id": 33,
+      "a": [
+        2000,
+        720
+      ],
+      "b": [
+        2240,
+        720
+      ],
+      "depth": 600,
+      "material": "rock",
+      "one_way": false
+    },
+    {
+      "id": 34,
+      "a": [
+        1660,
+        530
+      ],
+      "b": [
+        1830,
+        530
+      ],
+      "depth": 32,
+      "material": "rock",
+      "one_way": true
+    },
+    {
+      "id": 35,
+      "a": [
+        2520,
+        460
+      ],
+      "b": [
+        2680,
+        460
+      ],
+      "depth": 32,
+      "material": "rock",
+      "one_way": true
     }
   ],
   "objects": [
@@ -244,7 +300,7 @@
       ],
       "period": 6.5,
       "speed": 0,
-      "text": "Follow the slope into the burrow. Rescue both ducklings and return home."
+      "text": "Zachraň 3 kachny. Najdi klíč."
     },
     {
       "id": 11,
@@ -289,7 +345,7 @@
       "kind": "duckling",
       "position": [
         2100,
-        695
+        590
       ],
       "size": [
         30,
@@ -307,8 +363,8 @@
       "id": 14,
       "kind": "secret",
       "position": [
-        1780,
-        590
+        1750,
+        500
       ],
       "size": [
         30,
@@ -326,7 +382,7 @@
       "id": 15,
       "kind": "sign",
       "position": [
-        1510,
+        1460,
         720
       ],
       "size": [
@@ -339,7 +395,7 @@
       ],
       "period": 6.5,
       "speed": 0,
-      "text": "Jump onto the rock shelves for a hidden treasure. Down drops through a shelf."
+      "text": "E: uspi žábu. Klíč je výš."
     },
     {
       "id": 29,
@@ -397,6 +453,196 @@
       "period": 6.5,
       "speed": 0,
       "text": ""
+    },
+    {
+      "id": 36,
+      "kind": "key",
+      "position": [
+        1810,
+        590
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 37,
+      "kind": "gate",
+      "position": [
+        2220,
+        352
+      ],
+      "size": [
+        48,
+        368
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 38,
+      "kind": "water",
+      "position": [
+        1920,
+        752
+      ],
+      "size": [
+        160,
+        128
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 39,
+      "kind": "waterfall",
+      "position": [
+        1940,
+        352
+      ],
+      "size": [
+        48,
+        400
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 40,
+      "kind": "frog",
+      "position": [
+        1540,
+        720
+      ],
+      "size": [
+        44,
+        29
+      ],
+      "travel": [
+        45,
+        0
+      ],
+      "period": 6.5,
+      "speed": 90,
+      "text": ""
+    },
+    {
+      "id": 41,
+      "kind": "checkpoint",
+      "position": [
+        2160,
+        720
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 42,
+      "kind": "duckling",
+      "position": [
+        2610,
+        430
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 43,
+      "kind": "sign",
+      "position": [
+        2340,
+        657.5
+      ],
+      "size": [
+        110,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "Kachňátko je výš. Pak domů!"
+    },
+    {
+      "id": 44,
+      "kind": "moving_log",
+      "position": [
+        1920,
+        650
+      ],
+      "size": [
+        100,
+        30
+      ],
+      "travel": [
+        35,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 45,
+      "kind": "sign",
+      "position": [
+        1100,
+        720
+      ],
+      "size": [
+        110,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "Přes vodu skákej po skalách."
     }
   ],
   "treats": [
@@ -431,15 +677,15 @@
     {
       "id": 20,
       "position": [
-        1780,
+        1700,
         585
       ]
     },
     {
       "id": 21,
       "position": [
-        2110,
-        585
+        2090,
+        570
       ]
     },
     {
@@ -454,6 +700,34 @@
       "position": [
         2780,
         340
+      ]
+    },
+    {
+      "id": 46,
+      "position": [
+        1690,
+        490
+      ]
+    },
+    {
+      "id": 47,
+      "position": [
+        1920,
+        600
+      ]
+    },
+    {
+      "id": 48,
+      "position": [
+        2610,
+        420
+      ]
+    },
+    {
+      "id": 49,
+      "position": [
+        3010,
+        280
       ]
     }
   ]

@@ -230,7 +230,7 @@ fn five_routes_are_playable_with_real_movement_jump_and_bark() {
 #[test]
 fn levels_validate_and_progress_roundtrips_without_touching_editor_saves() {
     let mut progress = Progress::default();
-    for i in 0..5 {
+    for i in 0..campaign::COUNT {
         let level = campaign::level(i).unwrap();
         level.validate().unwrap();
         let mut g = Game::new(&level, None);

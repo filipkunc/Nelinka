@@ -122,7 +122,7 @@ is not implemented.
 ## Underground exploration
 
 **Level → Burrow adventure** opens a playable underground example with a
-sloping entrance, solid ceilings, rock shelves, a checkpoint, two ducklings and
+sloping entrance, solid ceilings, rock shelves, two checkpoints, three ducklings, a key gate, a waterfall pool and
 an optional secret before the climb home. Press **Tab** to explore it.
 
 The terrain palette includes **Rock** and **Cave backdrop**. Rock uses the same
@@ -535,13 +535,15 @@ target/release/nelinka-wgpu --play --headless /tmp/nelinka-replay.png --frames 1
 ## Campaign and website releases
 
 Build with `bash scripts/build-web.sh`, serve `dist/`, then open `player.html`
-for the campaign or `index.html` for the workshop. The five Czech adventures
+for the campaign or `index.html` for the workshop. The six Czech adventures
 are documented in [levels/README.md](levels/README.md). All chapters are
 selectable; unfinished runs resume their checkpoints and rescued companions.
 Completed chapters replay from the start, preserving completion badges and
 best treat counts. Restart clears only the current run. Native campaign saves
-use `campaign-progress-v3.json`; browser campaign saves use `nelinka-campaign-v3`.
-The previous campaign saves remain intact; migration preserves the first two chapters and resets the three replacement routes.
+use `campaign-progress-v4.json`; browser campaign saves use `nelinka-campaign-v4`.
+The previous campaign saves remain intact. Version-3 progress preserves all five
+existing chapters and adds a fresh sixth chapter, **Pod zemí**. Older saves retain
+their existing migration rules.
 The authored editor document and undo history are never used by the campaign.
 
 After committing a release, run `python3 scripts/package-web.py`. It rebuilds

@@ -94,7 +94,12 @@ fn burrow_can_be_explored_and_completed_without_mutating_the_level() {
     for (x, y, jump) in [
         (1480., 720., false),
         (1780., 620., true),
-        (2100., 720., false),
+        (1750., 530., true),
+        (1810., 620., false),
+        (2100., 620., true),
+        (2160., 720., false),
+        (2450., 588.75, false),
+        (2610., 460., true),
         (3200., 320., false),
     ] {
         let mut reached = false;
@@ -111,7 +116,7 @@ fn burrow_can_be_explored_and_completed_without_mutating_the_level() {
                 Input {
                     direction: ((x - game.position.x) / 18.).clamp(-1., 1.),
                     jump: jump && tick % 120 < 90,
-                    ..Input::default()
+                    bark: tick % 2 == 0,
                 },
                 !jump && game.feet().y < y - 60.,
             );
@@ -124,7 +129,8 @@ fn burrow_can_be_explored_and_completed_without_mutating_the_level() {
         );
     }
     assert!(game.won);
-    assert_eq!(game.rescued(), (2, 2));
+    assert_eq!(game.rescued(), (3, 3));
+    assert!(game.has_key());
     assert!(
         game.objects
             .iter()

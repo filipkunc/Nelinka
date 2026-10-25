@@ -1,4 +1,4 @@
-# Five forest adventures
+# Six forest adventures
 
 The campaign follows the authored documents in this order:
 
@@ -9,16 +9,18 @@ The campaign follows the authored documents in this order:
 | Skoky | `skoky.json` | One duckling |
 | Začátek | `zacatek.json` | Three ducklings; return home to the left |
 | Poslední výprava | `posledni.json` | Three ducklings |
+| Pod zemí | `burrow.json` | Three ducklings; find the key and cross the underground pool |
 
-`campaign.json` controls presentation and order. All five documents are validated
+`campaign.json` controls presentation and order. All six documents are validated
 by the headless campaign tests. The authored geometry and stable object IDs are
-retained unchanged.
+retained; the burrow expands the former workshop example.
 
-Campaign progress is version 3. Valid version-2 saves preserve progress for
+Campaign progress is version 4. Valid version-3 saves preserve all five existing
+chapters and start the burrow fresh. Valid version-2 saves preserve progress for
 `uvod` and `voda`, while the three replacement chapters start fresh. Version-1
 saves validate against their original documents and migrate to fresh progress.
-Browser storage uses `nelinka-campaign-v3`; native storage uses
-`campaign-progress-v3.json`. Loading falls back to earlier saves, which remain
+Browser storage uses `nelinka-campaign-v4`; native storage uses
+`campaign-progress-v4.json`. Loading falls back to earlier saves, which remain
 intact. Workshop storage is separate.
 
 ## Archived routes
@@ -34,13 +36,15 @@ The original five routes were recreated from
 `4f50ce135bb2123d7bd65d24a76ebad19e0b72e6`, without a sibling checkout
 dependency. The original puppy art and provenance remain unchanged.
 
-## Burrow adventure (workshop example)
+## Burrow adventure / Pod zemí
 
 Open **Level → Burrow adventure** in the workshop, or open `burrow.json` from
-this folder. Follow the descending soil ramp beneath the meadow, rescue two
-ducklings, jump onto the rock shelves for an optional secret, and climb back to
-home. The checkpoint is at the bottom of the entrance. This standalone example
-does not change campaign progression.
+this folder, or select **Pod zemí** in the campaign. Descend beneath the meadow,
+calm the frog with E, and climb the two tiers of rock shelves for the key and an
+optional secret. Cross the waterfall pool using the shelves or moving log, rescue
+the second duckling above the far bank, and unlock the gate. A third duckling
+waits on a ledge along the climb home. Checkpoints before the cave challenges
+and beside the gate keep retries short. Czech signs and treats guide the route.
 
 Rock is solid by default; use its three terrain handles for sloping floors,
 walls and ceilings. **Cave backdrop** is a resizable, non-colliding rear wall

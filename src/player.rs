@@ -23,7 +23,10 @@ fn key_down(key: KeyCode) -> bool {
 fn load() -> Progress {
     #[cfg(target_arch = "wasm32")]
     {
-        let mut text = crate::web::load("nelinka-campaign-v3");
+        let mut text = crate::web::load("nelinka-campaign-v4");
+        if text.is_empty() {
+            text = crate::web::load("nelinka-campaign-v3");
+        }
         if text.is_empty() {
             text = crate::web::load("nelinka-campaign-v2");
         }
@@ -37,7 +40,8 @@ fn load() -> Progress {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::fs::read_to_string("campaign-progress-v3.json")
+        std::fs::read_to_string("campaign-progress-v4.json")
+            .or_else(|_| std::fs::read_to_string("campaign-progress-v3.json"))
             .or_else(|_| std::fs::read_to_string("campaign-progress-v2.json"))
             .or_else(|_| std::fs::read_to_string("campaign-progress.json"))
             .ok()
@@ -48,12 +52,12 @@ fn load() -> Progress {
 fn save(progress: &Progress) {
     let json = serde_json::to_string(progress).expect("Serializable progress");
     #[cfg(target_arch = "wasm32")]
-    if !crate::web::save("nelinka-campaign-v3", &json) {
+    if !crate::web::save("nelinka-campaign-v4", &json) {
         crate::web::storage_error();
     }
     #[cfg(not(target_arch = "wasm32"))]
-    if let Err(error) = std::fs::write("campaign-progress-v3.json.tmp", json)
-        .and_then(|_| std::fs::rename("campaign-progress-v3.json.tmp", "campaign-progress-v3.json"))
+    if let Err(error) = std::fs::write("campaign-progress-v4.json.tmp", json)
+        .and_then(|_| std::fs::rename("campaign-progress-v4.json.tmp", "campaign-progress-v4.json"))
     {
         eprintln!("Could not save campaign: {error}");
     }
@@ -131,7 +135,7 @@ impl Player {
                 self.start(self.index + 1, true)
             }
             5 if self.mode == "playing" => self.mode = "paused",
-            10..=14 => {
+            n if n >= 10 && (n - 10) < campaign::COUNT as i32 => {
                 let index = (action - 10) as usize;
                 self.start(index, !self.progress.completed[index]);
             }
@@ -273,7 +277,13 @@ impl Player {
             screen_height() - 60.,
             Color::new(0.08, 0.15, 0.13, 0.9),
         );
-        label("NELINKA — pět lesních dobrodružství", 40., 110., 30., PAPER);
+        label(
+            "NELINKA — šest lesních dobrodružství",
+            40.,
+            110.,
+            30.,
+            PAPER,
+        );
         for (i, chapter) in campaign::chapters().iter().enumerate() {
             if button(
                 &chapter.title,
@@ -289,7 +299,7 @@ impl Player {
         label(
             "Šipky / A D: pohyb · mezerník: skok · E: štěknout",
             40.,
-            450.,
+            490.,
             20.,
             PAPER,
         );
