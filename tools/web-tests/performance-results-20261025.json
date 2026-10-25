@@ -1,0 +1,835 @@
+{
+  "date": "2026-10-25",
+  "baseline_commit": "e5d75b0121dce665ce135428f5fc56e36cf9f42b",
+  "baseline_wasm_sha256": "029a2f3571d1c6f606e3621874abc7de1c332d76ad46396a8a35ae3be1751c8e",
+  "baseline_copy": "/tmp/nelinka-performance-baseline",
+  "scope": "Game renderer only; egui retains its own submission. No artwork, shader, authored document, schema, collision or simulation changes.",
+  "stages": {
+    "baseline": {
+      "complete_frames": 46,
+      "per_updated_light_count": {
+        "2": {
+          "submits": 5.0,
+          "passes": 8.0,
+          "draws": 196.0,
+          "writes": 12.0,
+          "writeBytes": 108966.58823529411,
+          "bufferCreates": 6.0,
+          "viewCreates": 5.0,
+          "bindCreates": 0.0
+        },
+        "3": {
+          "submits": 7.0,
+          "passes": 10.0,
+          "draws": 198.0,
+          "writes": 16.0,
+          "writeBytes": 112216.27586206897,
+          "bufferCreates": 6.0,
+          "viewCreates": 7.0,
+          "bindCreates": 0.0
+        }
+      },
+      "scene_calls_per_frame": {
+        "passes": 4.0,
+        "draws": 192.0,
+        "instances": 1258.5217391304348,
+        "pipelineSets": 192.0,
+        "redundantPipelineSets": 188.0,
+        "textureSets": 192.0,
+        "redundantTextureSets": 55.0,
+        "geometrySets": 192.0,
+        "redundantGeometrySets": 105.0,
+        "indexSets": 192.0,
+        "redundantIndexSets": 105.0
+      },
+      "scene_batch_breaks_per_frame": {
+        "texture": 105.0,
+        "texture+geometry": 28.0,
+        "geometry": 55.0
+      },
+      "raw_capture": "captures/web-performance-optimization-20261025/baseline-expanded.json"
+    },
+    "submission_and_state": {
+      "complete_frames": 47,
+      "per_updated_light_count": {
+        "2": {
+          "submits": 1.0,
+          "passes": 8.0,
+          "draws": 196.0,
+          "writes": 2.0,
+          "writeBytes": 110286.22222222222
+        },
+        "3": {
+          "submits": 1.0,
+          "passes": 10.0,
+          "draws": 198.0,
+          "writes": 2.0,
+          "writeBytes": 114032.55172413793
+        }
+      },
+      "scene_calls_per_frame": {
+        "passes": 4.0,
+        "draws": 192.0,
+        "instances": 1258.5531914893618,
+        "pipelineSets": 4.0,
+        "redundantPipelineSets": 0.0,
+        "textureSets": 137.0,
+        "redundantTextureSets": 0.0,
+        "geometrySets": 87.0,
+        "redundantGeometrySets": 0.0
+      },
+      "scene_batch_breaks_per_frame": {
+        "texture": 105.0,
+        "texture+geometry": 28.0,
+        "geometry": 55.0
+      },
+      "raw_capture": "captures/web-performance-optimization-20261025/submission-state.json"
+    },
+    "all_three_priorities": {
+      "complete_frames": 47,
+      "per_updated_light_count": {
+        "2": {
+          "submits": 1.0,
+          "passes": 8.0,
+          "draws": 86.0,
+          "writes": 4.0,
+          "writeBytes": 121712.0,
+          "bufferCreates": 0.0,
+          "viewCreates": 0.0,
+          "bindCreates": 0.0
+        },
+        "3": {
+          "submits": 1.0,
+          "passes": 10.0,
+          "draws": 88.0,
+          "writes": 4.0,
+          "writeBytes": 125332.44444444444,
+          "bufferCreates": 0.0,
+          "viewCreates": 0.0,
+          "bindCreates": 0.0
+        }
+      },
+      "scene_calls_per_frame": {
+        "passes": 4.0,
+        "draws": 82.0,
+        "instances": 1237.7659574468084,
+        "pipelineSets": 4.0,
+        "redundantPipelineSets": 0.0,
+        "textureSets": 48.0,
+        "redundantTextureSets": 0.0,
+        "geometrySets": 66.0,
+        "redundantGeometrySets": 0.0,
+        "indexSets": 66.0,
+        "redundantIndexSets": 0.0
+      },
+      "scene_batch_breaks_per_frame": {
+        "texture": 16.0,
+        "texture+geometry": 28.0,
+        "geometry": 34.0
+      },
+      "raw_capture": "captures/web-performance-optimization-20261025/after-expanded.json"
+    }
+  },
+  "timing_method": {
+    "interpretation": "Whole-frame software-renderer cadence, including pacing and browser work. Not GPU execution time or a hardware speedup claim.",
+    "browser": "148.0.7778.96",
+    "adapters": {
+      "SwiftShader WebGPU": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "SwiftShader WebGL": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "viewport": [
+      1440,
+      944
+    ],
+    "physical_canvas": [
+      1440,
+      900
+    ],
+    "dpr": 1,
+    "warmup_frames": 30,
+    "samples_per_run": 120,
+    "repeats": 2,
+    "order": "before/after on repeat 0, after/before on repeat 1; all other test/build workloads idle",
+    "scene": "levels/burrow.json; spawn [1550,720]; frogs removed; lamps removed only in unlit mode; static editor or alternating six-frame left/right playtest movement",
+    "command": "NELINKA_BASELINE_URL=http://127.0.0.1:8794 NELINKA_URL=http://127.0.0.1:8795 NELINKA_REPEATS=2 NELINKA_SAMPLES=120 NELINKA_RAW_SAMPLES=1 node tools/web-tests/lighting-cost.cjs [--webgpu]",
+    "raw_files": [
+      "captures/web-performance-optimization-20261025/timing-webgpu.jsonl",
+      "captures/web-performance-optimization-20261025/timing-webgl.jsonl"
+    ],
+    "sample_definition": "Successive requestAnimationFrame observations with an advanced application frame counter; elapsed time divided by the observed frame delta, as in lighting-cost.cjs."
+  },
+  "pooled_timing_ms": [
+    {
+      "backend": "SwiftShader WebGPU",
+      "mode": "unlit",
+      "before": {
+        "samples": 240,
+        "mean_ms": 34.44333333333334,
+        "p95_ms": 50
+      },
+      "after": {
+        "samples": 240,
+        "mean_ms": 34.374166666666675,
+        "p95_ms": 50
+      }
+    },
+    {
+      "backend": "SwiftShader WebGPU",
+      "mode": "static",
+      "before": {
+        "samples": 240,
+        "mean_ms": 47.845,
+        "p95_ms": 50.100000000000364
+      },
+      "after": {
+        "samples": 240,
+        "mean_ms": 47.49791666666667,
+        "p95_ms": 50.100000000000364
+      }
+    },
+    {
+      "backend": "SwiftShader WebGPU",
+      "mode": "moving",
+      "before": {
+        "samples": 240,
+        "mean_ms": 50.76166666666666,
+        "p95_ms": 66.60000000000036
+      },
+      "after": {
+        "samples": 240,
+        "mean_ms": 51.38666666666666,
+        "p95_ms": 66.69999999999982
+      }
+    },
+    {
+      "backend": "SwiftShader WebGL",
+      "mode": "unlit",
+      "before": {
+        "samples": 240,
+        "mean_ms": 40.48458333333333,
+        "p95_ms": 50.09999999999991
+      },
+      "after": {
+        "samples": 240,
+        "mean_ms": 40.345416666666665,
+        "p95_ms": 50.099999999999454
+      }
+    },
+    {
+      "backend": "SwiftShader WebGL",
+      "mode": "static",
+      "before": {
+        "samples": 240,
+        "mean_ms": 52.98416666666667,
+        "p95_ms": 66.69999999999982
+      },
+      "after": {
+        "samples": 240,
+        "mean_ms": 53.12291666666667,
+        "p95_ms": 66.69999999999982
+      }
+    },
+    {
+      "backend": "SwiftShader WebGL",
+      "mode": "moving",
+      "before": {
+        "samples": 240,
+        "mean_ms": 53.886250000000004,
+        "p95_ms": 83.29999999999973
+      },
+      "after": {
+        "samples": 240,
+        "mean_ms": 56.10916666666667,
+        "p95_ms": 66.70000000000027
+      }
+    }
+  ],
+  "timing_runs": [
+    {
+      "build": "before",
+      "repeat": 0,
+      "mode": "unlit",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 34.305,
+      "median": 33.30000000000018,
+      "p95": 50,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 0,
+      "mode": "static",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 48.19166666666667,
+      "median": 50,
+      "p95": 50.100000000000364,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 0,
+      "mode": "moving",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 50.970000000000006,
+      "median": 50,
+      "p95": 66.59999999999991,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 0,
+      "mode": "unlit",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 34.30416666666667,
+      "median": 33.30000000000018,
+      "p95": 50,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 0,
+      "mode": "static",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 47.220000000000006,
+      "median": 50,
+      "p95": 50.100000000000364,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 0,
+      "mode": "moving",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 50.97,
+      "median": 50,
+      "p95": 66.69999999999982,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "mode": "unlit",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 34.444166666666675,
+      "median": 33.30000000000018,
+      "p95": 50,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "mode": "static",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 47.77583333333334,
+      "median": 50,
+      "p95": 50.100000000000364,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "mode": "moving",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 51.80333333333333,
+      "median": 50,
+      "p95": 66.69999999999982,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 1,
+      "mode": "unlit",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 34.58166666666667,
+      "median": 33.30000000000018,
+      "p95": 50,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 1,
+      "mode": "static",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 47.498333333333335,
+      "median": 50,
+      "p95": 50.100000000000364,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 1,
+      "mode": "moving",
+      "backend": "SwiftShader WebGPU",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 50.55333333333332,
+      "median": 50,
+      "p95": 66.60000000000036,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 0,
+      "mode": "unlit",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 39.998333333333335,
+      "median": 33.40000000000009,
+      "p95": 50.09999999999991,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 0,
+      "mode": "static",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 52.77583333333334,
+      "median": 50,
+      "p95": 66.69999999999982,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 0,
+      "mode": "moving",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 54.16416666666667,
+      "median": 50,
+      "p95": 66.80000000000018,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 0,
+      "mode": "unlit",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 40.27583333333334,
+      "median": 33.40000000000009,
+      "p95": 50,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 0,
+      "mode": "static",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 52.915000000000006,
+      "median": 50,
+      "p95": 66.69999999999982,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 0,
+      "mode": "moving",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 56.10916666666667,
+      "median": 50.00000000000023,
+      "p95": 66.70000000000027,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "mode": "unlit",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 40.415,
+      "median": 33.40000000000009,
+      "p95": 50.09999999999991,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "mode": "static",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 53.33083333333334,
+      "median": 50,
+      "p95": 66.69999999999982,
+      "sampleCount": 120
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "mode": "moving",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 56.10916666666667,
+      "median": 50,
+      "p95": 66.70000000000027,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 1,
+      "mode": "unlit",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 40.97083333333333,
+      "median": 33.400000000000546,
+      "p95": 50.09999999999991,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 1,
+      "mode": "static",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 53.1925,
+      "median": 50,
+      "p95": 66.69999999999982,
+      "sampleCount": 120
+    },
+    {
+      "build": "before",
+      "repeat": 1,
+      "mode": "moving",
+      "backend": "SwiftShader WebGL",
+      "browser": "148.0.7778.96",
+      "dpr": 1,
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1440,
+        900
+      ],
+      "mean": 53.608333333333334,
+      "median": 50,
+      "p95": 83.30000000000018,
+      "sampleCount": 120
+    }
+  ],
+  "visual_comparisons": [
+    {
+      "name": "burrow",
+      "backend": "WebGPU",
+      "dpr": 1,
+      "mean": 0,
+      "max": 0,
+      "over2": 0
+    },
+    {
+      "name": "water",
+      "backend": "WebGPU",
+      "dpr": 1,
+      "mean": 0,
+      "max": 0,
+      "over2": 0
+    },
+    {
+      "name": "burrow",
+      "backend": "WebGL",
+      "dpr": 1,
+      "mean": 0,
+      "max": 0,
+      "over2": 0
+    },
+    {
+      "name": "water",
+      "backend": "WebGL",
+      "dpr": 1,
+      "mean": 0,
+      "max": 0,
+      "over2": 0
+    },
+    {
+      "name": "burrow",
+      "backend": "WebGL",
+      "dpr": 2,
+      "mean": 9.195503766478343e-08,
+      "max": 1,
+      "over2": 0
+    },
+    {
+      "name": "water",
+      "backend": "WebGL",
+      "dpr": 2,
+      "mean": 4.597751883239171e-08,
+      "max": 1,
+      "over2": 0
+    },
+    {
+      "name": "burrow",
+      "backend": "WebGPU",
+      "dpr": 2,
+      "mean": 9.195503766478343e-08,
+      "max": 1,
+      "over2": 0
+    },
+    {
+      "name": "water",
+      "backend": "WebGPU",
+      "dpr": 2,
+      "mean": 4.597751883239171e-08,
+      "max": 1,
+      "over2": 0
+    }
+  ],
+  "validation": {
+    "cargo_fmt": "passed",
+    "cargo_clippy_all_targets_all_features_warnings_denied": "passed",
+    "cargo_test_no_default_features": {
+      "passed": 105,
+      "failed": 0
+    },
+    "cargo_test_all_features": {
+      "passed": 112,
+      "failed": 0,
+      "ignored": 1
+    },
+    "explicit_native_staging_readback": "passed on llvmpipe Vulkan; three frames, upload-buffer growth, distinct viewports and instances, sample-before-retirement, no premature ID reuse",
+    "release_web_build": "passed; wasm-bindgen 0.2.129 matches Cargo.lock",
+    "lighting": {
+      "WebGL_DPR_1": "passed",
+      "WebGL_DPR_2": "passed",
+      "WebGPU_DPR_1": "passed",
+      "WebGPU_DPR_2": "passed",
+      "largest_motion_steps": [
+        4.67,
+        4.63
+      ],
+      "unchanged_motion_threshold": 8
+    },
+    "browser_scripts_passed": [
+      "wgpu.cjs",
+      "smoke.cjs",
+      "effects.cjs",
+      "underground.cjs",
+      "palette.cjs",
+      "layers-sleep.cjs",
+      "render-batching.cjs (both backends and DPR 1/2)",
+      "command-audit.cjs --check"
+    ],
+    "coverage": "multiple distinct lights, overlapping shadow union, second-light fill, motion stability, static cache reuse, pan/zoom/resize, light removal/re-addition, water/waterfall snapshots, palette thumbnails, transparent painter order, editor undo and authored playtest isolation"
+  },
+  "remaining_costs": [
+    "Scene still has 16 texture-only, 34 geometry-only and 28 combined batch breaks per frame. Shared instanced triangles/quads/ellipses/deformation grids and separate authored artwork sheets retain their ordered boundaries.",
+    "512x512 shadow masks, 256x256 nine-tap resolves, ordered full-resolution water copies, blending/fill and egui work are unchanged.",
+    "Streaming irregular geometry adds two buffer writes and about 11 KiB per frame; aligned uniforms add padding. Measured buffer-write bytes rise from about 106/110 KiB to 119/122 KiB at two/three light updates. Baseline mapped geometry initialization is not included in writeBuffer bytes.",
+    "Comparable hardware timings remain needed: same adapter, physical canvas, scene/camera/movement and browser settings. No asynchronous GPU timestamps were collected."
+  ],
+  "deployment": "Not requested and not performed",
+  "timing_conclusion": "No moving-scene mean cadence speedup on SwiftShader: WebGPU 50.76 to 51.39 ms; WebGL 53.89 to 56.11 ms. WebGL pooled p95 improved from 83.30 to 66.70 ms. These short software-rendered runs do not establish hardware performance.",
+  "measured_optimized_wasm_sha256": "ac59847aa1cd74ae6d5fb5d41797c78728758fd70277decc1362a35214341945",
+  "final_release_wasm_sha256": "d26aed94b90fd1f4d107edce8278c3f8deada3a748ea061f31b9b5be10563391",
+  "final_rebuild_note": "Final rebuild followed source documentation comments and moving GPU tests into their own module; renderer logic is unchanged from timing runs. Final command audit and frozen-time WebGPU comparison are rechecked against this artifact.",
+  "final_artifact_recheck": {
+    "complete_frames": 45,
+    "scene_calls_per_frame": {
+      "draws": 82.0,
+      "pipelineSets": 4.0,
+      "textureSets": 48.0,
+      "geometrySets": 66.0,
+      "indexSets": 66.0
+    },
+    "command_audit": "captures/web-performance-optimization-20261025/after-final.json",
+    "visual_comparison": "captures/web-performance-optimization-20261025/visual-webgpu-1-final.log"
+  }
+}

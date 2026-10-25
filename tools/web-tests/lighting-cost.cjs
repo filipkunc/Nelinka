@@ -33,9 +33,19 @@ const path = require('node:path');
           await page.addInitScript(({level,webgpu})=>{
             localStorage.setItem('nelinka-workshop-level-v2',JSON.stringify(level));
             window.probeWebGPU=false;
+            window.probeAdapter=null;
+            const getContext=HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext=function(...args){
+              const context=getContext.apply(this,args);
+              if(context && args[0]==='webgl2') {
+                const info=context.getExtension('WEBGL_debug_renderer_info');
+                window.probeAdapter=info?context.getParameter(info.UNMASKED_RENDERER_WEBGL):context.getParameter(context.RENDERER);
+              }
+              return context;
+            };
             if(webgpu && typeof GPUAdapter!=='undefined') {
               const request=GPUAdapter.prototype.requestDevice;
-              GPUAdapter.prototype.requestDevice=async function(...args){const d=await request.apply(this,args);window.probeWebGPU=true;return d;};
+              GPUAdapter.prototype.requestDevice=async function(...args){const d=await request.apply(this,args);window.probeWebGPU=true;window.probeAdapter={vendor:this.info.vendor,architecture:this.info.architecture,description:this.info.description};return d;};
             }
           },{level,webgpu});
           await page.goto(url);
@@ -45,7 +55,7 @@ const path = require('node:path');
           await page.locator('canvas').focus();
           // Static mode exercises the unchanged world-space cache in the editor.
           if(mode!=='static') await page.keyboard.press('Tab');
-          const result=await page.evaluate(({mode,count})=>new Promise((resolve,reject)=>{
+          const result=await page.evaluate(({mode,count,raw})=>new Promise((resolve,reject)=>{
             const canvas=document.querySelector('canvas'), times=[];
             const timeout=setTimeout(()=>reject(new Error('Frame probe timed out')),120000);
             let frame=Number(canvas.dataset.frame),last=performance.now(),seen=0,held=null;
@@ -63,15 +73,17 @@ const path = require('node:path');
                   clearTimeout(timeout);
                   if(held)key(held,'keyup');
                   const sorted=[...times].sort((a,b)=>a-b);
-                  resolve({mean:times.reduce((a,b)=>a+b)/times.length,median:sorted[Math.floor(sorted.length/2)],p95:sorted[Math.ceil(sorted.length*.95)-1]});return;
+                  resolve({mean:times.reduce((a,b)=>a+b)/times.length,median:sorted[Math.floor(sorted.length/2)],p95:sorted[Math.ceil(sorted.length*.95)-1],sampleCount:times.length,...(raw?{samples:times}:{})});return;
                 }
               }
               requestAnimationFrame(sample);
             }
             requestAnimationFrame(sample);
-          }),{mode,count:Number(process.env.NELINKA_SAMPLES || 120)});
+          }),{mode,count:Number(process.env.NELINKA_SAMPLES || 120),raw:process.env.NELINKA_RAW_SAMPLES==='1'});
           assert.deepEqual(errors,[]);
-          console.log(JSON.stringify({build,repeat,mode,backend:webgpu?'SwiftShader WebGPU':'SwiftShader WebGL',dpr,...result}));
+          const metadata=await page.evaluate(()=>({adapter:window.probeAdapter,canvas:[document.querySelector('canvas').width,document.querySelector('canvas').height]}));
+          assert.ok(metadata.adapter,'Record the actual rendering adapter');
+          console.log(JSON.stringify({build,repeat,mode,backend:webgpu?'SwiftShader WebGPU':'SwiftShader WebGL',browser:browser.version(),dpr,...metadata,...result}));
           await page.close();
         }
       }

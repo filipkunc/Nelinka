@@ -284,6 +284,14 @@ bash scripts/build-web.sh
 python3 -m http.server 8080 --directory dist
 ```
 
+In VS Code, select **Nelinka: WebGPU (Release, Chrome)** and press **F5**.
+The launch task builds release WASM, waits for a local server on port 8080, then
+opens Chrome with WebGPU enabled. The build needs `wasm-bindgen` 0.2.129 on VS
+Code's `PATH`, or `WASM_BINDGEN` set to that executable. The server remains
+available between launches; stop it with **Tasks: Terminate Task → Nelinka:
+Serve web**. Press **F10** in the game to check the actual backend and adapter.
+The Linux arguments follow the [WebGPU implementation guidance](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status).
+
 Open `http://localhost:8080`. The same Rust editor and simulation run in WebAssembly.
 The generated wasm-bindgen loader and all paths are relative, so the output can later be served
 at `/nelinka/`. There is no backend, CDN or cross-origin isolation requirement.
@@ -466,14 +474,98 @@ use instancing; transparent draws retain painter's order. Terrain and branch
 commands rebuild when the authored snapshot changes. Uniform-color triangles
 (including textured cave relief) share one unit mesh, with positions and UVs
 in per-instance attributes. Camera motion therefore does not fill the geometry
-cache with copies of those triangles or trigger bulk eviction stalls. GPU geometry is cached;
-quads, ellipses and deforming sprites share meshes. Instance transforms, foliage
-sway, puppy landing bend and object deformation execute in WGSL. Stream buffers,
-native staging uploads, water uniforms and scene snapshots are reused. Water copies the
-already-rendered scene at its authored position in the command stream, preserving
-overlapping pool and waterfall behavior. UI thumbnails stay on the GPU. Browser
-uploads use the browser-managed queue; the native backend recycles mapped staging
-buffers.
+cache with copies of those triangles or trigger bulk eviction stalls. Quads,
+ellipses and deforming sprites also share meshes. Other meshes use reusable
+vertex/index streams; adjacent meshes with the same texture and instance
+parameters draw together. Glyphs share append-only atlas pages with replicated
+edge gutters, keeping linear filtering and existing artwork intact. Instance
+transforms, foliage sway, puppy landing bend and object deformation execute in
+WGSL.
+
+Light masks/resolves, palette thumbnails and the scene queue into one game
+submission per frame, before egui's own submission. Viewports and ripple
+parameters occupy separate device-aligned ranges in one uniform buffer; all
+instances use distinct ranges in a frame-wide stream. Each nonempty stream is
+uploaded once. Browser uploads use `Queue::write_buffer`; native uploads reuse a
+`StagingBelt`. Pipeline, texture and geometry bindings change only as needed
+within each pass. Views, samplers, bind groups and buffer capacities are reused.
+Queued targets are retired only after submission, including old-size water
+snapshots. Water still copies the already-rendered scene at each authored
+position, preserving overlapping pools and waterfalls. UI thumbnails stay on the
+GPU.
+
+`tools/web-tests/command-audit.cjs` records WebGPU submissions, writes, draws,
+bindings (including buffer ranges) and batch breaks in the fixed moving burrow
+scene. `NELINKA_URL` selects the build; `NELINKA_AUDIT_OUTPUT` selects the JSON
+output. `tools/web-tests/render-batching.cjs` checks actual uniform ranges,
+thumbnail lifetimes, multiple lights and ordered water snapshots. Supply
+`NELINKA_BASELINE_URL` for frozen-time before/after pixel comparison; `--webgl`
+and `NELINKA_DPR=2` exercise fallback and physical resolution. The optional
+native readback regression is:
+
+```sh
+cargo test --bin nelinka native_staging -- --ignored --nocapture
+```
+
+For matched whole-frame software-renderer cadence, use
+`tools/web-tests/lighting-cost.cjs` with `NELINKA_BASELINE_URL`, `NELINKA_URL`,
+`NELINKA_REPEATS=2` and optionally `--webgpu`. `NELINKA_RAW_SAMPLES=1` includes
+samples for pooled mean/p95 analysis. Output records the adapter, browser and
+physical canvas size. These timings include pacing and browser work; they are
+not GPU execution time or evidence of a hardware speedup.
+
+The 2026-10-25 burrow audit measured the following complete-frame calls at a
+1440×944 browser viewport, DPR 1 (egui excluded):
+
+| Work | Baseline | Upload/state changes | With glyph/mesh batching |
+| --- | ---: | ---: | ---: |
+| Game queue submissions, 2 / 3 updated lights | 5 / 7 | 1 / 1 | 1 / 1 |
+| Buffer writes, 2 / 3 updated lights | 12 / 16 | 2 / 2 | 4 / 4 |
+| Scene draws | 192 | 192 | 82 |
+| Scene pipeline bindings | 192 | 4 | 4 |
+| Scene texture bindings | 192 | 137 | 48 |
+| Scene geometry vertex bindings | 192 | 87 | 66 |
+
+Final scene index bindings also fell from 192 to 66. Redundant pipeline,
+texture, vertex and index bindings are zero. Lighting still adds two draws per
+updated light; total passes remain 8 / 10. The final frame has no geometry buffer
+or texture-view creation, versus 6 buffers and 5 / 7 views in the baseline.
+The geometry streams add roughly 11 KiB of uploads per frame, and uniform
+alignment adds padding: measured buffer-write volume is about 119 / 122 KiB,
+versus 106 / 110 KiB. These write totals exclude mapped geometry initialization,
+texture uploads and egui.
+
+Texture-only scene breaks fell from 105 to 16; geometry-only breaks fell from 55
+to 34. The 28 breaks changing both remain: different authored texture sheets,
+shared triangles/quads/ellipses and deformation grids still require compatible
+bindings while retaining transparent order. Shadow mask resolution, nine-tap
+light resolve, water copies and shaded pixel work are unchanged. Fewer API calls
+are not a hardware frame-rate claim. The measured environment, timing samples,
+visual comparisons and validation results are recorded in
+[the optimization results](tools/web-tests/performance-results-20261025.json).
+
+Matched SwiftShader cadence (Chromium 148.0.7778.96, physical canvas 1440×900,
+DPR 1; two runs of 120 samples, 30 warm-up frames, reversed build order on the
+second run; values below pool 240 samples per build/scene):
+
+| Software backend / scene | Before mean / p95 (ms) | After mean / p95 (ms) |
+| --- | ---: | ---: |
+| WebGPU, unlit | 34.44 / 50.00 | 34.37 / 50.00 |
+| WebGPU, static lights | 47.84 / 50.10 | 47.50 / 50.10 |
+| WebGPU, moving | 50.76 / 66.60 | 51.39 / 66.70 |
+| WebGL, unlit | 40.48 / 50.10 | 40.35 / 50.10 |
+| WebGL, static lights | 52.98 / 66.70 | 53.12 / 66.70 |
+| WebGL, moving | 53.89 / 83.30 | 56.11 / 66.70 |
+
+The moving-scene means did not improve in these software-rendered runs. Hardware
+measurements remain necessary; no GPU duration was inferred by subtracting host
+CPU time. Frozen-time burrow and two-light water images are identical at DPR 1
+on both backends. At DPR 2, only one or two color-channel values differ by one
+out of 255. Existing shadow tests keep their original thresholds (largest motion
+step 4.67 at DPR 1, 4.63 at DPR 2; limit 8). Formatting, clippy with warnings
+denied, 105 core tests, 112 all-feature tests, the explicit native staging
+readback test, release web build, editor smoke, water, underground, palette,
+painter-order and all four lighting backend/density combinations passed.
 
 For measurements in VS Code, select **Nelinka: Performance (Release, VSync)**
 or **Nelinka: Performance (Release, Uncapped)** and use **Run Without Debugging**

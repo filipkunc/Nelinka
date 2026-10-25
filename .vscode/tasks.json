@@ -1,0 +1,62 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Nelinka: Build web (Release)",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "${workspaceFolder}/scripts/build-web.sh"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Nelinka: Serve web",
+            "type": "process",
+            "command": "python3",
+            "args": [
+                "-u",
+                "-c",
+                "import runpy; print('Starting Nelinka web server', flush=True); runpy.run_module('http.server', run_name='__main__')",
+                "8080",
+                "--bind",
+                "127.0.0.1",
+                "--directory",
+                "${workspaceFolder}/dist"
+            ],
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "nelinka-web-server",
+                "pattern": {
+                    "regexp": "^(.+):(\\d+):(\\d+): (error|warning): (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "severity": 4,
+                    "message": 5
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^Starting Nelinka web server$",
+                    "endsPattern": "^Serving HTTP on 127\\.0\\.0\\.1 port 8080 "
+                }
+            },
+            "presentation": {
+                "reveal": "silent",
+                "panel": "dedicated"
+            }
+        },
+        {
+            "label": "Nelinka: Prepare web",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "Nelinka: Build web (Release)",
+                "Nelinka: Serve web"
+            ],
+            "problemMatcher": []
+        }
+    ]
+}

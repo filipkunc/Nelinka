@@ -1,5 +1,6 @@
 //! High-level drawing records ordered commands; wgpu owns submission and resources.
 pub mod audio;
+mod batching;
 pub mod gpu;
 use eframe::egui;
 pub use glam::{Vec2, vec2};
@@ -168,17 +169,25 @@ pub struct Mesh {
 }
 #[derive(Clone)]
 pub struct Geometry {
+    /// Reusable unit geometry uses instancing; arbitrary meshes stream in order.
+    pub shared: bool,
     pub key: u64,
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u16>,
 }
 impl Geometry {
+    fn mesh(vertices: Vec<Vertex>, indices: Vec<u16>) -> Arc<Self> {
+        let mut geometry = Self::new(vertices, indices);
+        Arc::get_mut(&mut geometry).unwrap().shared = false;
+        geometry
+    }
     fn new(vertices: Vec<Vertex>, indices: Vec<u16>) -> Arc<Self> {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         bytemuck::cast_slice::<Vertex, u8>(&vertices).hash(&mut h);
         indices.hash(&mut h);
         Arc::new(Self {
+            shared: true,
             key: h.finish(),
             vertices,
             indices,
@@ -282,7 +291,7 @@ pub struct State {
     pub quit: bool,
     pub input: egui::InputState,
     pub font: Option<fontdue::Font>,
-    pub glyphs: HashMap<(char, u16), (Texture2D, fontdue::Metrics)>,
+    pub glyphs: HashMap<(char, u16), (Texture2D, Rect, fontdue::Metrics)>,
 }
 thread_local! {static STATE:RefCell<Option<State>>=const{RefCell::new(None)};}
 pub fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -333,7 +342,8 @@ pub fn finish(target: &Texture2D) {
         s.gpu
             .as_mut()
             .unwrap()
-            .render(target, &s.commands, s.clear, s.scene_time)
+            .render(target, &s.commands, s.clear, s.scene_time);
+        s.gpu.as_mut().unwrap().finish_frame();
     });
 }
 pub fn clear_background(c: Color) {
@@ -399,10 +409,10 @@ fn mesh_command(mesh: &Mesh) -> Command {
             };
             QUAD.with(Clone::clone)
         } else {
-            Geometry::new(mesh.vertices.clone(), mesh.indices.clone())
+            Geometry::mesh(mesh.vertices.clone(), mesh.indices.clone())
         }
     } else {
-        Geometry::new(mesh.vertices.clone(), mesh.indices.clone())
+        Geometry::mesh(mesh.vertices.clone(), mesh.indices.clone())
     };
     Command {
         geometry,
@@ -578,18 +588,18 @@ pub fn draw_text_ex(text: &str, mut x: f32, y: f32, mut p: TextParams<'_>) {
     p.font_size = (p.font_size as f32 * density).ceil() as u16;
     p.font_scale /= density;
     for ch in text.chars() {
-        let (t, m) = with(|s| {
+        let (t, source, m) = with(|s| {
             s.glyphs
                 .entry((ch, p.font_size))
                 .or_insert_with(|| {
                     let (m, bits) = s.font.as_ref().unwrap().rasterize(ch, p.font_size as f32);
                     let data: Vec<u8> = bits.iter().flat_map(|a| [255, 255, 255, *a]).collect();
-                    let t = s.gpu.as_mut().unwrap().texture(
+                    let (t, source) = s.gpu.as_mut().unwrap().glyph_texture(
                         m.width.max(1) as u32,
                         m.height.max(1) as u32,
                         if data.is_empty() { &[0; 4] } else { &data },
                     );
-                    (t, m)
+                    (t, source, m)
                 })
                 .clone()
         });
@@ -600,7 +610,8 @@ pub fn draw_text_ex(text: &str, mut x: f32, y: f32, mut p: TextParams<'_>) {
                 y - (m.height as f32 + m.ymin as f32) * p.font_scale,
                 p.color,
                 DrawTextureParams {
-                    dest_size: Some(t.size * p.font_scale),
+                    dest_size: Some(source.size() * p.font_scale),
+                    source: Some(source),
                     ..Default::default()
                 },
             );

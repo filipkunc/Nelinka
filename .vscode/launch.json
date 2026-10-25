@@ -113,6 +113,25 @@
                 "--uncapped"
             ],
             "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Nelinka: WebGPU (Release, Chrome)",
+            "type": "chrome",
+            "request": "launch",
+            "url": "http://127.0.0.1:8080",
+            "webRoot": "${workspaceFolder}/dist",
+            "preLaunchTask": "Nelinka: Prepare web",
+            "runtimeArgs": [
+                "--enable-unsafe-webgpu"
+            ],
+            "linux": {
+                "runtimeArgs": [
+                    "--enable-unsafe-webgpu",
+                    "--ozone-platform=x11",
+                    "--use-angle=vulkan",
+                    "--enable-features=Vulkan,VulkanFromANGLE"
+                ]
+            }
         }
     ]
 }

@@ -1,9 +1,11 @@
 //! Ordered command submission with reusable upload buffers and explicit water snapshots.
+use super::batching::{GlyphShelf, MeshStream, batch_end, padded_rgba};
 use super::*;
 use wgpu::util::DeviceExt;
 pub struct GpuTexture {
     pub texture: wgpu::Texture,
     pub bind: wgpu::BindGroup,
+    view: wgpu::TextureView,
     pub egui: egui::TextureId,
 }
 #[derive(Clone, Copy, Default)]
@@ -25,15 +27,26 @@ pub struct Gpu {
     water_pipeline: wgpu::RenderPipeline,
     light_pipeline: wgpu::RenderPipeline,
     water_layout: wgpu::BindGroupLayout,
+    frame_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
     frame: wgpu::Buffer,
     frame_bind: wgpu::BindGroup,
     instances: wgpu::Buffer,
+    mesh_vertices: wgpu::Buffer,
+    mesh_indices: wgpu::Buffer,
+    mesh_stream: MeshStream,
+    glyph_pages: Vec<(Texture2D, GlyphShelf)>,
     capacity: usize,
     geometry: HashMap<u64, GpuGeometry>,
     frame_number: u64,
     snapshot: Option<Texture2D>,
     scratch: Vec<Instance>,
-    water_uniforms: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    water_bind: wgpu::BindGroup,
+    uniforms: UniformStream,
+    pending: Vec<QueuedRender>,
+    commands: Vec<Command>,
+    water_offsets: Vec<Option<u32>>,
+    retired: Vec<Texture2D>,
     free: Vec<usize>,
     uploads: wgpu::util::StagingBelt,
     light_updates: usize,
@@ -56,7 +69,7 @@ impl Gpu {
                 visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
+                    has_dynamic_offset: true,
                     min_binding_size: wgpu::BufferSize::new(16),
                 },
                 count: None,
@@ -90,7 +103,7 @@ impl Gpu {
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
+                    has_dynamic_offset: true,
                     min_binding_size: wgpu::BufferSize::new(128),
                 },
                 count: None,
@@ -117,22 +130,23 @@ impl Gpu {
             "Water reflection and refraction",
             Some(wgpu::BlendState::ALPHA_BLENDING),
         );
-        let frame = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Viewport"),
-            size: 16,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let frame_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &frame_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: frame.as_entire_binding(),
-            }],
+        let frame = uniform_buffer(device, 4096);
+        let frame_bind = uniform_bind(device, &frame_layout, &frame, 16);
+        let water_bind = uniform_bind(device, &water_layout, &frame, 128);
+        let uniforms = UniformStream::new(device.limits().min_uniform_buffer_offset_alignment);
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
         });
         let capacity = 4096;
-        let instances = buffer(device, capacity * 80, wgpu::BufferUsages::VERTEX);
+        let instances = buffer(
+            device,
+            capacity * std::mem::size_of::<Instance>(),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let mesh_vertices = buffer(device, 65536, wgpu::BufferUsages::VERTEX);
+        let mesh_indices = buffer(device, 16384, wgpu::BufferUsages::INDEX);
         let uploads = wgpu::util::StagingBelt::new(device.clone(), 1 << 20);
         let mut gpu = Self {
             state,
@@ -142,16 +156,27 @@ impl Gpu {
             water_pipeline,
             light_pipeline,
             water_layout,
+            frame_layout,
+            sampler,
             frame,
             frame_bind,
             instances,
+            mesh_vertices,
+            mesh_indices,
+            mesh_stream: MeshStream::default(),
+            glyph_pages: Vec::new(),
             capacity,
             geometry: HashMap::new(),
             frame_number: 0,
             stats: FrameStats::default(),
             snapshot: None,
             scratch: Vec::new(),
-            water_uniforms: Vec::new(),
+            water_bind,
+            uniforms,
+            pending: Vec::new(),
+            commands: Vec::new(),
+            water_offsets: Vec::new(),
+            retired: Vec::new(),
             free: Vec::new(),
             uploads,
             light_updates: 0,
@@ -162,15 +187,67 @@ impl Gpu {
         gpu
     }
     pub fn release(&mut self, t: Texture2D) {
-        let old = &mut self.textures[t.id];
-        self.state.renderer.write().free_texture(&old.egui);
-        old.texture.destroy();
-        self.free.push(t.id);
+        // A thumbnail, light, or old-size water snapshot can still be referenced
+        // by queued passes. Do not destroy it or recycle its ID before submission.
+        self.retired.push(t);
+    }
+    fn retire_textures(&mut self) {
+        for t in self.retired.drain(..) {
+            let old = &self.textures[t.id];
+            self.state.renderer.write().free_texture(&old.egui);
+            old.texture.destroy();
+            self.free.push(t.id);
+        }
     }
     pub fn texture(&mut self, w: u32, h: u32, data: &[u8]) -> Texture2D {
         let t = self.target(w, h);
         self.update_texture(&t, data);
         t
+    }
+    /// Glyphs account for most texture-only batch breaks. Keep authored artwork
+    /// untouched and pack only font rasterizations into append-only atlas pages.
+    pub fn glyph_texture(&mut self, w: u32, h: u32, data: &[u8]) -> (Texture2D, Rect) {
+        let size = 512.min(self.state.device.limits().max_texture_dimension_2d);
+        if w + 2 > size || h + 2 > size {
+            return (
+                self.texture(w, h, data),
+                Rect::new(0., 0., w as f32, h as f32),
+            );
+        }
+        let mut allocation = None;
+        for (texture, shelf) in &mut self.glyph_pages {
+            if let Some((x, y)) = shelf.allocate(w, h) {
+                allocation = Some((texture.clone(), x, y));
+                break;
+            }
+        }
+        let (texture, x, y) = allocation.unwrap_or_else(|| {
+            let texture = self.target(size, size);
+            let mut shelf = GlyphShelf::new(size);
+            let (x, y) = shelf.allocate(w, h).unwrap();
+            self.glyph_pages.push((texture.clone(), shelf));
+            (texture, x, y)
+        });
+        let mut destination = self.textures[texture.id].texture.as_image_copy();
+        destination.origin = wgpu::Origin3d { x, y, z: 0 };
+        self.state.queue.write_texture(
+            destination,
+            &padded_rgba(w, h, data),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some((w + 2) * 4),
+                rows_per_image: Some(h + 2),
+            },
+            wgpu::Extent3d {
+                width: w + 2,
+                height: h + 2,
+                depth_or_array_layers: 1,
+            },
+        );
+        (
+            texture,
+            Rect::new((x + 1) as f32, (y + 1) as f32, w as f32, h as f32),
+        )
     }
     pub fn update_texture(&self, texture: &Texture2D, data: &[u8]) {
         let gpu = &self.textures[texture.id].texture;
@@ -206,11 +283,6 @@ impl Gpu {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
-        let sampler = d.create_sampler(&wgpu::SamplerDescriptor {
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
         let bind = d.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Artwork"),
             layout: &self.layout,
@@ -221,7 +293,7 @@ impl Gpu {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
                 },
             ],
         });
@@ -232,6 +304,7 @@ impl Gpu {
                 .register_native_texture(d, &view, wgpu::FilterMode::Linear);
         let resource = GpuTexture {
             texture,
+            view,
             bind,
             egui,
         };
@@ -249,9 +322,17 @@ impl Gpu {
         }
     }
     pub fn begin_frame(&mut self) {
+        debug_assert!(self.pending.is_empty());
+        self.frame_number += 1;
         self.light_updates = 0;
         self.light_draws = 0;
         self.light_texels = 0;
+        self.geometry
+            .retain(|_, g| self.frame_number - g.last_frame < 120);
+        if self.geometry.len() > 8192 {
+            self.geometry
+                .retain(|_, g| g.last_frame + 1 >= self.frame_number);
+        }
     }
     pub fn resolve_light(
         &mut self,
@@ -260,41 +341,68 @@ impl Gpu {
         shadows: &[Command],
         resolve: Command,
     ) {
-        let mask_stats = self.render_commands(mask, shadows, Color::new(0., 0., 0., 0.), 0.);
-        let resolve_stats =
-            self.render_commands(target, &[resolve], Color::new(1., 1., 1., 0.), 0.);
+        self.queue_render(mask, shadows, Color::new(0., 0., 0., 0.), 0., true);
+        self.queue_render(target, &[resolve], Color::new(1., 1., 1., 0.), 0., true);
         self.light_updates += 1;
         self.light_texels += (target.width() * target.height()) as usize;
-        self.light_draws += mask_stats.draws + resolve_stats.draws;
     }
+    /// Queue a target; `finish_frame` submits it after all frame inputs exist.
     pub fn render(&mut self, target: &Texture2D, commands: &[Command], clear: Color, time: f32) {
-        self.frame_number += 1;
-        self.stats = self.render_commands(target, commands, clear, time);
-        self.stats.light_updates = self.light_updates;
-        self.stats.light_texels = self.light_texels;
-        self.stats.draws += self.light_draws;
+        self.queue_render(target, commands, clear, time, false);
     }
-    fn render_commands(
+    fn queue_render(
         &mut self,
         target: &Texture2D,
         commands: &[Command],
         clear: Color,
         time: f32,
-    ) -> FrameStats {
-        let mut stats = FrameStats {
-            commands: commands.len(),
-            instance_bytes: std::mem::size_of::<Instance>() * commands.len(),
-            ..Default::default()
-        };
-        self.geometry
-            .retain(|_, g| self.frame_number - g.last_frame < 120);
-        if self.geometry.len() > 8192 {
-            self.geometry
-                .retain(|_, g| g.last_frame + 1 >= self.frame_number);
+        lighting: bool,
+    ) {
+        let needs_snapshot = commands.iter().any(|c| c.water.is_some());
+        if needs_snapshot
+            && self.snapshot.as_ref().is_none_or(|s| {
+                self.textures[s.id].texture.size() != self.textures[target.id].texture.size()
+            })
+        {
+            if let Some(old) = self.snapshot.take() {
+                self.release(old);
+            }
+            let size = self.textures[target.id].texture.size();
+            self.snapshot = Some(self.target(size.width, size.height));
         }
-        self.scratch.clear();
+        let viewport = self.uniforms.push(&[
+            target.size.x,
+            target.size.y,
+            time,
+            self.textures[target.id].texture.width() as f32 / target.size.x,
+        ]);
+        let start = self.commands.len();
+        self.commands.extend_from_slice(commands);
+        for command in commands {
+            self.mesh_stream.push(command);
+        }
         self.scratch.extend(commands.iter().map(|c| c.instance));
-        for c in commands {
+        self.water_offsets.extend(
+            commands
+                .iter()
+                .map(|c| c.water.map(|v| self.uniforms.push(&v))),
+        );
+        self.pending.push(QueuedRender {
+            target: target.clone(),
+            commands: start..self.commands.len(),
+            clear,
+            viewport,
+            snapshot: needs_snapshot.then(|| self.snapshot.as_ref().unwrap().id),
+            lighting,
+        });
+    }
+    /// All passes (including thumbnails) share one upload and submission epoch.
+    /// Each viewport, ripple block and instance has a distinct range until submit.
+    pub fn finish_frame(&mut self) {
+        for (index, c) in self.commands.iter().enumerate() {
+            if self.mesh_stream.ranges[index].is_some() {
+                continue;
+            }
             let g = self
                 .geometry
                 .entry(c.geometry.key)
@@ -318,126 +426,132 @@ impl Gpu {
                 });
             g.last_frame = self.frame_number;
         }
+        let d = &self.state.device;
         if self.scratch.len() > self.capacity {
             self.capacity = self.scratch.len().next_power_of_two();
             self.instances = buffer(
-                &self.state.device,
-                self.capacity * 80,
+                d,
+                self.capacity * std::mem::size_of::<Instance>(),
                 wgpu::BufferUsages::VERTEX,
             );
         }
-        if commands.iter().any(|c| c.water.is_some())
-            && self.snapshot.as_ref().is_none_or(|s| {
-                self.textures[s.id].texture.size() != self.textures[target.id].texture.size()
-            })
-        {
-            if let Some(old) = self.snapshot.take() {
-                self.release(old);
+        if self.uniforms.bytes.len() as u64 > self.frame.size() {
+            self.frame = uniform_buffer(d, self.uniforms.bytes.len().next_power_of_two());
+            self.frame_bind = uniform_bind(d, &self.frame_layout, &self.frame, 16);
+            self.water_bind = uniform_bind(d, &self.water_layout, &self.frame, 128);
+        }
+        for (buffer, needed, usage) in [
+            (
+                &mut self.mesh_vertices,
+                self.mesh_stream.vertices.len() * std::mem::size_of::<Vertex>(),
+                wgpu::BufferUsages::VERTEX,
+            ),
+            (
+                &mut self.mesh_indices,
+                self.mesh_stream.indices.len() * std::mem::size_of::<u32>(),
+                wgpu::BufferUsages::INDEX,
+            ),
+        ] {
+            if needed as u64 > buffer.size() {
+                *buffer = self::buffer(d, needed.next_power_of_two(), usage);
             }
-            let size = self.textures[target.id].texture.size();
-            self.snapshot = Some(self.target(size.width, size.height));
         }
-        let water_count = commands.iter().filter(|c| c.water.is_some()).count();
-        while self.water_uniforms.len() < water_count {
-            let b = self.state.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("Reusable ripple parameters"),
-                size: 128,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            let bind = self
-                .state
-                .device
-                .create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: None,
-                    layout: &self.water_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: b.as_entire_binding(),
-                    }],
-                });
-            self.water_uniforms.push((b, bind));
-        }
-        stats.water_passes = water_count;
-        stats.cached_meshes = self.geometry.len();
-        let snapshot = self.snapshot.as_ref();
-        let d = &self.state.device;
         let _ = d.poll(wgpu::PollType::Poll);
         self.uploads.recall();
         let mut encoder = d.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Nelinka command buffer"),
         });
-        let size = [
-            target.size.x,
-            target.size.y,
-            time,
-            self.textures[target.id].texture.width() as f32 / target.size.x,
-        ];
-        upload(
-            &self.state.queue,
-            &mut self.uploads,
-            &mut encoder,
-            &self.frame,
-            bytemuck::cast_slice(&size),
-        );
-        if !self.scratch.is_empty() {
-            upload(
-                &self.state.queue,
-                &mut self.uploads,
-                &mut encoder,
-                &self.instances,
-                bytemuck::cast_slice(&self.scratch),
-            );
-        }
-        for (index, values) in commands.iter().filter_map(|c| c.water).enumerate() {
-            upload(
-                &self.state.queue,
-                &mut self.uploads,
-                &mut encoder,
-                &self.water_uniforms[index].0,
-                bytemuck::cast_slice(&values),
-            );
+        for (target, bytes) in [
+            (&self.frame, self.uniforms.bytes.as_slice()),
+            (&self.instances, bytemuck::cast_slice(&self.scratch)),
+            (
+                &self.mesh_vertices,
+                bytemuck::cast_slice(&self.mesh_stream.vertices),
+            ),
+            (
+                &self.mesh_indices,
+                bytemuck::cast_slice(&self.mesh_stream.indices),
+            ),
+        ] {
+            if !bytes.is_empty() {
+                upload(
+                    &self.state.queue,
+                    &mut self.uploads,
+                    &mut encoder,
+                    target,
+                    bytes,
+                );
+            }
         }
         self.uploads.finish();
-        let view = self.textures[target.id]
-            .texture
-            .create_view(&Default::default());
+        for render in &self.pending {
+            let stats = self.encode_render(&mut encoder, render);
+            if render.lighting {
+                self.light_draws += stats.draws;
+            } else {
+                self.stats = stats;
+            }
+        }
+        self.stats.light_updates = self.light_updates;
+        self.stats.light_texels = self.light_texels;
+        self.stats.draws += self.light_draws;
+        self.state.queue.submit([encoder.finish()]);
+        self.uploads.recall();
+        self.pending.clear();
+        self.commands.clear();
+        self.mesh_stream.clear();
+        self.scratch.clear();
+        self.water_offsets.clear();
+        self.uniforms.bytes.clear();
+        self.retire_textures();
+    }
+    fn encode_render(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        render: &QueuedRender,
+    ) -> FrameStats {
+        let commands = &self.commands;
+        let end = render.commands.end;
+        let target = &self.textures[render.target.id];
+        let mut stats = FrameStats {
+            commands: render.commands.len(),
+            instance_bytes: std::mem::size_of::<Instance>() * render.commands.len(),
+            cached_meshes: self.geometry.len(),
+            ..Default::default()
+        };
         let mut first = true;
-        let mut cursor = 0;
-        let mut water_index = 0;
-        while cursor < commands.len() || first {
-            let water = commands.get(cursor).and_then(|c| c.water);
-            let water_bind = water.map(|_| {
-                let bind = &self.water_uniforms[water_index].1;
-                water_index += 1;
-                bind
-            });
-            if water.is_some() {
+        let mut cursor = render.commands.start;
+        while cursor < end || first {
+            let water = (cursor < end).then(|| self.water_offsets[cursor]).flatten();
+            // Clear before a leading water command too: its snapshot must include
+            // this render's background, never the target's previous contents.
+            let clear_only = first && water.is_some();
+            if water.is_some() && !clear_only {
                 encoder.copy_texture_to_texture(
-                    self.textures[target.id].texture.as_image_copy(),
-                    self.textures[snapshot.as_ref().unwrap().id]
+                    target.texture.as_image_copy(),
+                    self.textures[render.snapshot.unwrap()]
                         .texture
                         .as_image_copy(),
-                    self.textures[target.id].texture.size(),
+                    target.texture.size(),
                 );
             }
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some(if water.is_some() {
+                label: Some(if water.is_some() && !clear_only {
                     "Water"
                 } else {
                     "Ordered artwork"
                 }),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
+                    view: &target.view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: if first {
                             wgpu::LoadOp::Clear(wgpu::Color {
-                                r: clear.r as f64,
-                                g: clear.g as f64,
-                                b: clear.b as f64,
-                                a: clear.a as f64,
+                                r: render.clear.r as f64,
+                                g: render.clear.g as f64,
+                                b: render.clear.b as f64,
+                                a: render.clear.a as f64,
                             })
                         } else {
                             wgpu::LoadOp::Load
@@ -451,58 +565,131 @@ impl Gpu {
                 multiview_mask: None,
             });
             first = false;
-            pass.push_debug_group(if water.is_some() {
-                "Water reflection and refraction"
-            } else {
-                "Instanced scene commands"
-            });
-            pass.set_bind_group(0, &self.frame_bind, &[]);
+            if clear_only {
+                continue;
+            }
+            pass.set_bind_group(0, &self.frame_bind, &[render.viewport]);
             pass.set_vertex_buffer(1, self.instances.slice(..));
-            if let Some(bind) = water_bind {
+            if let Some(offset) = water {
                 pass.set_pipeline(&self.water_pipeline);
-                pass.set_bind_group(1, &self.textures[snapshot.unwrap().id].bind, &[]);
-                pass.set_bind_group(2, bind, &[]);
+                pass.set_bind_group(1, &self.textures[render.snapshot.unwrap()].bind, &[]);
+                pass.set_bind_group(2, &self.water_bind, &[offset]);
                 let g = &self.geometry[&commands[cursor].geometry.key];
                 pass.set_vertex_buffer(0, g.vertices.slice(..));
                 pass.set_index_buffer(g.indices.slice(..), wgpu::IndexFormat::Uint16);
                 stats.draws += 1;
+                stats.water_passes += 1;
                 pass.draw_indexed(0..g.count, 0, cursor as u32..cursor as u32 + 1);
                 cursor += 1;
             } else {
-                while cursor < commands.len() && commands[cursor].water.is_none() {
+                // State is local to a pass; no assumptions survive water copies
+                // or render-target changes. Geometry includes the entire binding.
+                let mut pipeline = None;
+                let mut texture = None;
+                let mut geometry = None;
+                while cursor < end && commands[cursor].water.is_none() {
                     let start = cursor;
                     let light = commands[cursor].light;
-                    pass.set_pipeline(if light {
-                        &self.light_pipeline
-                    } else {
-                        &self.pipeline
-                    });
                     let tex = commands[cursor].texture;
                     let key = commands[cursor].geometry.key;
-                    cursor += 1;
-                    while cursor < commands.len()
-                        && commands[cursor].water.is_none()
-                        && commands[cursor].light == light
-                        && commands[cursor].texture == tex
-                        && commands[cursor].geometry.key == key
-                    {
-                        cursor += 1;
+                    cursor = batch_end(commands, &self.mesh_stream, start, end);
+                    if pipeline != Some(light) {
+                        pass.set_pipeline(if light {
+                            &self.light_pipeline
+                        } else {
+                            &self.pipeline
+                        });
+                        pipeline = Some(light);
                     }
-                    let g = &self.geometry[&key];
-                    pass.set_bind_group(1, &self.textures[tex].bind, &[]);
-                    pass.set_vertex_buffer(0, g.vertices.slice(..));
-                    pass.set_index_buffer(g.indices.slice(..), wgpu::IndexFormat::Uint16);
+                    if texture != Some(tex) {
+                        pass.set_bind_group(1, &self.textures[tex].bind, &[]);
+                        texture = Some(tex);
+                    }
+                    if let Some(range) = &self.mesh_stream.ranges[start] {
+                        if geometry != Some(None) {
+                            pass.set_vertex_buffer(0, self.mesh_vertices.slice(..));
+                            pass.set_index_buffer(
+                                self.mesh_indices.slice(..),
+                                wgpu::IndexFormat::Uint32,
+                            );
+                            geometry = Some(None);
+                        }
+                        let end = self.mesh_stream.ranges[cursor - 1].as_ref().unwrap().end;
+                        pass.draw_indexed(range.start..end, 0, start as u32..start as u32 + 1);
+                    } else {
+                        let g = &self.geometry[&key];
+                        if geometry != Some(Some(key)) {
+                            pass.set_vertex_buffer(0, g.vertices.slice(..));
+                            pass.set_index_buffer(g.indices.slice(..), wgpu::IndexFormat::Uint16);
+                            geometry = Some(Some(key));
+                        }
+                        pass.draw_indexed(0..g.count, 0, start as u32..cursor as u32);
+                    }
                     stats.draws += 1;
-                    pass.draw_indexed(0..g.count, 0, start as u32..cursor as u32);
                 }
             }
-            pass.pop_debug_group();
         }
-        self.state.queue.submit([encoder.finish()]);
-        self.uploads.recall();
         stats
     }
 }
+
+struct QueuedRender {
+    target: Texture2D,
+    commands: std::ops::Range<usize>,
+    clear: Color,
+    viewport: u32,
+    snapshot: Option<usize>,
+    lighting: bool,
+}
+
+/// A frame-wide arena. Bindings expose only their struct size, not the entire
+/// arena (which may exceed max_uniform_buffer_binding_size on WebGL2).
+struct UniformStream {
+    bytes: Vec<u8>,
+    alignment: usize,
+}
+impl UniformStream {
+    fn new(alignment: u32) -> Self {
+        Self {
+            bytes: Vec::new(),
+            alignment: alignment as usize,
+        }
+    }
+    fn push(&mut self, values: &[f32]) -> u32 {
+        let offset = self.bytes.len().div_ceil(self.alignment) * self.alignment;
+        self.bytes.resize(offset, 0);
+        self.bytes.extend_from_slice(bytemuck::cast_slice(values));
+        u32::try_from(offset).expect("uniform stream exceeds dynamic offset range")
+    }
+}
+fn uniform_buffer(d: &wgpu::Device, size: usize) -> wgpu::Buffer {
+    d.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Frame uniforms"),
+        size: size as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+fn uniform_bind(
+    d: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+    size: u64,
+) -> wgpu::BindGroup {
+    d.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Frame uniform range"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                buffer,
+                offset: 0,
+                size: wgpu::BufferSize::new(size),
+            }),
+        }],
+    })
+}
+
 fn buffer(d: &wgpu::Device, size: usize, usage: wgpu::BufferUsages) -> wgpu::Buffer {
     d.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Reusable drawing stream"),
@@ -556,3 +743,6 @@ fn upload(
         .copy_from_slice(bytes);
     }
 }
+
+#[cfg(test)]
+mod tests;
