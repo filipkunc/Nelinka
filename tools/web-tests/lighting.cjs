@@ -6,10 +6,28 @@ const path=require('node:path');
 const key='nelinka-workshop-level-v2';
 (async()=>{
  const webgpu=process.env.NELINKA_LIGHT_WEBGPU==='1'||process.argv.includes('--webgpu');
+ const dpr=Number(process.env.NELINKA_DPR||1);
  const args=webgpu?['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=vulkan','--use-vulkan=swiftshader','--enable-features=Vulkan','--disable-vulkan-surface']:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'];
+ args.push(`--force-device-scale-factor=${dpr}`);
  const browser=await chromium.launch({headless:true,args});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944}});
+  const page=await browser.newPage({viewport:{width:1440,height:944},deviceScaleFactor:dpr});
+  await page.addInitScript(()=>{
+   window.lightResolves=0;
+   // Count actual 256x256 offscreen light passes, independently of F10 stats.
+   if(typeof GPUTexture!=='undefined' && typeof GPUCommandEncoder!=='undefined') {
+    const masks=new WeakSet(),view=GPUTexture.prototype.createView;
+    GPUTexture.prototype.createView=function(...args){const result=view.apply(this,args);if(this.width===256 && this.height===256)masks.add(result);return result;};
+    const begin=GPUCommandEncoder.prototype.beginRenderPass;
+    GPUCommandEncoder.prototype.beginRenderPass=function(desc){if(desc.colorAttachments.some(a=>a && masks.has(a.view)))window.lightResolves++;return begin.call(this,desc);};
+   }
+   if(typeof WebGL2RenderingContext!=='undefined') {
+    const sizes=new WeakMap(),proto=WebGL2RenderingContext.prototype;
+    const viewport=proto.viewport,draw=proto.drawElementsInstanced;
+    proto.viewport=function(x,y,w,h){sizes.set(this,[w,h]);return viewport.call(this,x,y,w,h);};
+    proto.drawElementsInstanced=function(...args){const size=sizes.get(this);if(size?.[0]===256 && size?.[1]===256)window.lightResolves++;return draw.apply(this,args);};
+   }
+  });
   if(webgpu) await page.addInitScript(()=>{
    window.lightingWebGPU=false;
    if(typeof GPUAdapter!=='undefined') {
@@ -37,11 +55,13 @@ const key='nelinka-workshop-level-v2';
     const image=new Image();image.src='data:image/png;base64,'+png;await image.decode();
     const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
     const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
-    const pixels=ctx.getImageData(688,670,8,8).data;
+    const dpr=devicePixelRatio;
+    const pixels=ctx.getImageData(688*dpr,670*dpr,8*dpr,8*dpr).data;
     let sum=0;for(let i=0;i<pixels.length;i+=4)sum+=pixels[i];return sum/(pixels.length/4);
    },png.toString('base64'));
   };
   await settle();
+  assert.equal(await page.locator('canvas').evaluate(c=>c.width),1440*dpr,'Canvas must use the requested physical pixel density');
   const shadow=await sample('lighting-dog-shadow');
   await load({...level,spawn:[480,500]});
   const lit=await sample('lighting-dog-moved');
@@ -62,7 +82,20 @@ const key='nelinka-workshop-level-v2';
   assert.ok(largest<8,`Small caster movement flashed the floor: ${motion}`);
   const still=await sample('lighting-still');
   assert.ok(Math.abs(still-motion.at(-1))<0.1,'Stationary lighting should not flicker');
+  const resolves=await page.evaluate(()=>window.lightResolves);
+  assert.ok(resolves>0,'Must exercise the offscreen shadow resolve');
+  await settle();
+  assert.equal(await page.evaluate(()=>window.lightResolves),resolves,'Unchanged scene reuses the light texture');
+  await page.mouse.move(850,460);await page.mouse.down({button:'middle'});
+  await page.mouse.move(900,490,{steps:5});await page.mouse.up({button:'middle'});await settle();
+  await page.mouse.wheel(0,-100);await settle();
+  await page.setViewportSize({width:1200,height:850});await settle();
+  assert.equal(await page.evaluate(()=>window.lightResolves),resolves,'Pan, zoom and resize must not rebuild world-space light textures');
+  await load({...level,spawn:[480,500]});
+  assert.ok(await page.evaluate(()=>window.lightResolves)>resolves,'Removing a caster must invalidate the cached light texture');
+  await page.locator('canvas').focus();await page.keyboard.press('F10');await settle();
+  await page.screenshot({path:path.join(dir,`lighting-performance-${webgpu?'webgpu':'webgl'}.png`)});
   assert.deepEqual(errors,[]);
-  console.log(`PASS: dog movement uncovers light; stone casts shadow (${shadow.toFixed(1)} / ${lit.toFixed(1)} / ${stone.toFixed(1)}); largest motion step ${largest.toFixed(2)}; ${webgpu?'WebGPU':'WebGL'}`);
+  console.log(`PASS: dog movement uncovers light; stone casts shadow (${shadow.toFixed(1)} / ${lit.toFixed(1)} / ${stone.toFixed(1)}); largest motion step ${largest.toFixed(2)}; cached resolve survives camera changes; ${webgpu?'WebGPU':'WebGL'}`);
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

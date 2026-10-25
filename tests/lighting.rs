@@ -204,6 +204,18 @@ fn cached_maps_match_full_rebuilds_after_geometry_and_light_changes() {
             "Unchanged geometry must not rebuild/upload"
         );
     }
+    let overlapping = Occluder::rectangle(vec2(-20., 30.), vec2(20., 110.));
+    for casters in [
+        vec![&moving, &overlapping],
+        vec![&overlapping, &moving],
+        vec![&moving],
+    ] {
+        let expected = ShadowMap::new(center, &casters);
+        assert_eq!(
+            cache.update(center, &[], &casters).unwrap().depths,
+            expected.depths
+        );
+    }
     let mut empty = ShadowCache::default();
     assert!(empty.update(Vec2::ZERO, &[], &[]).is_some());
     assert!(empty.update(Vec2::ZERO, &[], &[]).is_none());
@@ -235,8 +247,10 @@ fn filter_bounds_cover_every_interpolated_tap_including_wrap() {
         };
         let width =
             (SOURCE_RADIUS / LIGHT_RADIUS * SHADOW_SAMPLES as f32 / std::f32::consts::TAU).max(1.);
-        for index in 0..SHADOW_SAMPLES {
+        for (index, expected) in bounds.iter().enumerate() {
             let [low, high] = decode(1, index);
+            assert!((low - expected[0]).abs() < 0.006);
+            assert!((high - expected[1]).abs() < 0.006);
             for fraction in [0., 0.499, 0.999] {
                 for tap in -16..=16 {
                     let base = (index as f32 + fraction + tap as f32 / 16. * width).floor() as i32;
@@ -279,7 +293,11 @@ fn cached_burrow_lighting_cost() {
     for moving in [false, true] {
         let mut caches: Vec<_> = lamps.iter().map(|_| ShadowCache::default()).collect();
         let start = std::time::Instant::now();
+        let mut update_time = std::time::Duration::ZERO;
+        let mut pack_time = std::time::Duration::ZERO;
         let frames = 300;
+        let mut upload = Vec::new();
+        let mut scratch = Vec::new();
         for frame in 0..frames {
             let dog = lighting::puppy(RenderPose {
                 feet: vec2(1550. + if moving { frame as f32 * 0.1 } else { 0. }, 720.),
@@ -298,14 +316,54 @@ fn cached_burrow_lighting_cost() {
                     .chain(std::iter::once(&dog))
                     .filter(|o| o.near(center, LIGHT_RADIUS))
                     .collect();
-                if let Some(map) = cache.update(center, &fixed, &dynamic) {
-                    std::hint::black_box(map.texture_rgba8());
+                let update_start = std::time::Instant::now();
+                let map = cache.update(center, &fixed, &dynamic);
+                update_time += update_start.elapsed();
+                if let Some(map) = map {
+                    let pack_start = std::time::Instant::now();
+                    map.write_texture_rgba8_with_scratch(
+                        std::hint::black_box(&mut upload),
+                        &mut scratch,
+                    );
+                    pack_time += pack_start.elapsed();
                 }
             }
         }
         println!(
-            "Three cached burrow lights (moving={moving}): {:.3} ms/frame (CPU, including filter bounds)",
-            start.elapsed().as_secs_f64() * 1000. / frames as f64
+            "Three cached burrow lights (moving={moving}): {:.3} ms/frame (update {:.3}, packing/bounds {:.3}; CPU only)",
+            start.elapsed().as_secs_f64() * 1000. / frames as f64,
+            update_time.as_secs_f64() * 1000. / frames as f64,
+            pack_time.as_secs_f64() * 1000. / frames as f64,
         );
+    }
+}
+
+#[test]
+fn packed_block_bounds_match_reference_across_blocks_and_wrap() {
+    use lighting::{SHADOW_RANGE, SHADOW_SAMPLES, ShadowMap};
+    let mut seed = 17_u32;
+    let mut bytes = Vec::new();
+    let mut scratch = Vec::new();
+    for mode in 0..4 {
+        let map = ShadowMap {
+            depths: (0..SHADOW_SAMPLES)
+                .map(|i| {
+                    seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                    let depth = match mode {
+                        0 => 0.,
+                        1 => i as f32 / SHADOW_SAMPLES as f32 * SHADOW_RANGE,
+                        2 => (SHADOW_SAMPLES - i) as f32 / SHADOW_SAMPLES as f32 * SHADOW_RANGE,
+                        _ => seed as f32 / u32::MAX as f32 * SHADOW_RANGE,
+                    };
+                    [depth * 0.5, depth]
+                })
+                .collect(),
+        };
+        map.write_texture_rgba8_with_scratch(&mut bytes, &mut scratch);
+        let reference = ShadowMap {
+            depths: map.filter_bounds(),
+        }
+        .rgba8();
+        assert_eq!(&bytes[SHADOW_SAMPLES * 4..], reference);
     }
 }

@@ -72,7 +72,7 @@ pub struct Renderer {
     cached_terrain: std::collections::HashMap<nelinka::draw_order::DrawItem, Vec<Command>>,
     cached_polygons: Vec<Polygon>,
     cached_occluders: Vec<nelinka::lighting::Occluder>,
-    shadow_textures: Vec<Texture2D>,
+    shadow_textures: Vec<lighting::LightTexture>,
     shadow_caches: Vec<nelinka::lighting::ShadowCache>,
 }
 impl Renderer {

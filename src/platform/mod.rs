@@ -310,6 +310,7 @@ pub fn initialize(ctx: egui::Context, gpu: gpu::Gpu) {
 }
 pub fn begin(ctx: &egui::Context) {
     with(|s| {
+        s.gpu.as_mut().unwrap().begin_frame();
         s.ctx = ctx.clone();
         s.input = ctx.input(Clone::clone);
         #[cfg(not(target_arch = "wasm32"))]
@@ -794,12 +795,31 @@ fn matches_key(logical: egui::Key, physical: Option<egui::Key>, expected: egui::
         )
 }
 /// Reuse each light's small depth texture, rather than allocating a new dynamic mesh.
-pub fn update_texture(texture: &Texture2D, bytes: &[u8]) {
-    with(|s| s.gpu.as_ref().unwrap().update_texture(texture, bytes));
-}
-pub fn draw_light(texture: &Texture2D, instance: Instance) {
-    draw_instance(texture, instance, false);
-    with(|s| s.commands.last_mut().unwrap().light = true);
+pub fn resolve_light(
+    depths: &Texture2D,
+    target: &Texture2D,
+    bytes: &[u8],
+    radius: f32,
+    source_radius: f32,
+) {
+    let command = Command {
+        geometry: QUAD.with(Clone::clone),
+        texture: depths.id,
+        instance: Instance {
+            axis_x: [target.width(), 0.],
+            axis_y: [0., target.height()],
+            bend: [radius, source_radius, 0., 0.],
+            ..Default::default()
+        },
+        water: None,
+        light: true,
+    };
+    with(|s| {
+        s.gpu
+            .as_mut()
+            .unwrap()
+            .resolve_light(target, command, bytes)
+    });
 }
 
 #[cfg(test)]

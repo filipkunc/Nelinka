@@ -138,11 +138,22 @@ use real solid sloped terrain. Choose **Mine lamp** in the palette and click its
 ceiling attachment point to hang a caged lantern. Its warm glow is steady;
 lamps do not block movement. Their light now warms the dog and nearby objects,
 with soft dynamic shadows from terrain, Nelinka, creatures and props. Each light
-uses a 4,096-direction shadow map and a deterministic 33-tap
-GPU filter at shadow edges. Conservative angular depth bounds skip the filter
-in fully lit or fully shadowed regions without reducing the edge sample count.
-Per-lamp caches reuse static terrain maps and upload textures only when nearby
-geometry or the emitter changes; camera movement alone does not rebuild them.
+uses a 4,096-direction shadow map, with ray tests restricted to each caster’s
+angular bounds. A deterministic 33-tap GPU filter resolves soft shadow edges
+into a cached **256 × 256 light texture**, rather than filtering at every screen
+pixel. The final scene samples that texture once per lamp with bilinear filtering.
+A pair of linear CPU scans calculates conservative depth bounds to skip filtering
+in fully lit or shadowed regions, using reusable packed scratch storage. Mask
+passes share the scene command buffer and submission on Vulkan/WebGPU. WebGL
+keeps immediate mask submissions, which perform better in the software-renderer
+comparison. Native depth uploads reuse the staging pool.
+Per-caster caches retain ray intersections for stationary props; changed shapes
+rasterize each edge only across its angular span. Per-lamp caches reuse static
+terrain maps and resolve light textures only when
+nearby geometry or the emitter changes. Pan, zoom, resize and display pixel
+density do not increase the shadow-filter resolution or invalidate the cache.
+Each updated lamp filters at most 65,536 texels; the fixed resolution slightly
+softens very fine shadow details at large zoom. There is no temporal downsampling.
 This replaces the coarse, seven-ray light grid
 that could pulse during movement. There is no temporal jitter or history blur;
 other lamps can fill a shadow. Terrain uses the authored geometry, while sprites
@@ -152,11 +163,73 @@ cosmetic and never changes collision or the saved document. Light fields are
 culled to the viewport and nearby casters. To measure shadow-map construction
 cost without a window, run
 `cargo test --release --no-default-features --test lighting -- --ignored --nocapture`;
-this reports full-rebuild and cached stationary/moving CPU costs, including
-filter bounds for cached updates, not whole-frame or GPU filtering time. With the
+this reports full-rebuild and cached stationary/moving CPU costs, including depth
+packing and filter bounds for cached updates, not whole-frame or GPU filtering time. With the
 release web build served locally, `node tools/web-tests/lighting-cost.cjs` compares
-unlit and lit stationary burrow frame cadence under SwiftShader WebGL. These are
-software-rendered whole-frame timings, not hardware GPU timings or an FPS guarantee.
+unlit gameplay, cached static lighting, and moving-player frame cadence under
+SwiftShader WebGL. Pass `--webgpu` to require a real WebGPU device (also using
+SwiftShader). For a matched comparison, serve a saved baseline on another port,
+set `NELINKA_BASELINE_URL` and `NELINKA_URL`, and use `NELINKA_REPEATS=2` to reverse
+the run order on the second pass. `NELINKA_DPR=2` tests high pixel density. Keep
+other browser tests and builds idle during measurements. These are software-rendered
+whole-frame timings, not hardware GPU timings or an FPS guarantee.
+
+Before the subsequent per-caster cache, linear bounds and submission optimizations,
+a matched 1440 × 944, DPR 1 SwiftShader WebGL comparison
+against source `ac2998f` (two runs in reversed order, 30 warm-up frames and 120
+measured frames per scene, on 2026-10-25) produced these mean frame times:
+
+| Scene | Previous screen-space filter | Cached light textures + angular culling |
+| --- | ---: | ---: |
+| Unlit gameplay control | 39.44 ms | 39.37 ms |
+| Static cave in editor | 79.72 ms | 51.60 ms |
+| Moving player in cave | 78.40 ms | 54.03 ms |
+
+These are whole-frame software-renderer comparisons, not isolated shadow GPU
+times. The static and moving scenes use different editor/play cameras; compare
+each row across builds. The probe removes the nearby frog to prevent respawns
+from changing the scene during a measurement.
+
+A separate DPR 2 SwiftShader WebGPU run (verified 2880-pixel canvas width,
+90 measured frames per scene) gave 274.25 → 129.44 ms for the static cave and
+275.73 → 132.59 ms for the moving player; the unlit control stayed at
+106.29 → 105.74 ms. This comparison uses a different backend and pixel density
+from the table above, so it is not a WebGL-versus-WebGPU performance ranking.
+
+
+The subsequent CPU/GPU optimization has an opt-in hardware probe:
+`cargo test --release --bin nelinka hardware_lighting_cost -- --ignored --nocapture`.
+It requires native Vulkan timestamp support and rejects CPU adapters. It uses the
+burrow's three lamps, actual production pipelines, a moving puppy near the lamps,
+50 warm-up frames and 300 measured frames. CPU time covers cache updates, packing,
+command recording and submission; silhouette construction is outside the interval.
+GPU timestamps include texture copies, mask resolves and composition.
+The empty render provides a baseline. GPU readback/wait is outside the CPU timer.
+
+
+
+On an RTX 5070 Ti (Vulkan, driver 615.78.08), the final implementation measured:
+
+| Physical target | CPU empty / moving median | GPU empty / moving median | Added CPU / GPU median |
+| --- | ---: | ---: | ---: |
+| 1440 × 900 | 0.0257 / 0.1209 ms | 0.0053 / 0.0506 ms | 0.0952 / 0.0453 ms |
+| 2880 × 1800 | 0.0264 / 0.1211 ms | 0.0056 / 0.0648 ms | 0.0947 / 0.0592 ms |
+
+Moving-pass p95 CPU/GPU times were 0.1447/0.0539 ms at 1× and
+0.1594/0.0684 ms at 2×. Median overhead is below 0.1 ms on each processor,
+but this is not a worst-case guarantee or a browser measurement. CPU/GPU work can
+overlap; these separate timings do not establish an end-to-end frame-time delta.
+The isolated probe excludes the rest of the scene and browser presentation.
+
+
+A matched SwiftShader WebGL check against the earlier cached-light-texture build
+(1440 × 944, two reversed-order runs, 120 measured frames per scene) gave moving
+mean frame times of 54.65 → 54.93 ms; both medians were 50 ms. This is essentially
+the previous cadence, not a demonstrated browser frame-time improvement.
+Batching mask submissions had regressed this path by about 4%, so WebGL retains
+immediate mask submissions. Hardware browser profiling is still needed before
+claiming sub-0.1 ms end-to-end browser overhead.
+
 
 The filtering approach follows the shadow-map/PCF family described in
 [Godot's 2D lighting documentation](https://docs.godotengine.org/en/stable/tutorials/2d/2d_lights_and_shadows.html).
@@ -490,6 +563,8 @@ camera, scene and other GPU workloads consistent between comparisons.
 Press **F10** in the editor or campaign to toggle frame diagnostics: a rolling
 300-frame graph, average FPS, mean/p95 frame interval, previous-frame host CPU
 cost, scene commands/draws, water passes, cached meshes and instance upload size.
+The panel identifies the actual GPU backend and adapter and reports light-texture
+updates and shadow texels; these counters are included in the CSV.
 Frame intervals include presentation pacing; host CPU time includes egui and
 render submission, not GPU execution. Draw/upload counts exclude UI and thumbnails; the mesh cache is shared.
 Use **Copy frame CSV** to export the rolling samples (also available in browsers).

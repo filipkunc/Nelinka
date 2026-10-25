@@ -7,6 +7,8 @@ use std::collections::VecDeque;
 pub struct Performance {
     open: bool,
     presentation: String,
+    backend: String,
+    adapter: String,
     previous: Option<f64>,
     samples: VecDeque<Sample>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -19,9 +21,15 @@ struct Sample {
     stats: FrameStats,
 }
 impl Performance {
-    pub fn new(presentation: &str) -> Self {
+    pub fn new(presentation: &str, adapter: wgpu::AdapterInfo) -> Self {
         Self {
             presentation: presentation.into(),
+            backend: match adapter.backend {
+                wgpu::Backend::BrowserWebGpu => "WebGPU".into(),
+                wgpu::Backend::Gl if cfg!(target_arch = "wasm32") => "WebGL2".into(),
+                backend => format!("{backend:?}"),
+            },
+            adapter: adapter.name,
             ..Default::default()
         }
     }
@@ -50,11 +58,11 @@ impl Performance {
     }
     fn csv(&self) -> String {
         let mut csv = String::from(
-            "frame_interval_ms,host_cpu_ms,scene_commands,scene_draws,water_passes,cached_meshes,instance_bytes,build_mode,presentation\n",
+            "frame_interval_ms,host_cpu_ms,scene_commands,scene_draws,water_passes,cached_meshes,instance_bytes,build_mode,presentation,backend,light_updates,light_texels\n",
         );
         for s in &self.samples {
             csv.push_str(&format!(
-                "{:.4},{},{},{},{},{},{},{},{}\n",
+                "{:.4},{},{},{},{},{},{},{},{},{},{},{}\n",
                 s.interval_ms,
                 s.cpu_ms.map(|v| format!("{v:.4}")).unwrap_or_default(),
                 s.stats.commands,
@@ -63,7 +71,10 @@ impl Performance {
                 s.stats.cached_meshes,
                 s.stats.instance_bytes,
                 Self::build_mode(),
-                self.presentation
+                self.presentation,
+                self.backend,
+                s.stats.light_updates,
+                s.stats.light_texels,
             ));
         }
         csv
@@ -106,6 +117,11 @@ impl Performance {
         egui::Window::new("Frame performance (F10)").open(&mut open)
             .default_width(390.).show(ctx, |ui| {
                 ui.label(format!("{} | {}", Self::build_mode(), self.presentation));
+                ui.label(if self.adapter.is_empty() {
+                    format!("GPU: {}", self.backend)
+                } else {
+                    format!("GPU: {} | {}", self.backend, self.adapter)
+                });
                 if cfg!(debug_assertions) { ui.colored_label(egui::Color32::YELLOW, "For performance measurements: cargo run --release"); }
                 if let Some(last) = self.samples.back() {
                     let mut times: Vec<_> = self.samples.iter().map(|s| s.interval_ms).collect();
@@ -119,8 +135,9 @@ impl Performance {
                     ui.painter().add(egui::Shape::line(points, egui::Stroke::new(1.5_f32, egui::Color32::LIGHT_GREEN)));
                     ui.label(format!("Scene: {} commands, {} draws", last.stats.commands, last.stats.draws));
                     ui.label(format!("{} water passes • {} cached meshes • {:.1} KiB instance upload", last.stats.water_passes, last.stats.cached_meshes, last.stats.instance_bytes as f64 / 1024.));
+                    ui.label(format!("{} light texture updates • {} shadow texels", last.stats.light_updates, last.stats.light_texels));
                 }
-                ui.small("Last 300 frames. Frame intervals include pacing. Host CPU includes UI/render submission. Draw/upload counts exclude egui and thumbnails; the mesh cache is shared. GPU duration requires a profiler capture.");
+                ui.small("Last 300 frames. Frame intervals include pacing. Host CPU includes UI/render submission. Draws include light updates; instance bytes count the scene stream. Counts exclude egui and thumbnails; the mesh cache is shared. GPU duration requires a profiler capture.");
                 if ui.button("Copy frame CSV").clicked() { ctx.copy_text(self.csv()); }
                 #[cfg(not(target_arch = "wasm32"))]
                 if ui.button("Save screenshot + CSV (F9)").clicked() { self.capture(ctx); }

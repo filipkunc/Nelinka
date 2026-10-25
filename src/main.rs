@@ -55,13 +55,17 @@ impl Application {
             cc.egui_ctx.request_repaint();
         }
         storage::ready();
-        let performance = performance::Performance::new(if cfg!(target_arch = "wasm32") {
+        let presentation = if cfg!(target_arch = "wasm32") {
             "browser controlled"
         } else if options.uncapped {
             "uncapped"
         } else {
             "vsync"
-        });
+        };
+        let performance = performance::Performance::new(
+            presentation,
+            cc.wgpu_render_state.as_ref().unwrap().adapter.get_info(),
+        );
         Self {
             editor,
             player,
