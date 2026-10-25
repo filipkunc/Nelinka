@@ -225,7 +225,12 @@ impl ShadowMap {
             }
         }
         bytes.resize(SHADOW_SAMPLES * 8, 0);
-        for (i, packed) in bytes[SHADOW_SAMPLES * 4..].chunks_exact_mut(4).enumerate() {
+        for (i, packed) in bytes[SHADOW_SAMPLES * 4..]
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let left = scratch[count + i];
             let right = scratch[i + window - 1];
             packed[..2].copy_from_slice(&left[0].min(right[0]).to_be_bytes());
@@ -247,7 +252,10 @@ impl ShadowMap {
     fn pack_depths(depths: &[[f32; 2]], bytes: &mut Vec<u8>) {
         let start = bytes.len();
         bytes.resize(start + depths.len() * 4, 0);
-        for (&[front, back], packed) in depths.iter().zip(bytes[start..].chunks_exact_mut(4)) {
+        for (&[front, back], packed) in depths
+            .iter()
+            .zip(bytes[start..].as_chunks_mut::<4>().0.iter_mut())
+        {
             // Depths are nonnegative. The saturating cast already clamps to
             // UNORM16; adding half a unit rounds without a per-value round call.
             let front = (front / SHADOW_RANGE * 65535. + 0.5) as u16;
