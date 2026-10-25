@@ -168,8 +168,8 @@ fn shadow_map_wrap_and_packed_depths_are_continuous() {
     let map = lighting::ShadowMap::new(Vec2::ZERO, &[&caster]);
     assert!((map.visibility(vec2(200., -0.001)) - map.visibility(vec2(200., 0.001))).abs() < 0.001);
     let bytes = map.rgba8();
-    for (pair, packed) in map.depths.iter().zip(bytes.chunks_exact(4)) {
-        for (depth, encoded) in pair.iter().zip(packed.chunks_exact(2)) {
+    for (pair, packed) in map.depths.iter().zip(bytes.as_chunks::<4>().0) {
+        for (depth, encoded) in pair.iter().zip(packed.as_chunks::<2>().0) {
             let decoded = u16::from_be_bytes([encoded[0], encoded[1]]) as f32 / 65535.
                 * lighting::SHADOW_RANGE;
             assert!((decoded - depth).abs() < 0.006);
