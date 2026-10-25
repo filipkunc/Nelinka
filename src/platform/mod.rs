@@ -794,21 +794,14 @@ fn matches_key(logical: egui::Key, physical: Option<egui::Key>, expected: egui::
                 | (egui::Key::CloseCurlyBracket, egui::Key::CloseBracket)
         )
 }
-/// Reuse each light's small depth texture, rather than allocating a new dynamic mesh.
-pub fn resolve_light(
-    depths: &Texture2D,
-    target: &Texture2D,
-    bytes: &[u8],
-    radius: f32,
-    source_radius: f32,
-) {
+/// Rasterize the union of projected silhouettes, then soften it into a light.
+pub fn resolve_light(mask: &Texture2D, target: &Texture2D, shadows: &[Command]) {
     let command = Command {
         geometry: QUAD.with(Clone::clone),
-        texture: depths.id,
+        texture: mask.id,
         instance: Instance {
             axis_x: [target.width(), 0.],
             axis_y: [0., target.height()],
-            bend: [radius, source_radius, 0., 0.],
             ..Default::default()
         },
         water: None,
@@ -818,7 +811,7 @@ pub fn resolve_light(
         s.gpu
             .as_mut()
             .unwrap()
-            .resolve_light(target, command, bytes)
+            .resolve_light(mask, target, shadows, command)
     });
 }
 

@@ -73,7 +73,6 @@ pub struct Renderer {
     cached_polygons: Vec<Polygon>,
     cached_occluders: Vec<nelinka::lighting::Occluder>,
     shadow_textures: Vec<lighting::LightTexture>,
-    shadow_caches: Vec<nelinka::lighting::ShadowCache>,
 }
 impl Renderer {
     pub fn new() -> Self {
@@ -110,7 +109,6 @@ impl Renderer {
             cached_polygons: Vec::new(),
             cached_occluders: Vec::new(),
             shadow_textures: Vec::new(),
-            shadow_caches: Vec::new(),
         }
     }
     /// Cache actual game artwork once for the object library. No authored state is used.
@@ -485,12 +483,6 @@ impl Renderer {
                     if game.is_some_and(|(g, _)| g.collected[i]) {
                         continue;
                     }
-                    if !lamps.is_empty() {
-                        moving_occluders.push(nelinka::lighting::Occluder::rectangle(
-                            t.position - vec2(12., 12.),
-                            t.position + vec2(12., 12.),
-                        ));
-                    }
                     let bob = game.map_or(0., |(_, pose)| (pose.time * 3. + i as f32).sin() * 4.);
                     self.object_art
                         .treat(t.position + vec2(0., bob), view, time);
@@ -523,15 +515,14 @@ impl Renderer {
                 level.exit - vec2(66., 100.),
                 level.exit + vec2(84., 3.),
             ));
-            lighting::draw(
-                &mut self.shadow_textures,
-                &mut self.shadow_caches,
-                &lamps,
-                &self.cached_occluders,
-                &moving_occluders,
-                view,
-            );
         }
+        lighting::draw(
+            &mut self.shadow_textures,
+            &lamps,
+            &self.cached_occluders,
+            &moving_occluders,
+            view,
+        );
         self.effects.draw(view, time);
         if collisions {
             for p in polygons {

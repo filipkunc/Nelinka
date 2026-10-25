@@ -1,4 +1,4 @@
-// Verify real rendered floor shadows, independently of the headless visibility tests.
+// Verify real rendered floor shadows, independently of the headless projection tests.
 const {chromium}=require('@playwright/test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -70,6 +70,17 @@ const key='nelinka-workshop-level-v2';
   await load({...level,spawn:[480,500],objects:[...level.objects,object(3,'stone',[300,450],[75,30])]});
   const stone=await sample('lighting-stone-shadow');
   assert.ok(lit>stone+5,`Stone should cast a floor shadow: stone=${stone}, lit=${lit}`);
+  await load({...level,spawn:[480,500],objects:[...level.objects,object(3,'stone',[300,450],[75,30]),object(4,'stone',[300,450],[75,30])]});
+  const overlap=await sample('lighting-overlapping-shadows');
+  assert.ok(Math.abs(overlap-stone)<0.1,'Overlapping casters must not compound shadow darkness');
+  // A second lamp illuminates the patch shadowed from the first lamp.
+  const twoLamps={...level,objects:[...level.objects,object(3,'mine_lamp',[450,294],[40,100]),object(4,'stone',[390,490],[45,30])]};
+  await load(twoLamps);
+  const filled=await sample('lighting-two-lamps');
+  assert.ok(filled>shadow+5,`Another lamp should fill the shadow: shadow=${shadow}, filled=${filled}`);
+  await load({...level,objects:[level.objects[0],object(2,'mine_lamp',[450,294],[40,100])]});
+  const relocated=await sample('lighting-lamp-moved');
+  assert.ok(relocated>shadow+5,'Moving the lamp must change the projection direction');
   // Repeated identical frames must not pulse; subpixel caster motion must not
   // make a distant floor patch flash. The camera and emitter stay fixed.
   const motion=[];
@@ -95,7 +106,15 @@ const key='nelinka-workshop-level-v2';
   assert.ok(await page.evaluate(()=>window.lightResolves)>resolves,'Removing a caster must invalidate the cached light texture');
   await page.locator('canvas').focus();await page.keyboard.press('F10');await settle();
   await page.screenshot({path:path.join(dir,`lighting-performance-${webgpu?'webgpu':'webgl'}.png`)});
+  await page.keyboard.press('F10');await settle();
+  // Remove/re-add all lights to exercise target release and resource reuse.
+  await load({...level,objects:[level.objects[0]]});
+  const removed=await page.evaluate(()=>window.lightResolves);
+  await settle();
+  assert.equal(await page.evaluate(()=>window.lightResolves),removed);
+  await load(level);
+  assert.ok(await page.evaluate(()=>window.lightResolves)>removed);
   assert.deepEqual(errors,[]);
-  console.log(`PASS: dog movement uncovers light; stone casts shadow (${shadow.toFixed(1)} / ${lit.toFixed(1)} / ${stone.toFixed(1)}); largest motion step ${largest.toFixed(2)}; cached resolve survives camera changes; ${webgpu?'WebGPU':'WebGL'}`);
+  console.log(`PASS: dog/stone shadows (${shadow.toFixed(1)} / ${lit.toFixed(1)} / ${stone.toFixed(1)}); overlapping shadows; two lamps (${filled.toFixed(1)}); moving lamp; largest motion step ${largest.toFixed(2)}; cache and target reuse; ${webgpu?'WebGPU':'WebGL'}`);
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

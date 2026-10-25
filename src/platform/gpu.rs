@@ -17,8 +17,6 @@ pub struct FrameStats {
     pub light_texels: usize,
 }
 pub struct Gpu {
-    #[cfg(test)]
-    pub timer: Option<Timer>,
     pub stats: FrameStats,
     pub state: eframe::egui_wgpu::RenderState,
     pub textures: Vec<GpuTexture>,
@@ -26,10 +24,6 @@ pub struct Gpu {
     pipeline: wgpu::RenderPipeline,
     water_pipeline: wgpu::RenderPipeline,
     light_pipeline: wgpu::RenderPipeline,
-    light_frame: wgpu::Buffer,
-    light_frame_bind: wgpu::BindGroup,
-    pending_lights: Vec<(Texture2D, Command)>,
-    pending_depths: Vec<u8>,
     water_layout: wgpu::BindGroupLayout,
     frame: wgpu::Buffer,
     frame_bind: wgpu::BindGroup,
@@ -42,8 +36,8 @@ pub struct Gpu {
     water_uniforms: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     free: Vec<usize>,
     uploads: wgpu::util::StagingBelt,
-    defer_lights: bool,
     light_updates: usize,
+    light_draws: usize,
     light_texels: usize,
 }
 struct GpuGeometry {
@@ -113,7 +107,7 @@ impl Gpu {
             device,
             &[Some(&frame_layout), Some(&layout)],
             include_str!("../../assets/shaders/light.wgsl"),
-            "Filtered 2D shadows",
+            "Soft projected shadows",
             Some(wgpu::BlendState::ALPHA_BLENDING),
         );
         let water_pipeline = make_pipeline(
@@ -137,34 +131,16 @@ impl Gpu {
                 resource: frame.as_entire_binding(),
             }],
         });
-        let light_frame = buffer(device, 16, wgpu::BufferUsages::UNIFORM);
-        let light_frame_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Light viewport"),
-            layout: &frame_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: light_frame.as_entire_binding(),
-            }],
-        });
         let capacity = 4096;
         let instances = buffer(device, capacity * 80, wgpu::BufferUsages::VERTEX);
         let uploads = wgpu::util::StagingBelt::new(device.clone(), 1 << 20);
-        // WebGL keeps immediate mask submissions: batching regressed the matched
-        // SwiftShader run. Explicit command-buffer backends share one submission.
-        let defer_lights = state.adapter.get_info().backend != wgpu::Backend::Gl;
         let mut gpu = Self {
-            #[cfg(test)]
-            timer: None,
             state,
             textures: vec![],
             layout,
             pipeline,
             water_pipeline,
             light_pipeline,
-            light_frame,
-            light_frame_bind,
-            pending_lights: Vec::new(),
-            pending_depths: Vec::new(),
             water_layout,
             frame,
             frame_bind,
@@ -178,8 +154,8 @@ impl Gpu {
             water_uniforms: Vec::new(),
             free: Vec::new(),
             uploads,
-            defer_lights,
             light_updates: 0,
+            light_draws: 0,
             light_texels: 0,
         };
         gpu.texture(1, 1, &[255; 4]);
@@ -274,43 +250,29 @@ impl Gpu {
     }
     pub fn begin_frame(&mut self) {
         self.light_updates = 0;
+        self.light_draws = 0;
         self.light_texels = 0;
     }
-    pub fn resolve_light(&mut self, target: &Texture2D, command: Command, bytes: &[u8]) {
-        #[cfg(target_arch = "wasm32")]
-        self.update_texture(
-            &Texture2D {
-                id: command.texture,
-                size: Vec2::ZERO,
-            },
-            bytes,
-        );
+    pub fn resolve_light(
+        &mut self,
+        mask: &Texture2D,
+        target: &Texture2D,
+        shadows: &[Command],
+        resolve: Command,
+    ) {
+        let mask_stats = self.render_commands(mask, shadows, Color::new(0., 0., 0., 0.), 0.);
+        let resolve_stats =
+            self.render_commands(target, &[resolve], Color::new(1., 1., 1., 0.), 0.);
         self.light_updates += 1;
         self.light_texels += (target.width() * target.height()) as usize;
-        if !self.defer_lights {
-            #[cfg(not(target_arch = "wasm32"))]
-            self.update_texture(
-                &Texture2D {
-                    id: command.texture,
-                    size: Vec2::ZERO,
-                },
-                bytes,
-            );
-            self.render_commands(target, &[command], Color::new(1., 1., 1., 0.), 0.);
-            return;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        self.pending_depths.extend_from_slice(bytes);
-        self.pending_lights.push((target.clone(), command));
+        self.light_draws += mask_stats.draws + resolve_stats.draws;
     }
     pub fn render(&mut self, target: &Texture2D, commands: &[Command], clear: Color, time: f32) {
         self.frame_number += 1;
         self.stats = self.render_commands(target, commands, clear, time);
         self.stats.light_updates = self.light_updates;
         self.stats.light_texels = self.light_texels;
-        if !self.defer_lights {
-            self.stats.draws += self.light_updates;
-        }
+        self.stats.draws += self.light_draws;
     }
     fn render_commands(
         &mut self,
@@ -321,8 +283,7 @@ impl Gpu {
     ) -> FrameStats {
         let mut stats = FrameStats {
             commands: commands.len(),
-            instance_bytes: std::mem::size_of::<Instance>()
-                * (commands.len() + self.pending_lights.len()),
+            instance_bytes: std::mem::size_of::<Instance>() * commands.len(),
             ..Default::default()
         };
         self.geometry
@@ -333,12 +294,7 @@ impl Gpu {
         }
         self.scratch.clear();
         self.scratch.extend(commands.iter().map(|c| c.instance));
-        self.scratch
-            .extend(self.pending_lights.iter().map(|(_, c)| c.instance));
-        for c in commands
-            .iter()
-            .chain(self.pending_lights.iter().map(|(_, c)| c))
-        {
+        for c in commands {
             let g = self
                 .geometry
                 .entry(c.geometry.key)
@@ -411,10 +367,6 @@ impl Gpu {
         let mut encoder = d.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("Nelinka command buffer"),
         });
-        #[cfg(test)]
-        if let Some(timer) = &self.timer {
-            encoder.write_timestamp(&timer.queries, 0);
-        }
         let size = [
             target.size.x,
             target.size.y,
@@ -446,81 +398,7 @@ impl Gpu {
                 bytemuck::cast_slice(&values),
             );
         }
-        if let Some((target, _)) = self.pending_lights.first() {
-            let size = [target.size.x, target.size.y, 0., 1.];
-            upload(
-                &self.state.queue,
-                &mut self.uploads,
-                &mut encoder,
-                &self.light_frame,
-                bytemuck::cast_slice(&size),
-            );
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if !self.pending_depths.is_empty() {
-            let slice = self.uploads.allocate(
-                wgpu::BufferSize::new(self.pending_depths.len() as u64).unwrap(),
-                wgpu::BufferSize::new(256).unwrap(),
-            );
-            slice
-                .get_mapped_range_mut()
-                .copy_from_slice(&self.pending_depths);
-            let mut offset = slice.offset();
-            for (_, command) in &self.pending_lights {
-                let texture = &self.textures[command.texture].texture;
-                let bytes_per_row = texture.width() * 4;
-                encoder.copy_buffer_to_texture(
-                    wgpu::TexelCopyBufferInfo {
-                        buffer: slice.buffer(),
-                        layout: wgpu::TexelCopyBufferLayout {
-                            offset,
-                            bytes_per_row: Some(bytes_per_row),
-                            rows_per_image: Some(texture.height()),
-                        },
-                    },
-                    texture.as_image_copy(),
-                    texture.size(),
-                );
-                offset += u64::from(bytes_per_row * texture.height());
-            }
-        }
         self.uploads.finish();
-        for (index, (target, command)) in self.pending_lights.iter().enumerate() {
-            let g = &self.geometry[&command.geometry.key];
-            let view = self.textures[target.id]
-                .texture
-                .create_view(&Default::default());
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("Shadow mask resolve"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 1.,
-                            g: 1.,
-                            b: 1.,
-                            a: 0.,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            pass.set_pipeline(&self.light_pipeline);
-            pass.set_bind_group(0, &self.light_frame_bind, &[]);
-            pass.set_bind_group(1, &self.textures[command.texture].bind, &[]);
-            pass.set_vertex_buffer(0, g.vertices.slice(..));
-            pass.set_vertex_buffer(1, self.instances.slice(..));
-            pass.set_index_buffer(g.indices.slice(..), wgpu::IndexFormat::Uint16);
-            let instance = (commands.len() + index) as u32;
-            pass.draw_indexed(0..g.count, 0, instance..instance + 1);
-            stats.draws += 1;
-        }
         let view = self.textures[target.id]
             .texture
             .create_view(&Default::default());
@@ -620,15 +498,7 @@ impl Gpu {
             }
             pass.pop_debug_group();
         }
-        #[cfg(test)]
-        if let Some(timer) = &self.timer {
-            encoder.write_timestamp(&timer.queries, 1);
-            encoder.resolve_query_set(&timer.queries, 0..2, &timer.resolve, 0);
-            encoder.copy_buffer_to_buffer(&timer.resolve, 0, &timer.read, 0, 16);
-        }
         self.state.queue.submit([encoder.finish()]);
-        self.pending_lights.clear();
-        self.pending_depths.clear();
         self.uploads.recall();
         stats
     }
@@ -684,45 +554,5 @@ fn upload(
             wgpu::BufferSize::new(bytes.len() as u64).unwrap(),
         )
         .copy_from_slice(bytes);
-    }
-}
-
-/// Opt-in native benchmark instrumentation; absent from production builds.
-#[cfg(test)]
-pub struct Timer {
-    queries: wgpu::QuerySet,
-    resolve: wgpu::Buffer,
-    read: wgpu::Buffer,
-}
-#[cfg(test)]
-impl Timer {
-    pub fn new(device: &wgpu::Device) -> Self {
-        Self {
-            queries: device.create_query_set(&wgpu::QuerySetDescriptor {
-                label: Some("Lighting benchmark"),
-                ty: wgpu::QueryType::Timestamp,
-                count: 2,
-            }),
-            resolve: buffer(
-                device,
-                16,
-                wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
-            ),
-            read: buffer(device, 16, wgpu::BufferUsages::MAP_READ),
-        }
-    }
-    pub fn milliseconds(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> f64 {
-        let (send, recv) = std::sync::mpsc::channel();
-        self.read.map_async(wgpu::MapMode::Read, .., move |result| {
-            send.send(result).unwrap();
-        });
-        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-        recv.recv().unwrap().unwrap();
-        let view = self.read.get_mapped_range(..);
-        let times: &[u64] = bytemuck::cast_slice(&view);
-        let ms = (times[1] - times[0]) as f64 * queue.get_timestamp_period() as f64 / 1_000_000.;
-        drop(view);
-        self.read.unmap();
-        ms
     }
 }
