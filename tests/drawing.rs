@@ -56,6 +56,7 @@ fn batching_preserves_transparent_order_and_clear_discards_old_commands() {
 #[test]
 fn terrain_instances_match_collision_corners_and_legacy_texture_pieces() {
     for (material, a, b, depth) in [
+        (Material::Rock, vec2(-700., 400.), vec2(900., -100.), 100.),
         (Material::Soil, vec2(-700., 400.), vec2(900., -100.), 100.),
         (Material::Wood, vec2(-100., 200.), vec2(500., 350.), 28.),
         (Material::Wood, vec2(100., -300.), vec2(180., -300.), 600.),

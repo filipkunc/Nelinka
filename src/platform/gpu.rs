@@ -21,6 +21,7 @@ pub struct Gpu {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
     water_pipeline: wgpu::RenderPipeline,
+    light_pipeline: wgpu::RenderPipeline,
     water_layout: wgpu::BindGroupLayout,
     frame: wgpu::Buffer,
     frame_bind: wgpu::BindGroup,
@@ -96,6 +97,12 @@ impl Gpu {
             include_str!("../../assets/shaders/draw.wgsl"),
             "Ordered drawing",
         );
+        let light_pipeline = make_pipeline(
+            device,
+            &[Some(&frame_layout), Some(&layout)],
+            include_str!("../../assets/shaders/light.wgsl"),
+            "Filtered 2D shadows",
+        );
         let water_pipeline = make_pipeline(
             device,
             &[Some(&frame_layout), Some(&layout), Some(&water_layout)],
@@ -125,6 +132,7 @@ impl Gpu {
             layout,
             pipeline,
             water_pipeline,
+            light_pipeline,
             water_layout,
             frame,
             frame_bind,
@@ -150,17 +158,22 @@ impl Gpu {
     }
     pub fn texture(&mut self, w: u32, h: u32, data: &[u8]) -> Texture2D {
         let t = self.target(w, h);
+        self.update_texture(&t, data);
+        t
+    }
+    pub fn update_texture(&self, texture: &Texture2D, data: &[u8]) {
+        let gpu = &self.textures[texture.id].texture;
+        assert_eq!(data.len(), (gpu.width() * gpu.height() * 4) as usize);
         self.state.queue.write_texture(
-            self.textures[t.id].texture.as_image_copy(),
+            gpu.as_image_copy(),
             data,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(w * 4),
-                rows_per_image: Some(h),
+                bytes_per_row: Some(gpu.width() * 4),
+                rows_per_image: Some(gpu.height()),
             },
-            self.textures[t.id].texture.size(),
+            gpu.size(),
         );
-        t
     }
     pub fn target(&mut self, w: u32, h: u32) -> Texture2D {
         let d = &self.state.device;
@@ -414,14 +427,20 @@ impl Gpu {
                 pass.draw_indexed(0..g.count, 0, cursor as u32..cursor as u32 + 1);
                 cursor += 1;
             } else {
-                pass.set_pipeline(&self.pipeline);
                 while cursor < commands.len() && commands[cursor].water.is_none() {
                     let start = cursor;
+                    let light = commands[cursor].light;
+                    pass.set_pipeline(if light {
+                        &self.light_pipeline
+                    } else {
+                        &self.pipeline
+                    });
                     let tex = commands[cursor].texture;
                     let key = commands[cursor].geometry.key;
                     cursor += 1;
                     while cursor < commands.len()
                         && commands[cursor].water.is_none()
+                        && commands[cursor].light == light
                         && commands[cursor].texture == tex
                         && commands[cursor].geometry.key == key
                     {

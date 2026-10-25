@@ -224,6 +224,7 @@ pub fn draw_instance(texture: &Texture2D, instance: Instance, deform: bool) {
             texture: texture.id,
             instance,
             water: None,
+            light: false,
         })
     });
 }
@@ -256,6 +257,7 @@ pub struct Command {
     pub texture: usize,
     pub instance: Instance,
     pub water: Option<[f32; 32]>,
+    pub light: bool,
 }
 pub struct State {
     pub ctx: egui::Context,
@@ -369,6 +371,7 @@ pub fn draw_mesh(mesh: &Mesh) {
             texture: mesh.texture.as_ref().map_or(0, |t| t.id),
             instance,
             water: None,
+            light: false,
         })
     });
 }
@@ -468,6 +471,7 @@ pub fn draw_ellipse(x: f32, y: f32, rx: f32, ry: f32, rotation: f32, c: Color) {
             texture: 0,
             instance,
             water: None,
+            light: false,
         })
     });
 }
@@ -752,6 +756,15 @@ fn matches_key(logical: egui::Key, physical: Option<egui::Key>, expected: egui::
                 | (egui::Key::CloseCurlyBracket, egui::Key::CloseBracket)
         )
 }
+/// Reuse each light's small depth texture, rather than allocating a new dynamic mesh.
+pub fn update_texture(texture: &Texture2D, bytes: &[u8]) {
+    with(|s| s.gpu.as_ref().unwrap().update_texture(texture, bytes));
+}
+pub fn draw_light(texture: &Texture2D, instance: Instance) {
+    draw_instance(texture, instance, false);
+    with(|s| s.commands.last_mut().unwrap().light = true);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

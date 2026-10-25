@@ -20,6 +20,11 @@ cargo run --release -- --play
 cargo run --release -- --campaign
 ```
 
+In VS Code, select **Nelinka: Editor (Release)** in Run and Debug for normal
+editing. It builds the optimized binary and launches without the debugger.
+The debug configurations remain available for breakpoints. From a terminal,
+`cargo run --release` starts the same optimized editor.
+
 The editor and campaign use wgpu 29 with egui/eframe 0.34.3 on native platforms
 and in the browser. Linux Vulkan on NVIDIA and browser WebGPU/WebGL2 are the verification
 targets. Windows and macOS have not been tested. Native audio uses rodio; browser
@@ -38,7 +43,7 @@ publication. The browser workshop keeps its separate local-storage save.
    Search or filter by category, then drag an entry onto the level to place it.
    On the canvas, the drag preview shows the actual size and snapped position
    at the current zoom; dropping commits that placement as one undo operation.
-   Alternatively choose **Grass** or **Soil**, then drag on the canvas to draw a block.
+   Alternatively choose **Grass**, **Soil** or **Rock**, then drag on the canvas to draw a block.
    Choose **Wood branch** (**P**) and drag from root to tip to draw an angled limb.
    With **Snap** enabled, new limbs attach to nearby branch ends, edges, or trunk sides:
    join several limbs into a forked tree that Nelinka can jump through and land on.
@@ -113,6 +118,45 @@ Editor controls currently target desktop keyboard and mouse. Use a reasonably
 wide window. The separate browser campaign supports keyboard and multi-touch controls,
 accessible HTML menus, pause on focus loss, and local progress. Gamepad input
 is not implemented.
+
+## Underground exploration
+
+**Level → Burrow adventure** opens a playable underground example with a
+sloping entrance, solid ceilings, rock shelves, a checkpoint, two ducklings and
+an optional secret before the climb home. Press **Tab** to explore it.
+
+The terrain palette includes **Rock** and **Cave backdrop**. Rock uses the same
+shape handles and collision as other terrain, with a cool mineral tint and stone
+footsteps. Drag a cave backdrop to size a dark rear wall; it starts behind the
+terrain and never blocks movement. Its handles and inspector resize it, and
+painting, resizing and moving remain undoable. Build tunnels with separate solid
+floors and roofs; leave enough space for the dog between them. Top-only shelves
+allow jumping from below and dropping with Down.
+
+Cave rear walls have irregular rock strata, and the example's hanging formations
+use real solid sloped terrain. Choose **Mine lamp** in the palette and click its
+ceiling attachment point to hang a caged lantern. Its warm glow is steady;
+lamps do not block movement. Their light now warms the dog and nearby objects,
+with soft dynamic shadows from terrain, Nelinka, creatures and props. Each light
+uses a 4,096-direction shadow map and a deterministic 33-tap
+GPU filter, evaluated per pixel. This replaces the coarse, seven-ray light grid
+that could pulse during movement. There is no temporal jitter or history blur;
+other lamps can fill a shadow. Terrain uses the authored geometry, while sprites
+use simplified
+silhouettes following their rendered position, facing and slope. Lighting is
+cosmetic and never changes collision or the saved document. Light fields are
+culled to the viewport and nearby casters. To measure shadow-map construction
+cost without a window, run
+`cargo test --release --no-default-features --test lighting -- --ignored --nocapture`;
+this reports CPU shadow-map construction only, not whole-frame or GPU filtering time.
+
+The filtering approach follows the shadow-map/PCF family described in
+[Godot's 2D lighting documentation](https://docs.godotengine.org/en/stable/tutorials/2d/2d_lights_and_shadows.html).
+The implementation here is local Rust/WGSL and does not add an engine dependency.
+
+Version 7 adds mine lamps and migrates version 6 saves unchanged.
+Version 6 adds rock and cave backdrops. Version 2–5 documents migrate while
+preserving their geometry and IDs. The original artwork remains unchanged.
 
 ## UI and renderer direction
 

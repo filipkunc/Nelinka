@@ -32,6 +32,7 @@ impl From<Material> for GroundMaterial {
             Material::Grass => Self::Grass,
             Material::Soil => Self::Soil,
             Material::Wood => Self::Wood,
+            Material::Rock => Self::Stone,
         }
     }
 }

@@ -43,6 +43,7 @@ pub(super) fn palette() -> Vec<(&'static str, &'static str, Tool)> {
     let mut entries = vec![
         ("Grass", "Terrain", Tool::Shape(Material::Grass)),
         ("Soil", "Terrain", Tool::Shape(Material::Soil)),
+        ("Rock", "Terrain", Tool::Shape(Material::Rock)),
         ("Wood branch", "Terrain", Tool::Shape(Material::Wood)),
         ("Tree trunk", "Terrain", Tool::Trunk),
         ("Tree", "Terrain", Tool::Tree),
@@ -55,7 +56,15 @@ pub(super) fn palette() -> Vec<(&'static str, &'static str, Tool)> {
     entries.extend(ObjectKind::ALL.iter().map(|&kind| {
         let category = if kind.enemy() {
             "Creatures"
-        } else if kind.platform() || matches!(kind, ObjectKind::Water | ObjectKind::Waterfall) {
+        } else if kind.platform()
+            || matches!(
+                kind,
+                ObjectKind::Water
+                    | ObjectKind::Waterfall
+                    | ObjectKind::CaveBackdrop
+                    | ObjectKind::MineLamp
+            )
+        {
             "Terrain"
         } else {
             "Adventure"
@@ -308,29 +317,31 @@ impl App {
                                 }
                                 ui.separator();
                             }
-                            if ui.button("Objects tour").clicked() {
-                                self.finish_drag();
-                                #[cfg(not(target_arch = "wasm32"))]
-                                self.workspace.add(
-                                    &mut self.editor,
-                                    Level::from_json(include_str!(
-                                        "../../levels/objects-tour.json"
-                                    ))
-                                    .expect("Validated object tour"),
-                                );
-                                #[cfg(target_arch = "wasm32")]
-                                {
-                                    self.editor.begin();
-                                    self.editor.level = Level::from_json(include_str!(
-                                        "../../levels/objects-tour.json"
-                                    ))
-                                    .expect("Validated object tour");
-                                    self.editor.selection = None;
-                                    let _ = self.editor.commit();
-                                    self.editor.camera = self.editor.level.spawn + vec2(100., -80.);
+                            for (title, json) in [
+                                (
+                                    "Objects tour",
+                                    include_str!("../../levels/objects-tour.json"),
+                                ),
+                                ("Burrow adventure", include_str!("../../levels/burrow.json")),
+                            ] {
+                                if ui.button(title).clicked() {
+                                    self.finish_drag();
+                                    let level =
+                                        Level::from_json(json).expect("Validated example level");
+                                    #[cfg(not(target_arch = "wasm32"))]
+                                    self.workspace.add(&mut self.editor, level);
+                                    #[cfg(target_arch = "wasm32")]
+                                    {
+                                        self.editor.begin();
+                                        self.editor.level = level;
+                                        self.editor.selection = None;
+                                        let _ = self.editor.commit();
+                                        self.editor.camera =
+                                            self.editor.level.spawn + vec2(100., -80.);
+                                    }
+                                    self.status = format!("{title} loaded.");
+                                    ui.close();
                                 }
-                                self.status = "Objects tour loaded.".into();
-                                ui.close();
                             }
                         });
                     });
@@ -641,6 +652,7 @@ impl App {
                         for (name, material) in [
                             ("Grass", Material::Grass),
                             ("Soil", Material::Soil),
+                            ("Rock", Material::Rock),
                             ("Wood", Material::Wood),
                         ] {
                             ui.selectable_value(&mut edited.material, material, name);
@@ -706,7 +718,10 @@ impl App {
                 } else if edited.kind.platform()
                     || matches!(
                         edited.kind,
-                        ObjectKind::Gate | ObjectKind::Water | ObjectKind::Waterfall
+                        ObjectKind::Gate
+                            | ObjectKind::Water
+                            | ObjectKind::Waterfall
+                            | ObjectKind::CaveBackdrop
                     )
                 {
                     number(ui, "Width", &mut edited.size.x, 8. ..=2048., 1.);

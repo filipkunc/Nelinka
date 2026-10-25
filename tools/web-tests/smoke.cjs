@@ -45,7 +45,7 @@ const key = 'nelinka-workshop-level-v2';
     const ui = require('./editor-ui.cjs')(page, click, press, settle);
     await page.locator('#glcanvas').focus();await settle();
     await click(1395,62); // Open the inspector for geometry/property checks.
-    const original = await save(); assert.equal(original.version,5);
+    const original = await save(); assert.equal(original.version,7);
 
     // A dragged block is one editable surface and one undo transaction.
     await press('b'); await drag([500,260],[630,260]);

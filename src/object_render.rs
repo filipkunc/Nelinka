@@ -1,4 +1,5 @@
 //! Painted objects and registered creature animation; original source art is retained.
+mod cave;
 mod gate;
 mod sleep;
 use crate::platform::*;
@@ -244,6 +245,54 @@ impl ObjectArt {
         let flip = state.is_some_and(|s| s.direction < 0.);
         let wind = (time * 1.7 + pos.x * 0.017).sin();
         match o.kind {
+            MineLamp => cave::lamp(o, view, time),
+            CaveBackdrop => {
+                // A cosmetic rear wall, using the retained earth grain at a
+                // darker depth. World-aligned mirrored repeats join adjacent panels.
+                let (lo, hi) = o.bounds_at(pos);
+                let visible_lo = lo.max(view.world(view.bounds().point()));
+                let visible_hi = hi.min(view.world(view.bounds().point() + view.bounds().size()));
+                if visible_hi.cmpgt(visible_lo).all() {
+                    let points = [
+                        visible_lo,
+                        vec2(visible_hi.x, visible_lo.y),
+                        visible_hi,
+                        vec2(visible_lo.x, visible_hi.y),
+                    ];
+                    for piece in nelinka::geometry::texture_pieces(
+                        &points,
+                        Vec2::ZERO,
+                        Vec2::X,
+                        vec2(256., 512.),
+                    ) {
+                        let vertices = piece
+                            .points
+                            .iter()
+                            .zip(&piece.uv)
+                            .map(|(world, uv)| {
+                                let p = view.screen(*world);
+                                Vertex::new(
+                                    p.x,
+                                    p.y,
+                                    0.,
+                                    (512.5 + uv.x * 511.) / self.wood.width(),
+                                    (0.5 + uv.y * 1023.) / self.wood.height(),
+                                    Color::new(0.16, 0.23, 0.30, 1.),
+                                )
+                            })
+                            .collect();
+                        let indices = (1..piece.points.len() - 1)
+                            .flat_map(|i| [0, i as u16, i as u16 + 1])
+                            .collect();
+                        draw_mesh(&Mesh {
+                            vertices,
+                            indices,
+                            texture: Some(self.wood.clone()),
+                        });
+                    }
+                }
+                cave::relief(o, view);
+            }
             Hedgehog => {
                 let pose = hedgehog_pose(
                     state.map_or(0., |s| s.gait_distance),

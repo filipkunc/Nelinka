@@ -26,9 +26,11 @@ pub enum ObjectKind {
     Water,
     Stone,
     Waterfall,
+    CaveBackdrop,
+    MineLamp,
 }
 impl ObjectKind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::Hedgehog,
         Self::Frog,
         Self::Bee,
@@ -46,6 +48,8 @@ impl ObjectKind {
         Self::Water,
         Self::Stone,
         Self::Waterfall,
+        Self::CaveBackdrop,
+        Self::MineLamp,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -66,6 +70,8 @@ impl ObjectKind {
             Self::Water => "Water",
             Self::Stone => "Stone",
             Self::Waterfall => "Waterfall",
+            Self::CaveBackdrop => "Cave backdrop",
+            Self::MineLamp => "Mine lamp",
         }
     }
     pub fn enemy(self) -> bool {
@@ -129,6 +135,8 @@ impl Object {
             FlowerBridge => (vec2(110., 18.), vec2(160., -24.), 0.),
             Gate => (vec2(42., 180.), Vec2::ZERO, 0.),
             Water => (vec2(320., 160.), Vec2::ZERO, 0.),
+            MineLamp => (vec2(40., 100.), Vec2::ZERO, 0.),
+            CaveBackdrop => (vec2(640., 400.), Vec2::ZERO, 0.),
             Waterfall => (vec2(96., 240.), Vec2::ZERO, 0.),
             Sign => (vec2(110., 65.), Vec2::ZERO, 0.),
             Checkpoint => (vec2(32., 75.), Vec2::ZERO, 0.),
@@ -156,7 +164,10 @@ impl Object {
         if (self.kind.platform() && self.kind != ObjectKind::FlowerBridge)
             || matches!(
                 self.kind,
-                ObjectKind::Water | ObjectKind::Waterfall | ObjectKind::Gate
+                ObjectKind::Water
+                    | ObjectKind::Waterfall
+                    | ObjectKind::Gate
+                    | ObjectKind::CaveBackdrop
             )
         {
             let (lo, hi) = self.bounds_at(self.position);
@@ -181,9 +192,8 @@ impl Object {
             Hedgehog | Frog | Bee | Checkpoint | Sign => {
                 position - vec2(self.size.x * 0.5, self.size.y)
             }
-            Gate | Water | Waterfall | Mushroom | MovingLog | SinkingStone | LeafLift | Stone => {
-                position - vec2(self.size.x * 0.5, 0.)
-            }
+            MineLamp | CaveBackdrop | Gate | Water | Waterfall | Mushroom | MovingLog
+            | SinkingStone | LeafLift | Stone => position - vec2(self.size.x * 0.5, 0.),
             _ => position - self.size * 0.5,
         };
         (origin, origin + self.size)

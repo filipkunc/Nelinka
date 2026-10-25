@@ -133,7 +133,12 @@ fn spring_and_water_have_their_own_cues() {
 
 #[test]
 fn footsteps_follow_the_supporting_surface_and_shared_stride() {
-    for material in [Material::Grass, Material::Soil, Material::Wood] {
+    for material in [
+        Material::Grass,
+        Material::Soil,
+        Material::Wood,
+        Material::Rock,
+    ] {
         let mut l = level();
         l.surfaces[0].material = material;
         let expected = GroundMaterial::from(material);

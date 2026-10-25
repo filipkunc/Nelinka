@@ -47,8 +47,14 @@ fn all_types_roundtrip_and_old_levels_migrate_without_id_changes() {
     value["objects"] = serde_json::json!([]);
     assert!(Level::from_json(&value.to_string()).is_err());
     let tour = Level::from_json(include_str!("../levels/objects-tour.json")).unwrap();
+    let burrow = Level::from_json(include_str!("../levels/burrow.json")).unwrap();
     for kind in ObjectKind::ALL {
-        assert!(tour.objects.iter().any(|o| o.kind == kind));
+        assert!(
+            tour.objects
+                .iter()
+                .chain(&burrow.objects)
+                .any(|o| o.kind == kind)
+        );
     }
 }
 #[test]

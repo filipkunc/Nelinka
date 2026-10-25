@@ -488,7 +488,11 @@ impl App {
                             tool,
                         });
                     }
-                    Tool::Object(kind @ (ObjectKind::Water | ObjectKind::Waterfall)) => {
+                    Tool::Object(
+                        kind @ (ObjectKind::Water
+                        | ObjectKind::Waterfall
+                        | ObjectKind::CaveBackdrop),
+                    ) => {
                         self.drag = Some(Drag::NewWater {
                             start: snapped,
                             kind,

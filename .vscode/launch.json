@@ -2,6 +2,29 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Nelinka: Editor (Release)",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "build",
+                    "--release",
+                    "--locked",
+                    "--manifest-path",
+                    "${workspaceFolder}/Cargo.toml",
+                    "--bin",
+                    "nelinka"
+                ],
+                "filter": {
+                    "name": "nelinka",
+                    "kind": "bin"
+                }
+            },
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "noDebug": true
+        },
+        {
             "name": "Nelinka: Editor (Debug)",
             "type": "lldb",
             "request": "launch",

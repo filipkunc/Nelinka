@@ -34,6 +34,7 @@ impl Renderer {
             region: self.scenery.atlas.terrain[2],
             origin: s.a,
             tangent: edge,
+            tint: [1.; 4],
             fade_depth: None,
         };
         // Sparse offshoots sit behind the load-bearing limb, with tapered tips.
@@ -192,6 +193,7 @@ impl Renderer {
                 region: self.scenery.atlas.terrain[2],
                 origin: s.a,
                 tangent: Vec2::Y,
+                tint: [1.; 4],
                 fade_depth: None,
             },
             view,

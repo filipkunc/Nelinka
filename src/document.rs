@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
 pub const TILE: f32 = 64.; // editor grid spacing, not a separate terrain representation
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 7;
 pub const MAX_DEPTH: f32 = 4096.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,6 +12,18 @@ pub enum Material {
     Grass,
     Soil,
     Wood,
+    Rock,
+}
+
+impl Material {
+    /// Reuse the painted earth grain with a cool mineral tint for rock.
+    pub fn tint(self) -> [f32; 4] {
+        if self == Self::Rock {
+            [0.60, 0.78, 0.92, 1.]
+        } else {
+            [1.; 4]
+        }
+    }
 }
 
 /// All terrain is the same editable shape: a top edge and vertical thickness.
@@ -52,7 +64,7 @@ pub struct Level {
     pub surfaces: Vec<Surface>,
     pub treats: Vec<Treat>,
     pub objects: Vec<crate::objects::Object>,
-    /// Visual layers only; missing IDs use the original layer zero.
+    /// Visual layers only; backdrops default to -1, all other items to zero.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub layers: BTreeMap<u32, i32>,
 }
@@ -65,6 +77,30 @@ impl Level {
             return Err("Level exceeds 4 MB".into());
         }
         let mut value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        if value
+            .get("version")
+            .and_then(|v| v.as_u64())
+            .is_some_and(|v| (2..=6).contains(&v))
+            && value["objects"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|o| o["kind"] == "mine_lamp"))
+        {
+            return Err("Mine lamps require version 7".into());
+        }
+        // New authored types must not silently acquire semantics in old documents.
+        if value
+            .get("version")
+            .and_then(|v| v.as_u64())
+            .is_some_and(|v| (2..=5).contains(&v))
+            && (value["surfaces"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|s| s["material"] == "rock"))
+                || value["objects"]
+                    .as_array()
+                    .is_some_and(|items| items.iter().any(|o| o["kind"] == "cave_backdrop")))
+        {
+            return Err("Rock and cave backdrops require version 6".into());
+        }
         if value
             .get("version")
             .and_then(|v| v.as_u64())
@@ -98,6 +134,12 @@ impl Level {
             value["version"] = 4.into();
         }
         if value.get("version").and_then(|v| v.as_u64()) == Some(4) {
+            value["version"] = 5.into();
+        }
+        if value.get("version").and_then(|v| v.as_u64()) == Some(5) {
+            value["version"] = 6.into();
+        }
+        if value.get("version").and_then(|v| v.as_u64()) == Some(6) {
             value["version"] = VERSION.into();
         }
         let level: Self = serde_json::from_value(value).map_err(|e| e.to_string())?;
@@ -152,7 +194,17 @@ impl Level {
         Ok(())
     }
     pub fn layer(&self, id: u32) -> i32 {
-        self.layers.get(&id).copied().unwrap_or(0)
+        self.layers.get(&id).copied().unwrap_or_else(|| {
+            if self
+                .objects
+                .iter()
+                .any(|o| o.id == id && o.kind == crate::objects::ObjectKind::CaveBackdrop)
+            {
+                -1
+            } else {
+                0
+            }
+        })
     }
     pub fn next_id(&self) -> u32 {
         (0..=u32::MAX)

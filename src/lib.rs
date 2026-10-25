@@ -9,6 +9,7 @@ pub mod draw_order;
 pub mod drawing;
 pub mod editor;
 pub mod geometry;
+pub mod lighting;
 pub mod objects;
 pub mod presentation;
 pub mod simulation;

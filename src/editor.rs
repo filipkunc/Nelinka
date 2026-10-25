@@ -470,6 +470,12 @@ impl Editor {
             return;
         }
         self.begin();
+        // Materialize implicit backdrop layers before compacting all ranks.
+        for object in &self.level.objects {
+            if object.kind == ObjectKind::CaveBackdrop {
+                self.level.layers.entry(object.id).or_insert(-1);
+            }
+        }
         // Compact ranks around the implicit zero layer so repeated commands and
         // imported i32 extremes can never overflow. Equal layers stay equal.
         let mut ranks: Vec<_> = self.level.layers.values().copied().chain([0]).collect();

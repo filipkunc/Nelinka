@@ -1,0 +1,460 @@
+{
+  "version": 7,
+  "name": "Burrow adventure",
+  "spawn": [
+    100,
+    320
+  ],
+  "exit": [
+    3200,
+    320
+  ],
+  "surfaces": [
+    {
+      "id": 0,
+      "a": [
+        -256,
+        320
+      ],
+      "b": [
+        320,
+        320
+      ],
+      "depth": 700,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 1,
+      "a": [
+        320,
+        320
+      ],
+      "b": [
+        960,
+        720
+      ],
+      "depth": 600,
+      "material": "soil",
+      "one_way": false
+    },
+    {
+      "id": 2,
+      "a": [
+        960,
+        720
+      ],
+      "b": [
+        2240,
+        720
+      ],
+      "depth": 600,
+      "material": "rock",
+      "one_way": false
+    },
+    {
+      "id": 3,
+      "a": [
+        2240,
+        720
+      ],
+      "b": [
+        2880,
+        320
+      ],
+      "depth": 600,
+      "material": "soil",
+      "one_way": false
+    },
+    {
+      "id": 4,
+      "a": [
+        2880,
+        320
+      ],
+      "b": [
+        3500,
+        320
+      ],
+      "depth": 700,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 5,
+      "a": [
+        820,
+        240
+      ],
+      "b": [
+        2480,
+        240
+      ],
+      "depth": 112,
+      "material": "grass",
+      "one_way": false
+    },
+    {
+      "id": 6,
+      "a": [
+        1120,
+        300
+      ],
+      "b": [
+        1240,
+        340
+      ],
+      "depth": 180,
+      "material": "rock",
+      "one_way": false
+    },
+    {
+      "id": 7,
+      "a": [
+        1640,
+        620
+      ],
+      "b": [
+        1900,
+        620
+      ],
+      "depth": 32,
+      "material": "rock",
+      "one_way": true
+    },
+    {
+      "id": 8,
+      "a": [
+        2030,
+        620
+      ],
+      "b": [
+        2170,
+        620
+      ],
+      "depth": 32,
+      "material": "rock",
+      "one_way": true
+    },
+    {
+      "id": 24,
+      "a": [
+        1240,
+        340
+      ],
+      "b": [
+        1370,
+        324
+      ],
+      "depth": 180,
+      "material": "rock",
+      "one_way": false
+    },
+    {
+      "id": 25,
+      "a": [
+        1370,
+        324
+      ],
+      "b": [
+        1450,
+        290
+      ],
+      "depth": 180,
+      "material": "rock",
+      "one_way": false
+    },
+    {
+      "id": 26,
+      "a": [
+        1480,
+        300
+      ],
+      "b": [
+        1600,
+        330
+      ],
+      "depth": 60,
+      "material": "rock",
+      "one_way": false
+    },
+    {
+      "id": 27,
+      "a": [
+        1770,
+        310
+      ],
+      "b": [
+        1900,
+        290
+      ],
+      "depth": 80,
+      "material": "rock",
+      "one_way": false
+    },
+    {
+      "id": 28,
+      "a": [
+        2000,
+        296
+      ],
+      "b": [
+        2150,
+        325
+      ],
+      "depth": 65,
+      "material": "rock",
+      "one_way": false
+    }
+  ],
+  "objects": [
+    {
+      "id": 9,
+      "kind": "cave_backdrop",
+      "position": [
+        1650,
+        240
+      ],
+      "size": [
+        1660,
+        1080
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 10,
+      "kind": "sign",
+      "position": [
+        230,
+        320
+      ],
+      "size": [
+        110,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "Follow the slope into the burrow. Rescue both ducklings and return home."
+    },
+    {
+      "id": 11,
+      "kind": "checkpoint",
+      "position": [
+        1020,
+        720
+      ],
+      "size": [
+        32,
+        75
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 12,
+      "kind": "duckling",
+      "position": [
+        1320,
+        695
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 13,
+      "kind": "duckling",
+      "position": [
+        2100,
+        695
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 14,
+      "kind": "secret",
+      "position": [
+        1780,
+        590
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 15,
+      "kind": "sign",
+      "position": [
+        1510,
+        720
+      ],
+      "size": [
+        110,
+        65
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": "Jump onto the rock shelves for a hidden treasure. Down drops through a shelf."
+    },
+    {
+      "id": 29,
+      "kind": "mine_lamp",
+      "position": [
+        1250,
+        519
+      ],
+      "size": [
+        40,
+        100
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 30,
+      "kind": "mine_lamp",
+      "position": [
+        1650,
+        352
+      ],
+      "size": [
+        40,
+        100
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    },
+    {
+      "id": 31,
+      "kind": "mine_lamp",
+      "position": [
+        2240,
+        352
+      ],
+      "size": [
+        40,
+        100
+      ],
+      "travel": [
+        0,
+        0
+      ],
+      "period": 6.5,
+      "speed": 0,
+      "text": ""
+    }
+  ],
+  "treats": [
+    {
+      "id": 16,
+      "position": [
+        570,
+        440
+      ]
+    },
+    {
+      "id": 17,
+      "position": [
+        870,
+        630
+      ]
+    },
+    {
+      "id": 18,
+      "position": [
+        1200,
+        680
+      ]
+    },
+    {
+      "id": 19,
+      "position": [
+        1540,
+        680
+      ]
+    },
+    {
+      "id": 20,
+      "position": [
+        1780,
+        585
+      ]
+    },
+    {
+      "id": 21,
+      "position": [
+        2110,
+        585
+      ]
+    },
+    {
+      "id": 22,
+      "position": [
+        2510,
+        510
+      ]
+    },
+    {
+      "id": 23,
+      "position": [
+        2780,
+        340
+      ]
+    }
+  ]
+}

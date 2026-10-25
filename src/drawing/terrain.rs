@@ -57,6 +57,7 @@ fn material(
         uv_x: uv(axis_x),
         uv_y: uv(axis_y),
         region: region(source, size),
+        tint: surface.material.tint(),
         mirrored_repeat: true,
         ..Default::default()
     }

@@ -1,5 +1,6 @@
 use crate::scenery::Scenery;
 mod branch;
+mod lighting;
 use crate::platform::*;
 use nelinka::animation::walk_pose;
 use nelinka::document::Material;
@@ -57,6 +58,7 @@ struct TextureMapping {
     origin: Vec2,
     tangent: Vec2,
     fade_depth: Option<f32>,
+    tint: [f32; 4],
 }
 
 pub struct Renderer {
@@ -69,6 +71,8 @@ pub struct Renderer {
     cached_level: Option<Level>,
     cached_terrain: std::collections::HashMap<nelinka::draw_order::DrawItem, Vec<Command>>,
     cached_polygons: Vec<Polygon>,
+    cached_occluders: Vec<nelinka::lighting::Occluder>,
+    shadow_textures: Vec<Texture2D>,
 }
 impl Renderer {
     pub fn new() -> Self {
@@ -103,6 +107,8 @@ impl Renderer {
             cached_level: None,
             cached_terrain: Default::default(),
             cached_polygons: Vec::new(),
+            cached_occluders: Vec::new(),
+            shadow_textures: Vec::new(),
         }
     }
     /// Cache actual game artwork once for the object library. No authored state is used.
@@ -159,6 +165,7 @@ impl Renderer {
                         region: self.scenery.atlas.terrain[1],
                         origin: Vec2::ZERO,
                         tangent: surface.b - surface.a,
+                        tint: surface.material.tint(),
                         fade_depth: None,
                     },
                     view,
@@ -177,6 +184,7 @@ impl Renderer {
                         region: [0., 160., 512., 96.],
                         origin: surface.a,
                         tangent: surface.b - surface.a,
+                        tint: [1.; 4],
                         fade_depth: Some(depth),
                     },
                     view,
@@ -217,6 +225,7 @@ impl Renderer {
             origin,
             tangent,
             fade_depth,
+            tint,
         } = mapping;
         // Two source pixels per world unit in BOTH axes, for every material.
         let repeat = vec2(sw, sh) * 0.5;
@@ -243,7 +252,7 @@ impl Renderer {
                         0.,
                         (sx + 0.5 + uv.x * (sw - 1.)) / self.scenery.terrain.width(),
                         (sy + 0.5 + uv.y * (sh - 1.)) / self.scenery.terrain.height(),
-                        Color::new(1., 1., 1., alpha),
+                        Color::new(tint[0], tint[1], tint[2], alpha * tint[3]),
                     )
                 })
                 .collect();
@@ -293,6 +302,7 @@ impl Renderer {
                                 region: self.scenery.atlas.terrain[1],
                                 origin: Vec2::ZERO,
                                 tangent: Vec2::X,
+                                tint: surface.material.tint(),
                                 fade_depth: None,
                             },
                             view,
@@ -316,6 +326,7 @@ impl Renderer {
                                 region: [0., 160., 512., 96.],
                                 origin: a,
                                 tangent: b - a,
+                                tint: [1.; 4],
                                 fade_depth: Some(cap_depth),
                             },
                             view,
@@ -336,6 +347,10 @@ impl Renderer {
             });
             cached.insert(item, commands);
         }
+        self.cached_occluders = polygons
+            .iter()
+            .map(|p| nelinka::lighting::Occluder::new(p.points.clone()))
+            .collect();
         self.cached_polygons = polygons;
         self.cached_terrain = cached;
         self.cached_level = Some(level.clone());
@@ -357,6 +372,8 @@ impl Renderer {
             self.rebuild_terrain(level);
         }
         let polygons = &self.cached_polygons;
+        let lamps = lighting::visible_lamps(level, view);
+        let mut moving_occluders = Vec::new();
         let grounded_preview = |object: &nelinka::objects::Object| {
             let mut preview = nelinka::objects::ObjectState::new(object);
             preview.place_on_terrain(object, polygons);
@@ -421,6 +438,14 @@ impl Renderer {
                             preview.position = grounded.position;
                             grounded.ground_angle
                         };
+                        if !lamps.is_empty() {
+                            moving_occluders.extend(nelinka::lighting::object(
+                                &preview,
+                                state.as_ref().map_or(preview.position, |s| s.position),
+                                state.as_ref().is_some_and(|s| s.activated),
+                                game.is_some(),
+                            ));
+                        }
                         self.object_art.draw(
                             &preview,
                             state.as_ref(),
@@ -435,6 +460,12 @@ impl Renderer {
                     let t = &level.treats[i];
                     if game.is_some_and(|(g, _)| g.collected[i]) {
                         continue;
+                    }
+                    if !lamps.is_empty() {
+                        moving_occluders.push(nelinka::lighting::Occluder::rectangle(
+                            t.position - vec2(12., 12.),
+                            t.position + vec2(12., 12.),
+                        ));
                     }
                     let bob = game.map_or(0., |(_, pose)| (pose.time * 3. + i as f32).sin() * 4.);
                     self.object_art
@@ -451,6 +482,30 @@ impl Renderer {
         } else {
             self.flag(level.spawn, view, Color::from_hex(0x467f75), "START");
             self.puppy(level.spawn, view, None);
+        }
+        if !lamps.is_empty() {
+            let pose = game.map_or(
+                RenderPose {
+                    feet: level.spawn,
+                    facing: 1.,
+                    grounded: true,
+                    landing_age: 1.,
+                    ..Default::default()
+                },
+                |(_, pose)| pose,
+            );
+            moving_occluders.push(nelinka::lighting::puppy(pose));
+            moving_occluders.push(nelinka::lighting::Occluder::rectangle(
+                level.exit - vec2(66., 100.),
+                level.exit + vec2(84., 3.),
+            ));
+            lighting::draw(
+                &mut self.shadow_textures,
+                &lamps,
+                &self.cached_occluders,
+                &moving_occluders,
+                view,
+            );
         }
         self.effects.draw(view, time);
         if collisions {
