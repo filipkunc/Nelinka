@@ -17,13 +17,13 @@ struct Out {
  o.uv=uvo+uvx*uv.x+uvy*uv.y;o.color=color*tint;o.parameters=bend.xy;
  return o;
 }
-fn depths(index:i32, size:i32, range:f32)->vec2<f32> {
+fn depths(index:i32, size:i32, range:f32, row:i32)->vec2<f32> {
  let wrapped=((index%size)+size)%size;
- let packed=textureLoad(shadow_map,vec2<i32>(wrapped,0),0);
+ let packed=textureLoad(shadow_map,vec2<i32>(wrapped,row),0);
  return vec2(dot(packed.rg,vec2(65280.,255.)),dot(packed.ba,vec2(65280.,255.)))/65535.*range;
 }
 fn compare(index:i32,size:i32,range:f32,distance:f32,bias:f32)->f32 {
- let pair=depths(index,size,range);
+ let pair=depths(index,size,range,0);
  // Entry/exit of the nearest caster preserves lit receivers, while a nearer
  // caster still blocks the light. A subpixel bias suppresses contact aliasing.
  if distance<=pair.x+bias { return 1.; }
@@ -40,16 +40,26 @@ fn compare(index:i32,size:i32,range:f32,distance:f32,bias:f32)->f32 {
  if distance>0.01 && distance<radius {
   let coordinate=fract(atan2(delta.y,delta.x)/6.283185307+1.)*f32(size);
   let width=max(i.parameters.y/radius*f32(size)/6.283185307,1.);
+  let bias=max(0.75,pixel*0.5);
+  let bounds=depths(i32(floor(coordinate)),size,range,1);
+  // Bounds cover all PCF taps, including their interpolated neighbor. Decode
+  // identically to row zero so these branches preserve the full filter result.
+  if distance<=bounds.x+bias {
+   visibility=1.;
+  } else if distance>=bounds.y+bias+1. {
+   visibility=0.;
+  } else {
   var total=0.; var light=0.;
   for(var tap=-16;tap<=16;tap=tap+1) {
    let weight=f32(17-abs(tap));
    let x=coordinate+f32(tap)/16.*width;
    let base=i32(floor(x));
-   let a=compare(base,size,range,distance,max(0.75,pixel*0.5));
-   let b=compare(base+1,size,range,distance,max(0.75,pixel*0.5));
+   let a=compare(base,size,range,distance,bias);
+   let b=compare(base+1,size,range,distance,bias);
    light+=weight*mix(a,b,fract(x));total+=weight;
   }
   visibility=light/total;
+  }
  }
  let falloff=pow(max(1.-distance*distance/(radius*radius),0.),2.);
  return vec4(i.color.rgb,i.color.a*visibility*falloff);

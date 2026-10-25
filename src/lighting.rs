@@ -14,7 +14,7 @@ pub fn lamp_center(position: Vec2) -> Vec2 {
     position + vec2(0., 76.)
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Occluder {
     pub points: Vec<Vec2>,
     pub lo: Vec2,
@@ -50,7 +50,7 @@ impl Occluder {
         }
         inside
     }
-    fn interval(&self, source: Vec2, direction: Vec2) -> Option<[f32; 2]> {
+    fn interval(&self, source: Vec2, direction: Vec2, inside: bool) -> Option<[f32; 2]> {
         let end = source + direction * SHADOW_RANGE;
         if source.min(end).cmpgt(self.hi).any() || source.max(end).cmplt(self.lo).any() {
             return None;
@@ -70,7 +70,7 @@ impl Occluder {
                 exit = exit.max(t);
             }
         }
-        if self.contains(source) {
+        if inside {
             entry = 0.;
         }
         if entry < SHADOW_RANGE {
@@ -84,27 +84,82 @@ impl Occluder {
 /// Light-local angular depth map. Each texel keeps the nearest caster's entry
 /// and exit depths, so its own interior receives light without a moving
 /// point-in-polygon toggle at coarse lighting vertices. No frame history/jitter.
+#[derive(Clone)]
 pub struct ShadowMap {
     pub depths: Vec<[f32; 2]>,
 }
 impl ShadowMap {
     pub fn new(center: Vec2, blockers: &[&Occluder]) -> Self {
-        let depths = (0..SHADOW_SAMPLES)
-            .map(|i| {
+        let mut map = Self {
+            depths: vec![[SHADOW_RANGE; 2]; SHADOW_SAMPLES],
+        };
+        map.add(center, blockers);
+        map
+    }
+    /// Merge in caster order, preserving nearest-entry tie behavior.
+    pub fn add(&mut self, center: Vec2, blockers: &[&Occluder]) {
+        static DIRECTIONS: std::sync::OnceLock<[Vec2; SHADOW_SAMPLES]> = std::sync::OnceLock::new();
+        let directions = DIRECTIONS.get_or_init(|| {
+            std::array::from_fn(|i| {
                 let angle = i as f32 * std::f32::consts::TAU / SHADOW_SAMPLES as f32;
-                let direction = vec2(angle.cos(), angle.sin());
-                let mut nearest = [SHADOW_RANGE; 2];
-                for caster in blockers {
-                    if let Some(interval) = caster.interval(center, direction)
-                        && interval[0] < nearest[0]
-                    {
-                        nearest = interval;
-                    }
-                }
-                nearest
+                vec2(angle.cos(), angle.sin())
             })
-            .collect();
-        Self { depths }
+        });
+        for caster in blockers {
+            let inside = caster.contains(center);
+            for (nearest, &direction) in self.depths.iter_mut().zip(directions) {
+                if let Some(interval) = caster.interval(center, direction, inside)
+                    && interval[0] < nearest[0]
+                {
+                    *nearest = interval;
+                }
+            }
+        }
+    }
+    /// Conservative exit-depth bounds for every texel touched by the PCF kernel.
+    /// Sliding extrema keep this O(samples), including the angular wrap seam.
+    pub fn filter_bounds(&self) -> Vec<[f32; 2]> {
+        use std::collections::VecDeque;
+        let radius = (SOURCE_RADIUS / LIGHT_RADIUS * SHADOW_SAMPLES as f32 / std::f32::consts::TAU)
+            .max(1.)
+            .ceil() as usize
+            + 1;
+        let window = radius * 2 + 1;
+        let mut low: VecDeque<(usize, f32)> = VecDeque::new();
+        let mut high: VecDeque<(usize, f32)> = VecDeque::new();
+        let mut bounds = Vec::with_capacity(SHADOW_SAMPLES);
+        for i in 0..SHADOW_SAMPLES + 2 * radius {
+            let depth = self.depths[(i + SHADOW_SAMPLES - radius) % SHADOW_SAMPLES][1];
+            while low.front().is_some_and(|&(index, _)| index + window <= i) {
+                low.pop_front();
+            }
+            while high.front().is_some_and(|&(index, _)| index + window <= i) {
+                high.pop_front();
+            }
+            while low.back().is_some_and(|&(_, value)| value >= depth) {
+                low.pop_back();
+            }
+            while high.back().is_some_and(|&(_, value)| value <= depth) {
+                high.pop_back();
+            }
+            low.push_back((i, depth));
+            high.push_back((i, depth));
+            if i + 1 >= window {
+                bounds.push([low[0].1, high[0].1]);
+            }
+        }
+        bounds
+    }
+    /// Row zero stores caster depths; row one stores conservative filter bounds.
+    pub fn texture_rgba8(&self) -> Vec<u8> {
+        let mut bytes = self.rgba8();
+        bytes.extend(
+            Self {
+                depths: self.filter_bounds(),
+            }
+            .rgba8(),
+        );
+        bytes
     }
     /// RG and BA are independent 16-bit UNORM depths. The GPU decodes texels
     /// before filtering comparisons; filtering packed bytes would be incorrect.
@@ -153,6 +208,42 @@ impl ShadowMap {
             total += weight;
         }
         light / total
+    }
+}
+
+/// Per-light world-space cache. Geometry equality makes removal, motion, layer
+/// rebuilds, and light relocation safe without frame counters or camera keys.
+#[derive(Default)]
+pub struct ShadowCache {
+    center: Option<Vec2>,
+    terrain: Vec<Occluder>,
+    moving: Vec<Occluder>,
+    terrain_map: Option<ShadowMap>,
+    combined: Option<ShadowMap>,
+}
+impl ShadowCache {
+    /// Returns a map only when its GPU texture needs updating.
+    pub fn update(
+        &mut self,
+        center: Vec2,
+        terrain: &[&Occluder],
+        moving: &[&Occluder],
+    ) -> Option<&ShadowMap> {
+        let static_changed =
+            self.center != Some(center) || !self.terrain.iter().eq(terrain.iter().copied());
+        if !static_changed && self.moving.iter().eq(moving.iter().copied()) {
+            return None;
+        }
+        if static_changed {
+            self.terrain_map = Some(ShadowMap::new(center, terrain));
+            self.terrain = terrain.iter().map(|o| (*o).clone()).collect();
+        }
+        let mut combined = self.terrain_map.as_ref().unwrap().clone();
+        combined.add(center, moving);
+        self.combined = Some(combined);
+        self.center = Some(center);
+        self.moving = moving.iter().map(|o| (*o).clone()).collect();
+        self.combined.as_ref()
     }
 }
 

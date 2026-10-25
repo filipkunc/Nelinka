@@ -582,6 +582,16 @@ impl ObjectArt {
             self.outline(o, pos, view);
         }
     }
+    pub fn cave_mouths(
+        &self,
+        o: &Object,
+        level: &nelinka::document::Level,
+        scenery: &crate::scenery::Scenery,
+        view: View,
+        exposed: [bool; 2],
+    ) {
+        cave::mouths(o, level, scenery, view, exposed);
+    }
     pub fn outline(&self, o: &Object, pos: Vec2, view: View) {
         let (lo, hi) = o.bounds_at(pos);
         let a = view.screen(lo);

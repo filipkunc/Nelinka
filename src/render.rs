@@ -73,6 +73,7 @@ pub struct Renderer {
     cached_polygons: Vec<Polygon>,
     cached_occluders: Vec<nelinka::lighting::Occluder>,
     shadow_textures: Vec<Texture2D>,
+    shadow_caches: Vec<nelinka::lighting::ShadowCache>,
 }
 impl Renderer {
     pub fn new() -> Self {
@@ -109,6 +110,7 @@ impl Renderer {
             cached_polygons: Vec::new(),
             cached_occluders: Vec::new(),
             shadow_textures: Vec::new(),
+            shadow_caches: Vec::new(),
         }
     }
     /// Cache actual game artwork once for the object library. No authored state is used.
@@ -405,7 +407,29 @@ impl Renderer {
                 }
                 DrawItem::Object(i) => {
                     let object = &level.objects[i];
-                    if matches!(
+                    if object.kind == nelinka::objects::ObjectKind::CaveBackdrop {
+                        let (lo, hi) = object.bounds_at(object.position);
+                        let mut exposed = [true; 2];
+                        for other in &level.objects {
+                            if other.id == object.id
+                                || other.kind != nelinka::objects::ObjectKind::CaveBackdrop
+                                || level.layer(other.id) != level.layer(object.id)
+                            {
+                                continue;
+                            }
+                            let (a, b) = other.bounds_at(other.position);
+                            if a.y <= lo.y && b.y >= hi.y {
+                                exposed[0] &= !(a.x < lo.x && b.x >= lo.x);
+                                exposed[1] &= !(a.x <= hi.x && b.x > hi.x);
+                            }
+                        }
+                        self.object_art.draw(object, None, view, time, false, 0.);
+                        self.object_art
+                            .cave_mouths(object, level, &self.scenery, view, exposed);
+                        if collisions {
+                            self.object_art.outline(object, object.position, view);
+                        }
+                    } else if matches!(
                         object.kind,
                         nelinka::objects::ObjectKind::Water
                             | nelinka::objects::ObjectKind::Waterfall
@@ -501,6 +525,7 @@ impl Renderer {
             ));
             lighting::draw(
                 &mut self.shadow_textures,
+                &mut self.shadow_caches,
                 &lamps,
                 &self.cached_occluders,
                 &moving_occluders,

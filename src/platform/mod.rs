@@ -212,6 +212,15 @@ impl Default for Instance {
     }
 }
 thread_local! {static QUAD:Arc<Geometry>=Geometry::new(vec![Vertex::new(0.,0.,0.,0.,0.,WHITE),Vertex::new(1.,0.,0.,1.,0.,WHITE),Vertex::new(1.,1.,0.,1.,1.,WHITE),Vertex::new(0.,1.,0.,0.,1.,WHITE)],vec![0,1,2,0,2,3]);static GRID:Arc<Geometry>={let vertices=(0..=4).flat_map(|y|(0..=8).map(move|x|Vertex::new(x as f32/8.,y as f32/4.,0.,x as f32/8.,y as f32/4.,WHITE))).collect();let indices=(0..4).flat_map(|y|(0..8).flat_map(move|x|{let i=y*9+x;[i,i+1,i+10,i,i+10,i+9]})).collect();Geometry::new(vertices,indices)};}
+thread_local! {
+    static TRIANGLE: Arc<Geometry> = Geometry::new(
+        vec![Vertex::new(0., 0., 0., 0., 0., WHITE),
+             Vertex::new(1., 0., 0., 1., 0., WHITE),
+             Vertex::new(0., 1., 0., 0., 1., WHITE)],
+        vec![0, 1, 2],
+    );
+}
+
 pub fn draw_instance(texture: &Texture2D, instance: Instance, deform: bool) {
     let geometry = if deform {
         GRID.with(Clone::clone)
@@ -330,8 +339,37 @@ pub fn clear_background(c: Color) {
     with(|s| s.clear = c);
 }
 pub fn draw_mesh(mesh: &Mesh) {
+    let command = mesh_command(mesh);
+    with(|s| s.commands.push(command));
+}
+
+fn mesh_command(mesh: &Mesh) -> Command {
     let mut instance = Instance::default();
-    let geometry = if mesh.vertices.len() == 4
+    let geometry = if mesh.vertices.len() == 3
+        && mesh.indices == [0, 1, 2]
+        && mesh
+            .vertices
+            .iter()
+            .all(|v| v.color == mesh.vertices[0].color)
+    {
+        // Moving/clipped cave relief used to create a new pair of GPU buffers
+        // for each screen-space triangle every frame. Keep geometry shared;
+        // both arbitrary triangle positions and UVs are affine attributes.
+        let v = &mesh.vertices;
+        let p = Vec2::from(v[0].position);
+        let uv = Vec2::from(v[0].uv);
+        instance = Instance {
+            origin: p.to_array(),
+            axis_x: (Vec2::from(v[1].position) - p).to_array(),
+            axis_y: (Vec2::from(v[2].position) - p).to_array(),
+            uv_origin: uv.to_array(),
+            uv_x: (Vec2::from(v[1].uv) - uv).to_array(),
+            uv_y: (Vec2::from(v[2].uv) - uv).to_array(),
+            tint: v[0].color,
+            ..Default::default()
+        };
+        TRIANGLE.with(Clone::clone)
+    } else if mesh.vertices.len() == 4
         && mesh.indices == [0, 1, 2, 0, 2, 3]
         && mesh
             .vertices
@@ -365,16 +403,15 @@ pub fn draw_mesh(mesh: &Mesh) {
     } else {
         Geometry::new(mesh.vertices.clone(), mesh.indices.clone())
     };
-    with(|s| {
-        s.commands.push(Command {
-            geometry,
-            texture: mesh.texture.as_ref().map_or(0, |t| t.id),
-            instance,
-            water: None,
-            light: false,
-        })
-    });
+    Command {
+        geometry,
+        texture: mesh.texture.as_ref().map_or(0, |t| t.id),
+        instance,
+        water: None,
+        light: false,
+    }
 }
+
 pub fn draw_water(mesh: &Mesh, uniforms: [f32; 32]) {
     draw_mesh(mesh);
     with(|s| s.commands.last_mut().unwrap().water = Some(uniforms));
@@ -768,6 +805,55 @@ pub fn draw_light(texture: &Texture2D, instance: Instance) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn moving_triangles_reuse_geometry_and_preserve_interpolation() {
+        let mut mesh = Mesh {
+            vertices: vec![
+                Vertex::new(13., 7., 0., 0.2, 0.8, Color::new(0.4, 0.6, 0.7, 0.3)),
+                Vertex::new(-4., 29., 0., 0.9, 0.1, Color::new(0.4, 0.6, 0.7, 0.3)),
+                Vertex::new(37., 41., 0., 0.4, 0.6, Color::new(0.4, 0.6, 0.7, 0.3)),
+            ],
+            indices: vec![0, 1, 2],
+            texture: None,
+        };
+        let original = mesh_command(&mesh);
+        for frame in 0..300 {
+            for v in &mut mesh.vertices {
+                v.position[0] += 0.125;
+                v.position[1] -= 0.25;
+            }
+            let c = mesh_command(&mesh);
+            assert!(Arc::ptr_eq(&original.geometry, &c.geometry));
+            for weights in [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.], [0.2, 0.3, 0.5]] {
+                let expected_p: Vec2 = mesh
+                    .vertices
+                    .iter()
+                    .zip(weights)
+                    .map(|(v, w)| Vec2::from(v.position) * w)
+                    .sum();
+                let expected_uv: Vec2 = mesh
+                    .vertices
+                    .iter()
+                    .zip(weights)
+                    .map(|(v, w)| Vec2::from(v.uv) * w)
+                    .sum();
+                let p = Vec2::from(c.instance.origin)
+                    + Vec2::from(c.instance.axis_x) * weights[1]
+                    + Vec2::from(c.instance.axis_y) * weights[2];
+                let uv = Vec2::from(c.instance.uv_origin)
+                    + Vec2::from(c.instance.uv_x) * weights[1]
+                    + Vec2::from(c.instance.uv_y) * weights[2];
+                assert!((p - expected_p).length() < 0.0001, "frame {frame}");
+                assert!((uv - expected_uv).length() < 0.0001);
+                assert_eq!(c.instance.tint, mesh.vertices[0].color);
+            }
+        }
+        mesh.vertices[1].color[3] = 0.;
+        let gradient = mesh_command(&mesh);
+        assert_ne!(gradient.geometry.key, original.geometry.key);
+        assert_eq!(gradient.geometry.vertices[1].color[3], 0.);
+    }
+
     #[test]
     fn shifted_layer_shortcuts_keep_the_physical_bracket() {
         assert!(matches_key(

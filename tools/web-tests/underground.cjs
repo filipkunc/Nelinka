@@ -50,12 +50,14 @@ const key = 'nelinka-workshop-level-v2';
     await press('Control+z');assert.deepEqual(await save(),burrow);
     await ui.clearSearch();
     // Inspect the actual underground scene, keeping the authored fixture intact.
-    await page.evaluate(({key,level})=>localStorage.setItem(key,JSON.stringify({...level,spawn:[1550,720]})),{key,level:burrow});
-    await ui.load();await press('Tab');
-    for(let i=0;i<10;i++) await settle();
     fs.mkdirSync(path.resolve(__dirname,'../../screenshots'),{recursive:true});
-    await page.screenshot({path:path.resolve(__dirname,'../../screenshots/underground.png')});
-    await press('Tab');
+    for (const [name,spawn] of [['entrance',[820,632]],['interior',[1550,720]],['exit',[2480,570]]]) {
+      await page.evaluate(({key,level,spawn})=>localStorage.setItem(key,JSON.stringify({...level,spawn})),{key,level:burrow,spawn});
+      await ui.load();await press('Tab');
+      for(let i=0;i<10;i++) await settle();
+      await page.screenshot({path:path.resolve(__dirname,`../../screenshots/underground-${name}.png`)});
+      await press('Tab');
+    }
     const stopped=await save();
     assert.deepEqual(stopped.surfaces,burrow.surfaces);
     assert.deepEqual(stopped.objects,burrow.objects);

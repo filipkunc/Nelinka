@@ -176,3 +176,136 @@ fn shadow_map_wrap_and_packed_depths_are_continuous() {
         }
     }
 }
+
+#[test]
+fn cached_maps_match_full_rebuilds_after_geometry_and_light_changes() {
+    use lighting::{ShadowCache, ShadowMap};
+    let mut cache = ShadowCache::default();
+    let mut terrain = Occluder::rectangle(vec2(-150., 100.), vec2(150., 130.));
+    let mut moving = Occluder::rectangle(vec2(20., 30.), vec2(60., 70.));
+    let mut center = Vec2::ZERO;
+    for step in 0..7 {
+        match step {
+            1 => moving = Occluder::rectangle(vec2(-20., 30.), vec2(20., 70.)),
+            2 => terrain = Occluder::rectangle(vec2(-150., 80.), vec2(150., 130.)),
+            3 => center = vec2(-80., 10.),
+            _ => {}
+        }
+        let fixed: Vec<_> = if step == 5 { vec![] } else { vec![&terrain] };
+        let dynamic: Vec<_> = if step == 4 { vec![] } else { vec![&moving] };
+        let all: Vec<_> = fixed.iter().chain(&dynamic).copied().collect();
+        let expected = ShadowMap::new(center, &all).rgba8();
+        assert_eq!(
+            cache.update(center, &fixed, &dynamic).unwrap().rgba8(),
+            expected
+        );
+        assert!(
+            cache.update(center, &fixed, &dynamic).is_none(),
+            "Unchanged geometry must not rebuild/upload"
+        );
+    }
+    let mut empty = ShadowCache::default();
+    assert!(empty.update(Vec2::ZERO, &[], &[]).is_some());
+    assert!(empty.update(Vec2::ZERO, &[], &[]).is_none());
+}
+
+#[test]
+fn filter_bounds_cover_every_interpolated_tap_including_wrap() {
+    use lighting::{LIGHT_RADIUS, SHADOW_RANGE, SHADOW_SAMPLES, SOURCE_RADIUS, ShadowMap};
+    let caster = Occluder::rectangle(vec2(40., -40.), vec2(70., 40.));
+    let enclosing = Occluder::rectangle(vec2(-80., -90.), vec2(80., 90.));
+    for blockers in [
+        vec![],
+        vec![&caster],
+        vec![&enclosing],
+        vec![&caster, &enclosing],
+    ] {
+        let map = ShadowMap::new(Vec2::ZERO, &blockers);
+        let bounds = map.filter_bounds();
+        assert_eq!(bounds.len(), SHADOW_SAMPLES);
+        let bytes = map.texture_rgba8();
+        assert_eq!(bytes.len(), SHADOW_SAMPLES * 8);
+        assert_eq!(&bytes[..SHADOW_SAMPLES * 4], map.rgba8());
+        let decode = |row: usize, index: usize| {
+            let p = &bytes[(row * SHADOW_SAMPLES + index) * 4..];
+            [
+                u16::from_be_bytes([p[0], p[1]]) as f32 / 65535. * SHADOW_RANGE,
+                u16::from_be_bytes([p[2], p[3]]) as f32 / 65535. * SHADOW_RANGE,
+            ]
+        };
+        let width =
+            (SOURCE_RADIUS / LIGHT_RADIUS * SHADOW_SAMPLES as f32 / std::f32::consts::TAU).max(1.);
+        for index in 0..SHADOW_SAMPLES {
+            let [low, high] = decode(1, index);
+            for fraction in [0., 0.499, 0.999] {
+                for tap in -16..=16 {
+                    let base = (index as f32 + fraction + tap as f32 / 16. * width).floor() as i32;
+                    for neighbor in [base, base + 1] {
+                        let [front, back] =
+                            decode(0, neighbor.rem_euclid(SHADOW_SAMPLES as i32) as usize);
+                        assert!(front <= back);
+                        assert!(
+                            low <= back && high >= back,
+                            "Unsafe shortcut at {index}: {low} <= {back} <= {high}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "release-only lighting cache cost probe; timings depend on the machine"]
+fn cached_burrow_lighting_cost() {
+    use lighting::{LIGHT_RADIUS, ShadowCache};
+    let level = Level::from_json(include_str!("../levels/burrow.json")).unwrap();
+    let terrain: Vec<_> = level
+        .surfaces
+        .iter()
+        .map(|s| Occluder::new(nelinka::geometry::Polygon::from_surface(s).points))
+        .collect();
+    let objects: Vec<_> = level
+        .objects
+        .iter()
+        .flat_map(|o| lighting::object(o, o.position, false, false))
+        .collect();
+    let lamps: Vec<_> = level
+        .objects
+        .iter()
+        .filter(|o| o.kind == ObjectKind::MineLamp)
+        .map(|o| lighting::lamp_center(o.position))
+        .collect();
+    for moving in [false, true] {
+        let mut caches: Vec<_> = lamps.iter().map(|_| ShadowCache::default()).collect();
+        let start = std::time::Instant::now();
+        let frames = 300;
+        for frame in 0..frames {
+            let dog = lighting::puppy(RenderPose {
+                feet: vec2(1550. + if moving { frame as f32 * 0.1 } else { 0. }, 720.),
+                facing: 1.,
+                grounded: true,
+                landing_age: 1.,
+                ..Default::default()
+            });
+            for (&center, cache) in lamps.iter().zip(&mut caches) {
+                let fixed: Vec<_> = terrain
+                    .iter()
+                    .filter(|o| o.near(center, LIGHT_RADIUS))
+                    .collect();
+                let dynamic: Vec<_> = objects
+                    .iter()
+                    .chain(std::iter::once(&dog))
+                    .filter(|o| o.near(center, LIGHT_RADIUS))
+                    .collect();
+                if let Some(map) = cache.update(center, &fixed, &dynamic) {
+                    std::hint::black_box(map.texture_rgba8());
+                }
+            }
+        }
+        println!(
+            "Three cached burrow lights (moving={moving}): {:.3} ms/frame (CPU, including filter bounds)",
+            start.elapsed().as_secs_f64() * 1000. / frames as f64
+        );
+    }
+}

@@ -14,6 +14,7 @@ pub struct Scenery {
     pub atlas: Atlas,
     background: Texture2D,
     plants: Texture2D,
+    cave_vines: Texture2D,
 }
 
 fn texture(bytes: &[u8]) -> Texture2D {
@@ -28,6 +29,7 @@ impl Scenery {
             terrain: texture(include_bytes!("../assets/meadow-terrain.png")),
             background: texture(include_bytes!("../assets/meadow-background.png")),
             plants: texture(include_bytes!("../assets/meadow-plants.png")),
+            cave_vines: texture(include_bytes!("../assets/meadow-cave-vines.png")),
             atlas: serde_json::from_str(include_str!("../assets/meadow-atlas.json"))
                 .expect("Embedded meadow atlas"),
         }
@@ -56,6 +58,25 @@ impl Scenery {
                 },
             );
         }
+    }
+
+    /// Painted hanging foliage, registered at the stem's upper attachment.
+    pub fn cave_vines(&self, anchor: Vec2, height: f32, flip: bool, view: View) {
+        // Crop only transparent padding; retain the generated pigment and alpha.
+        let size = vec2(height * 510. / 1600., height) * view.zoom;
+        let p = view.screen(anchor) - vec2(size.x * if flip { 0.57 } else { 0.43 }, 0.);
+        draw_texture_ex(
+            &self.cave_vines,
+            p.x,
+            p.y,
+            WHITE,
+            DrawTextureParams {
+                source: Some(Rect::new(240., 0., 510., 1600.)),
+                dest_size: Some(size),
+                flip_x: flip,
+                ..Default::default()
+            },
+        );
     }
 
     pub fn plant(&self, kind: usize, root: Vec2, width: f32, angle: f32, view: View, time: f32) {

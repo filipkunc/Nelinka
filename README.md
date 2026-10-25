@@ -139,7 +139,11 @@ ceiling attachment point to hang a caged lantern. Its warm glow is steady;
 lamps do not block movement. Their light now warms the dog and nearby objects,
 with soft dynamic shadows from terrain, Nelinka, creatures and props. Each light
 uses a 4,096-direction shadow map and a deterministic 33-tap
-GPU filter, evaluated per pixel. This replaces the coarse, seven-ray light grid
+GPU filter at shadow edges. Conservative angular depth bounds skip the filter
+in fully lit or fully shadowed regions without reducing the edge sample count.
+Per-lamp caches reuse static terrain maps and upload textures only when nearby
+geometry or the emitter changes; camera movement alone does not rebuild them.
+This replaces the coarse, seven-ray light grid
 that could pulse during movement. There is no temporal jitter or history blur;
 other lamps can fill a shadow. Terrain uses the authored geometry, while sprites
 use simplified
@@ -148,7 +152,11 @@ cosmetic and never changes collision or the saved document. Light fields are
 culled to the viewport and nearby casters. To measure shadow-map construction
 cost without a window, run
 `cargo test --release --no-default-features --test lighting -- --ignored --nocapture`;
-this reports CPU shadow-map construction only, not whole-frame or GPU filtering time.
+this reports full-rebuild and cached stationary/moving CPU costs, including
+filter bounds for cached updates, not whole-frame or GPU filtering time. With the
+release web build served locally, `node tools/web-tests/lighting-cost.cjs` compares
+unlit and lit stationary burrow frame cadence under SwiftShader WebGL. These are
+software-rendered whole-frame timings, not hardware GPU timings or an FPS guarantee.
 
 The filtering approach follows the shadow-map/PCF family described in
 [Godot's 2D lighting documentation](https://docs.godotengine.org/en/stable/tutorials/2d/2d_lights_and_shadows.html).
@@ -452,7 +460,10 @@ storage/input; it does not change persisted level semantics or artwork provenanc
 
 The high-level drawing API records ordered commands. Adjacent compatible commands
 use instancing; transparent draws retain painter's order. Terrain and branch
-commands rebuild when the authored snapshot changes. GPU geometry is cached;
+commands rebuild when the authored snapshot changes. Uniform-color triangles
+(including textured cave relief) share one unit mesh, with positions and UVs
+in per-instance attributes. Camera motion therefore does not fill the geometry
+cache with copies of those triangles or trigger bulk eviction stalls. GPU geometry is cached;
 quads, ellipses and deforming sprites share meshes. Instance transforms, foliage
 sway, puppy landing bend and object deformation execute in WGSL. Stream buffers,
 native staging uploads, water uniforms and scene snapshots are reused. Water copies the

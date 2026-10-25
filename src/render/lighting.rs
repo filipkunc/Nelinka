@@ -1,6 +1,6 @@
 use super::*;
 use nelinka::{
-    lighting::{self, LIGHT_RADIUS, Occluder, SHADOW_SAMPLES, SOURCE_RADIUS, ShadowMap},
+    lighting::{self, LIGHT_RADIUS, Occluder, SHADOW_SAMPLES, SOURCE_RADIUS, ShadowCache},
     objects::ObjectKind,
 };
 
@@ -18,27 +18,36 @@ pub(super) fn visible_lamps(level: &Level, view: View) -> Vec<Vec2> {
 
 pub(super) fn draw(
     textures: &mut Vec<Texture2D>,
+    caches: &mut Vec<ShadowCache>,
     lamps: &[Vec2],
     terrain: &[Occluder],
     moving: &[Occluder],
     view: View,
 ) {
     for (slot, &center) in lamps.iter().enumerate() {
-        let blockers: Vec<_> = terrain
+        let terrain: Vec<_> = terrain
             .iter()
-            .chain(moving)
             .filter(|o| o.near(center, LIGHT_RADIUS))
             .collect();
-        let bytes = ShadowMap::new(center, &blockers).rgba8();
-        if slot == textures.len() {
-            textures.push(with(|s| {
-                s.gpu
-                    .as_mut()
-                    .unwrap()
-                    .texture(SHADOW_SAMPLES as u32, 1, &bytes)
-            }));
-        } else {
-            update_texture(&textures[slot], &bytes);
+        let moving: Vec<_> = moving
+            .iter()
+            .filter(|o| o.near(center, LIGHT_RADIUS))
+            .collect();
+        if slot == caches.len() {
+            caches.push(ShadowCache::default());
+        }
+        if let Some(map) = caches[slot].update(center, &terrain, &moving) {
+            let bytes = map.texture_rgba8();
+            if slot == textures.len() {
+                textures.push(with(|s| {
+                    s.gpu
+                        .as_mut()
+                        .unwrap()
+                        .texture(SHADOW_SAMPLES as u32, 2, &bytes)
+                }));
+            } else {
+                update_texture(&textures[slot], &bytes);
+            }
         }
         let p = view.screen(center - Vec2::splat(LIGHT_RADIUS));
         let diameter = LIGHT_RADIUS * 2. * view.zoom;
