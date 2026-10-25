@@ -10,7 +10,7 @@ const fs=require('node:fs');
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
   const key='nelinka-workshop-level-v2';
-  const fixture={version:5,name:'Selection commands',spawn:[150,448],exit:[1800,448],treats:[],objects:[],surfaces:[
+  const fixture={version:7,name:'Selection commands',spawn:[150,448],exit:[1800,448],treats:[],objects:[],surfaces:[
    {id:0,a:[-256,448],b:[2048,448],depth:500,material:'grass',one_way:false},
    {id:1,a:[320,330],b:[560,330],depth:70,material:'wood',one_way:true}
   ]};

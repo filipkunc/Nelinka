@@ -15,7 +15,7 @@ const key='nelinka-workshop-level-v2';
   const tour=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../levels/objects-tour.json'),'utf8'));
   const water=structuredClone(tour.objects.find(o=>o.kind==='water'));
   water.position=[450,470];water.size=[500,180];
-  const fixture={version:5,name:'Water shader review',spawn:[150,448],exit:[1800,448],treats:[],objects:[water],surfaces:[{id:0,a:[-256,448],b:[200,448],depth:650,material:'grass',one_way:false}]};
+  const fixture={version:7,name:'Water shader review',spawn:[150,448],exit:[1800,448],treats:[],objects:[water],surfaces:[{id:0,a:[-256,448],b:[200,448],depth:650,material:'grass',one_way:false}]};
   await page.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});
   await page.reload();await page.locator('canvas[data-ready=true]').waitFor({timeout:30000});
   const settle = async () => {

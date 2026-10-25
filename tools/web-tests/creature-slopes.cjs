@@ -11,7 +11,7 @@ const path=require('node:path');
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
   const key='nelinka-workshop-level-v2';
   const creature=(id,kind,position)=>({id,kind,position,size:kind==='duckling'?[30,30]:[44,29],travel:[60,0],period:6.5,speed:kind==='frog'?70:32,text:''});
-  const fixture={version:5,name:'Creature slope footing',spawn:[40,520],exit:[1800,520],treats:[],objects:[
+  const fixture={version:7,name:'Creature slope footing',spawn:[40,520],exit:[1800,520],treats:[],objects:[
    creature(10,'frog',[100,316]),creature(11,'hedgehog',[190,280]),creature(12,'duckling',[250,237]),
    creature(13,'frog',[390,256]),creature(14,'hedgehog',[470,288]),creature(15,'duckling',[570,309]),
   ],surfaces:[

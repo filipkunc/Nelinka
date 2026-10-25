@@ -28,7 +28,7 @@ const key='nelinka-workshop-level-v2';
   const save=async()=>{await press('Control+s');return page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);};
   const load=async fixture=>{await page.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});await page.reload();await page.locator('canvas[data-ready=true]').waitFor();await page.locator('canvas').focus();await settle();await click(1395,62);};
   const screen=p=>[(p[0]-250)*1.4+720,(p[1]-368)*1.4+476];
-  const base={version:5,name:'Object refinement review',spawn:[150,448],exit:[1800,448],treats:[],objects:[],surfaces:[{id:0,a:[-256,600],b:[2200,600],depth:650,material:'grass',one_way:false}]};
+  const base={version:7,name:'Object refinement review',spawn:[150,448],exit:[1800,448],treats:[],objects:[],surfaces:[{id:0,a:[-256,600],b:[2200,600],depth:650,material:'grass',one_way:false}]};
   const ui = require('./editor-ui.cjs')(page, click, press, settle);
   await load(base);
   await ui.choose('Water');

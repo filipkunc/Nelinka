@@ -19,7 +19,7 @@ const path=require('node:path');
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   const tour=JSON.parse(fs.readFileSync(path.join(__dirname,'../../levels/objects-tour.json'),'utf8'));
   const object=(kind,id,position,size)=>({...tour.objects.find(o=>o.kind===kind),id,position,size,travel:[0,0]});
-  const fixture={version:5,name:'WebGPU water and DPI',spawn:[150,448],exit:[1800,600],treats:[],surfaces:[{id:0,a:[-256,600],b:[2200,600],depth:300,material:'grass',one_way:false}],objects:[object('water',1,[400,540],[500,120]),object('waterfall',2,[470,200],[96,340]),object('moving_log',3,[300,400],[180,48])]};
+  const fixture={version:7,name:'WebGPU water and DPI',spawn:[150,448],exit:[1800,600],treats:[],surfaces:[{id:0,a:[-256,600],b:[2200,600],depth:300,material:'grass',one_way:false}],objects:[object('water',1,[400,540],[500,120]),object('waterfall',2,[470,200],[96,340]),object('moving_log',3,[300,400],[180,48])]};
   await page.addInitScript(f=>localStorage.setItem('nelinka-workshop-level-v2',JSON.stringify(f)),fixture);
   await page.goto(process.env.NELINKA_URL||'http://127.0.0.1:8765');
   await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
