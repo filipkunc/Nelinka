@@ -567,6 +567,65 @@ denied, 105 core tests, 112 all-feature tests, the explicit native staging
 readback test, release web build, editor smoke, water, underground, palette,
 painter-order and all four lighting backend/density combinations passed.
 
+For WebGPU spike diagnosis, the optional probes below use isolated Playwright
+browser contexts. Install the browser-test dependencies with
+`npm ci --prefix tools/web-tests` and, if needed, install Chromium with
+`npx --prefix tools/web-tests playwright install chromium`. Build the release
+site with `scripts/build-web.sh`, then serve it in a separate terminal:
+
+```sh
+python3 -m http.server 8795 --bind 127.0.0.1 --directory dist
+```
+
+Run these commands from the repository root. `NELINKA_URL` selects another local
+build. The first probe correlates submission gaps with light updates, GPU
+allocations and callback duration; its API wrappers add overhead. Verify the
+recorded adapter and physical canvas size: headless Chromium can choose
+SwiftShader even when `NELINKA_HARDWARE=1` requests the default adapter.
+
+```sh
+NELINKA_HARDWARE=1 NELINKA_HEADED=1 NELINKA_SAMPLES=1800 \
+  node tools/web-tests/lighting-spikes.cjs
+
+NELINKA_MODE=moving NELINKA_TRACE=/tmp/nelinka.pftrace \
+  node tools/web-tests/webgpu-trace.cjs
+```
+
+The trace recorder opens a visible Chromium window and records Perfetto data
+without per-frame JavaScript wrappers or Playwright polling. It saves browser
+revision, adapter, canvas, launch flags and GPU details alongside the trace.
+`NELINKA_SECONDS` sets the duration (default 12, maximum 60). Trace modes are
+`static` (editor with cached lights), `idle` (stationary play), `moving`, `unlit`
+(moving with lamps removed), and `minimal` (one WebGPU clear pass, fixed
+2088×1305 backing size). The spike probe instead supports `static`, `moving`,
+`unlit` and `traverse`; `NELINKA_OUTPUT` selects its JSON output path.
+
+Open `.pftrace` files in [Perfetto](https://ui.perfetto.dev), or use its
+[trace processor](https://perfetto.dev/docs/quickstart/trace-analysis):
+
+```sh
+trace_processor query -f tools/web-tests/webgpu-trace.sql /tmp/nelinka.pftrace
+
+NELINKA_MODE=minimal NELINKA_BROWSER_ARGS='["--enable-gpu-service-tracing"]' \
+  NELINKA_TRACE=/tmp/nelinka-gl.pftrace node tools/web-tests/webgpu-trace.cjs
+trace_processor query -f tools/web-tests/webgpu-gl-calls.sql /tmp/nelinka-gl.pftrace
+```
+
+These queries measure host callback intervals and GPU-process task durations,
+not isolated GPU execution times. Keep other profiling/build tasks idle while
+recording; check the saved buffer-loss flag and SQL trace-health output. Keep raw
+captures and downloaded upstream sources under the gitignored `captures/` or
+outside the checkout.
+
+On 2026-10-26, Chromium 148.0.7778.96 with an RTX 5070 Ti and NVIDIA 615.78.08
+showed 43–49 ms `glDeleteSemaphoresEXT` calls exactly every 512 deletions in the
+full-game trace, also reproduced by the minimal canvas. This strongly matches
+the [NVIDIA semaphore-cleanup report and reproduction confirmation (6931032)](https://forums.developer.nvidia.com/t/615-71-09-gldeletesemaphoresext-blocks-for-16-ms-on-every-512th-call-gl-ext-semaphore-fd/385870).
+Setting `NELINKA_BROWSER_ARGS='["--use-angle=vulkan"]'` avoided the periodic
+stall in the local comparison. This is an isolated browser-launch workaround,
+not a game change or a guarantee for other drivers; websites cannot set it for
+visitors. GC pauses did not overlap the periodic stalls in those captures.
+
 For measurements in VS Code, select **Nelinka: Performance (Release, VSync)**
 or **Nelinka: Performance (Release, Uncapped)** and use **Run Without Debugging**
 (Ctrl+F5). The existing Editor/Play configurations are explicitly labeled Debug;
