@@ -243,9 +243,8 @@ fn levels_validate_and_progress_roundtrips_without_touching_editor_saves() {
         let flag = level
             .objects
             .iter()
-            .find(|o| o.kind == ObjectKind::Checkpoint)
-            .unwrap();
-        g.checkpoint = Some(flag.id);
+            .find(|o| o.kind == ObjectKind::Checkpoint);
+        g.checkpoint = flag.map(|o| o.id);
         for (o, s) in level.objects.iter().zip(&mut g.objects) {
             if matches!(
                 o.kind,
@@ -267,7 +266,8 @@ fn levels_validate_and_progress_roundtrips_without_touching_editor_saves() {
             restored.has_key(),
             level.objects.iter().any(|o| o.kind == ObjectKind::Key)
         );
-        assert_eq!(restored.feet(), flag.position);
+        assert_eq!(restored.checkpoint, g.checkpoint);
+        assert_eq!(restored.feet(), flag.map_or(level.spawn, |o| o.position));
         assert_eq!(restored.level, level);
     }
     assert!(progress.completed.iter().all(|v| *v));

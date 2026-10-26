@@ -14,7 +14,7 @@ pub struct Scenery {
     pub atlas: Atlas,
     background: Texture2D,
     plants: Texture2D,
-    cave_vines: Texture2D,
+    vine_leaves: Texture2D,
 }
 
 fn texture(bytes: &[u8]) -> Texture2D {
@@ -29,7 +29,7 @@ impl Scenery {
             terrain: texture(include_bytes!("../assets/meadow-terrain.png")),
             background: texture(include_bytes!("../assets/meadow-background.png")),
             plants: texture(include_bytes!("../assets/meadow-plants.png")),
-            cave_vines: texture(include_bytes!("../assets/meadow-cave-vines.png")),
+            vine_leaves: texture(include_bytes!("../assets/meadow-cave-vines.png")),
             atlas: serde_json::from_str(include_str!("../assets/meadow-atlas.json"))
                 .expect("Embedded meadow atlas"),
         }
@@ -60,19 +60,38 @@ impl Scenery {
         }
     }
 
-    /// Painted hanging foliage, registered at the stem's upper attachment.
-    pub fn cave_vines(&self, anchor: Vec2, height: f32, flip: bool, view: View) {
-        // Crop only transparent padding; retain the generated pigment and alpha.
-        let size = vec2(height * 510. / 1600., height) * view.zoom;
-        let p = view.screen(anchor) - vec2(size.x * if flip { 0.57 } else { 0.43 }, 0.);
+    pub fn cave_vines(&self, object: &nelinka::objects::Object, view: View) {
+        for triangle in nelinka::vines::generate(object.id, object.size, object.flip_x) {
+            let points = triangle.points.map(|p| view.screen(object.position + p));
+            let [r, g, b_color, alpha] = triangle.color;
+            let color = Color::new(r, g, b_color, alpha);
+            if let Some(uv) = triangle.uv {
+                draw_mesh(&Mesh {
+                    vertices: points
+                        .into_iter()
+                        .zip(uv)
+                        .map(|(p, uv)| Vertex::new(p.x, p.y, 0., uv.x, uv.y, color))
+                        .collect(),
+                    indices: vec![0, 1, 2],
+                    texture: Some(self.vine_leaves.clone()),
+                });
+            } else {
+                draw_triangle(points[0], points[1], points[2], color);
+            }
+        }
+    }
+
+    pub fn grass_tuft(&self, anchor: Vec2, size: Vec2, flip: bool, view: View) {
+        let [x, y, w, h] = self.atlas.plants[0];
+        let p = view.screen(anchor - vec2(size.x * 0.5, 0.));
         draw_texture_ex(
-            &self.cave_vines,
+            &self.plants,
             p.x,
             p.y,
             WHITE,
             DrawTextureParams {
-                source: Some(Rect::new(240., 0., 510., 1600.)),
-                dest_size: Some(size),
+                source: Some(Rect::new(x, y, w, h)),
+                dest_size: Some(size * view.zoom),
                 flip_x: flip,
                 ..Default::default()
             },

@@ -18,7 +18,7 @@ const path = require('node:path');
     const object = (id,kind,position,size,text='') => ({id,kind,position,size,travel:[0,0],period:6.5,speed:0,text});
     const burrow = JSON.parse(fs.readFileSync(path.join(__dirname,'../../levels/burrow.json')));
     burrow.spawn = [1550,720];
-    const water = {version:7,name:'Batch dependency check',spawn:[300,500],exit:[1500,500],treats:[],
+    const water = {version:8,name:'Batch dependency check',spawn:[300,500],exit:[1500,500],treats:[],
       surfaces:[{id:0,a:[-200,500],b:[1800,500],depth:500,material:'rock',one_way:false}],
       objects:[object(1,'cave_backdrop',[400,0],[1200,900]),object(2,'mine_lamp',[300,294],[40,100]),
         object(3,'mine_lamp',[650,250],[40,100]),object(4,'stone',[470,450],[75,30]),

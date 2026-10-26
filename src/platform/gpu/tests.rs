@@ -1,5 +1,37 @@
 use super::*;
 #[test]
+fn local_refraction_snapshots_round_outward_and_clip_at_each_dpi() {
+    let mut uniforms = [0.; 32];
+    for dpi in [1., 1.5, 2.] {
+        let size = wgpu::Extent3d {
+            width: (800. * dpi) as u32,
+            height: (600. * dpi) as u32,
+            depth_or_array_layers: 1,
+        };
+        assert_eq!(
+            water_snapshot_region(&uniforms, size, dpi),
+            (wgpu::Origin3d::ZERO, size)
+        );
+        uniforms[28..32].copy_from_slice(&[101.25, 77.75, 224.25, 168.25]);
+        let (origin, extent) = water_snapshot_region(&uniforms, size, dpi);
+        assert!((origin.x as f32) <= 101.25 * dpi);
+        assert!((origin.y as f32) <= 77.75 * dpi);
+        assert!(((origin.x + extent.width) as f32) >= 224.25 * dpi);
+        assert!(((origin.y + extent.height) as f32) >= 168.25 * dpi);
+        assert!(extent.width * extent.height < size.width * size.height / 20);
+        uniforms[28..32].copy_from_slice(&[-20., -10., 805., 620.]);
+        assert_eq!(
+            water_snapshot_region(&uniforms, size, dpi),
+            (wgpu::Origin3d::ZERO, size)
+        );
+        uniforms[28..32].copy_from_slice(&[790., 590., 820., 630.]);
+        let (origin, extent) = water_snapshot_region(&uniforms, size, dpi);
+        assert_eq!(origin.x + extent.width, size.width);
+        assert_eq!(origin.y + extent.height, size.height);
+        uniforms = [0.; 32];
+    }
+}
+#[test]
 fn frame_uniforms_keep_lights_water_and_thumbnails_distinct() {
     for alignment in [16, 64, 256] {
         let mut stream = UniformStream::new(alignment);

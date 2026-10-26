@@ -472,7 +472,7 @@ impl Editor {
         self.begin();
         // Materialize implicit backdrop layers before compacting all ranks.
         for object in &self.level.objects {
-            if object.kind == ObjectKind::CaveBackdrop {
+            if object.kind.background() {
                 self.level.layers.entry(object.id).or_insert(-1);
             }
         }

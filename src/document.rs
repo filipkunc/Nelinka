@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
 pub const TILE: f32 = 64.; // editor grid spacing, not a separate terrain representation
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 pub const MAX_DEPTH: f32 = 4096.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,7 +64,7 @@ pub struct Level {
     pub surfaces: Vec<Surface>,
     pub treats: Vec<Treat>,
     pub objects: Vec<crate::objects::Object>,
-    /// Visual layers only; backdrops default to -1, all other items to zero.
+    /// Visual layers only; backdrops and cave details default to -1, others to zero.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub layers: BTreeMap<u32, i32>,
 }
@@ -77,6 +77,21 @@ impl Level {
             return Err("Level exceeds 4 MB".into());
         }
         let mut value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let legacy_caves = value["version"]
+            .as_u64()
+            .is_some_and(|v| (2..=7).contains(&v));
+        if legacy_caves
+            && value["objects"].as_array().is_some_and(|objects| {
+                objects.iter().any(|o| {
+                    matches!(
+                        o["kind"].as_str(),
+                        Some("cave_edge" | "hanging_vines" | "loose_rock" | "grass_tuft")
+                    ) || o.get("flip_x").is_some()
+                })
+            })
+        {
+            return Err("Editable cave scenery requires version 8".into());
+        }
         if value
             .get("version")
             .and_then(|v| v.as_u64())
@@ -140,9 +155,16 @@ impl Level {
             value["version"] = 6.into();
         }
         if value.get("version").and_then(|v| v.as_u64()) == Some(6) {
+            value["version"] = 7.into();
+        }
+        if value.get("version").and_then(|v| v.as_u64()) == Some(7) {
             value["version"] = VERSION.into();
         }
-        let level: Self = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        let mut level: Self = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        level.validate()?;
+        if legacy_caves {
+            crate::cave::migrate_details(&mut level)?;
+        }
         level.validate()?;
         Ok(level)
     }
@@ -198,7 +220,7 @@ impl Level {
             if self
                 .objects
                 .iter()
-                .any(|o| o.id == id && o.kind == crate::objects::ObjectKind::CaveBackdrop)
+                .any(|o| o.id == id && o.kind.background())
             {
                 -1
             } else {

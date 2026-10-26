@@ -53,6 +53,11 @@ scenery. Real tunnels need separate floors and solid roofs with an open space
 between them; a backdrop does not cut holes in terrain. Use **Top only** only
 for shelves that should allow jumping or dropping through.
 
+Build the mouth with separate **Cave rock edge**, **Hanging vines**, **Loose rock**
+and **Grass tuft** objects. Resize them with their handles and mirror them with
+**Flip horizontally** in the inspector. Version 8 converts older caves' automatic
+mouth details into these editable pieces; new backdrops contain only the rear wall.
+
 The burrow now includes uneven hanging rock formations and three warm mine
 lanterns. **Mine lamp** places a decorative hanging light at its ceiling anchor;
 move or duplicate it to light another chamber. Cave walls have irregular mineral

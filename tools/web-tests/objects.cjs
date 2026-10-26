@@ -33,7 +33,7 @@ const key = 'nelinka-workshop-level-v2';
     const load=async(level)=>{await page.evaluate(({key,level})=>localStorage.setItem(key,JSON.stringify(level)),{key,level});await ui.load();};
     await page.locator('#glcanvas').focus();await settle();
     await click(1395,62); // Open the inspector for property checks.
-    const original=await save();assert.equal(original.version,7);
+    const original=await save();assert.equal(original.version,8);
 
     const kinds=['hedgehog','frog','bee','mushroom','moving_log','sinking_stone','leaf_lift','flower_bridge','duckling','key','gate','secret','checkpoint','sign','water','stone','waterfall'];
     for(let i=0;i<kinds.length;i++){

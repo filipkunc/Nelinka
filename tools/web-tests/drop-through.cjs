@@ -8,7 +8,7 @@ const path=require('node:path');
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
   const key='nelinka-workshop-level-v2';
-  const fixture={version:7,name:'Down arrow drop-through',spawn:[150,330],exit:[1800,448],treats:[],objects:[],surfaces:[
+  const fixture={version:8,name:'Down arrow drop-through',spawn:[150,330],exit:[1800,448],treats:[],objects:[],surfaces:[
    {id:0,a:[-256,448],b:[2048,448],depth:500,material:'grass',one_way:false},
    {id:1,a:[0,330],b:[300,330],depth:24,material:'wood',one_way:true}
   ]};

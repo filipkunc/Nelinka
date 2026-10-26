@@ -204,13 +204,16 @@ impl Renderer {
                         object.travel = Vec2::ZERO;
                     }
                     if matches!(kind, ObjectKind::Water | ObjectKind::Waterfall) {
-                        self.water.draw(&object, view, 0., &[]);
+                        self.water.draw(&object, view, 0., &[], None);
                     } else {
-                        self.object_art.draw(&object, None, view, 0., false, 0.);
+                        self.object_art
+                            .draw(&object, None, view, 0., &self.scenery, 0.);
                     }
                 }
                 Tool::Treat => self.object_art.treat(Vec2::ZERO, view, 0.),
-                Tool::Spawn => self.puppy(Vec2::ZERO, view, None),
+                Tool::Spawn => {
+                    self.puppy(Vec2::ZERO, view, None);
+                }
                 Tool::Exit => self.object_art.home(Vec2::ZERO, view),
                 _ => {}
             }
@@ -286,7 +289,8 @@ impl Renderer {
         let time = 0.;
         let mut cached = std::collections::HashMap::new();
         for item in nelinka::draw_order::draw_order(level) {
-            if !matches!(item, DrawItem::Surface(_) | DrawItem::Grass(_)) {
+            let vine = matches!(item, DrawItem::Object(i) if level.objects[i].kind == nelinka::objects::ObjectKind::HangingVines);
+            if !matches!(item, DrawItem::Surface(_) | DrawItem::Grass(_)) && !vine {
                 continue;
             }
             let commands = capture(|| match item {
@@ -343,6 +347,7 @@ impl Renderer {
                         }
                     }
                 }
+                DrawItem::Object(i) => self.scenery.cave_vines(&level.objects[i], view),
                 _ => {}
             });
             cached.insert(item, commands);
@@ -368,6 +373,8 @@ impl Renderer {
         let time = game.map_or(get_time() as f32, |(_, pose)| pose.time);
         scene_time(time);
         self.effects.update(game.map(|(g, _)| g));
+        self.water
+            .update(&level.objects, game.map(|(_, pose)| pose));
         if self.cached_level.as_ref() != Some(level) {
             self.rebuild_terrain(level);
         }
@@ -395,7 +402,8 @@ impl Renderer {
         }
         // Preserve the legacy passes within a layer; explicit layers move the
         // complete item (including its grass) across every visual category.
-        for item in nelinka::draw_order::draw_order(level) {
+        let draw_order = nelinka::draw_order::draw_order(level);
+        for item in draw_order.iter().copied() {
             use nelinka::draw_order::DrawItem;
             match item {
                 DrawItem::Surface(_) | DrawItem::Grass(_) => {
@@ -405,25 +413,22 @@ impl Renderer {
                 }
                 DrawItem::Object(i) => {
                     let object = &level.objects[i];
-                    if object.kind == nelinka::objects::ObjectKind::CaveBackdrop {
+                    if object.kind == nelinka::objects::ObjectKind::HangingVines {
+                        // Vines only change when edited. Reuse their generated geometry
+                        // while the camera moves, just like authored terrain.
                         let (lo, hi) = object.bounds_at(object.position);
-                        let mut exposed = [true; 2];
-                        for other in &level.objects {
-                            if other.id == object.id
-                                || other.kind != nelinka::objects::ObjectKind::CaveBackdrop
-                                || level.layer(other.id) != level.layer(object.id)
-                            {
-                                continue;
-                            }
-                            let (a, b) = other.bounds_at(other.position);
-                            if a.y <= lo.y && b.y >= hi.y {
-                                exposed[0] &= !(a.x < lo.x && b.x >= lo.x);
-                                exposed[1] &= !(a.x <= hi.x && b.x > hi.x);
-                            }
+                        let lo = view.screen(lo);
+                        let hi = view.screen(hi);
+                        if hi.x < view.bounds().x
+                            || lo.x > view.bounds().right()
+                            || hi.y < view.bounds().y
+                            || lo.y > view.bounds().bottom()
+                        {
+                            continue;
                         }
-                        self.object_art.draw(object, None, view, time, false, 0.);
-                        self.object_art
-                            .cave_mouths(object, level, &self.scenery, view, exposed);
+                        if let Some(commands) = self.cached_terrain.get(&item) {
+                            replay(commands, view.zoom, view.origin() - view.center * view.zoom);
+                        }
                         if collisions {
                             self.object_art.outline(object, object.position, view);
                         }
@@ -432,7 +437,13 @@ impl Renderer {
                         nelinka::objects::ObjectKind::Water
                             | nelinka::objects::ObjectKind::Waterfall
                     ) {
-                        self.water.draw(object, view, time, &self.effects.ripples);
+                        self.water.draw(
+                            object,
+                            view,
+                            time,
+                            &self.effects.ripples,
+                            game.map(|(_, pose)| pose),
+                        );
                         if collisions {
                             self.object_art.outline(object, object.position, view);
                         }
@@ -473,9 +484,16 @@ impl Renderer {
                             state.as_ref(),
                             view,
                             time,
-                            collisions,
+                            &self.scenery,
                             ground_angle,
                         );
+                        if collisions {
+                            self.object_art.outline(
+                                &preview,
+                                state.as_ref().map_or(preview.position, |s| s.position),
+                                view,
+                            );
+                        }
                     }
                 }
                 DrawItem::Treat(i) => {
@@ -494,7 +512,14 @@ impl Renderer {
             if g.bark > 0. {
                 crate::effects::bark(pose.position, pose.facing, g.bark, view);
             }
-            self.puppy(pose.feet, view, Some(&pose));
+            let bounds = self.puppy(pose.feet, view, Some(&pose));
+            for item in draw_order.iter().copied() {
+                if let nelinka::draw_order::DrawItem::Object(i) = item {
+                    self.water
+                        .refract_puppy(&level.objects[i], view, pose, bounds);
+                }
+            }
+            self.water.foreground(&level.objects, pose, view);
         } else {
             self.flag(level.spawn, view, Color::from_hex(0x467f75), "START");
             self.puppy(level.spawn, view, None);
@@ -645,7 +670,7 @@ impl Renderer {
             object.kind,
             nelinka::objects::ObjectKind::Water | nelinka::objects::ObjectKind::Waterfall
         ) {
-            self.water.draw(object, view, get_time() as f32, &[]);
+            self.water.draw(object, view, get_time() as f32, &[], None);
         } else {
             let polygons: Vec<_> = surfaces.iter().map(Polygon::from_surface).collect();
             let mut grounded = nelinka::objects::ObjectState::new(object);
@@ -657,7 +682,7 @@ impl Renderer {
                 None,
                 view,
                 get_time() as f32,
-                false,
+                &self.scenery,
                 grounded.ground_angle,
             );
         }
@@ -674,7 +699,7 @@ impl Renderer {
         );
         draw_text(label, p.x - 15. * z, p.y + 20. * z, 14. * z, color);
     }
-    fn puppy(&self, feet: Vec2, view: View, game: Option<&RenderPose>) {
+    fn puppy(&self, feet: Vec2, view: View, game: Option<&RenderPose>) -> Rect {
         let pose = walk_pose(game.map_or(0., |g| g.distance));
         let grounded = game.is_none_or(|g| g.grounded);
         let (texture, crop, width, height) = if grounded {
@@ -729,6 +754,16 @@ impl Renderer {
             },
             true,
         );
+        let mut lo = origin;
+        let mut hi = origin;
+        for p in [origin + ax, origin + ay, origin + ax + ay] {
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+        let bend = Vec2::splat(squash * 8. * view.zoom);
+        lo -= bend;
+        hi += bend;
+        Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)
     }
 }
 

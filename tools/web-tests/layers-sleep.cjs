@@ -11,7 +11,7 @@ const fs=require('node:fs');
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
   const key='nelinka-workshop-level-v2';
   const object=(id,kind,position,size=[84,60])=>({id,kind,position,size,travel:[0,0],period:6.5,speed:0,text:''});
-  const fixture={version:7,name:'Drawing order review',spawn:[150,448],exit:[1800,448],treats:[],objects:[object(2,'sign',[400,400])],surfaces:[
+  const fixture={version:8,name:'Drawing order review',spawn:[150,448],exit:[1800,448],treats:[],objects:[object(2,'sign',[400,400])],surfaces:[
    {id:0,a:[-256,448],b:[2048,448],depth:500,material:'grass',one_way:false},
    {id:1,a:[320,330],b:[560,330],depth:70,material:'wood',one_way:true}
   ]};

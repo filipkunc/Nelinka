@@ -39,7 +39,7 @@ const key='nelinka-workshop-level-v2';
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   const object=(id,kind,position,size)=>({id,kind,position,size,travel:[0,0],period:6.5,speed:0,text:''});
-  const level={version:7,name:'Soft shadow check',spawn:[300,500],exit:[1600,500],treats:[],objects:[object(1,'cave_backdrop',[400,0],[1200,900]),object(2,'mine_lamp',[300,294],[40,100])],surfaces:[{id:0,a:[-200,500],b:[1800,500],depth:500,material:'rock',one_way:false}]};
+  const level={version:8,name:'Soft shadow check',spawn:[300,500],exit:[1600,500],treats:[],objects:[object(1,'cave_backdrop',[400,0],[1200,900]),object(2,'mine_lamp',[300,294],[40,100])],surfaces:[{id:0,a:[-200,500],b:[1800,500],depth:500,material:'rock',one_way:false}]};
   await page.addInitScript(({key,level})=>localStorage.setItem(key,JSON.stringify(level)),{key,level});
   await page.goto(process.env.NELINKA_URL||'http://127.0.0.1:8765');
   await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});

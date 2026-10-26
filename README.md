@@ -133,6 +133,19 @@ painting, resizing and moving remain undoable. Build tunnels with separate solid
 floors and roofs; leave enough space for the dog between them. Top-only shelves
 allow jumping from below and dropping with Down.
 
+Build an opening from **Cave rock edge**, **Hanging vines**, **Loose rock** and
+**Grass tuft** in the terrain palette. Each is a separate decorative object:
+click or drag to place it, use its handles to resize, and use **Flip horizontally**
+in the inspector to face the other direction. Combine them with a **Cave backdrop**
+and ordinary sloping floors and roofs; scenery adds no collision or extra terrain.
+Backdrops no longer generate decorations automatically. Older levels migrate their
+existing cave details into selectable objects when opened.
+
+Hanging vines arrange individual brush-textured leaves from the original painted
+art along procedural stems with soft translucent edges. Increasing
+height adds leaves; increasing width adds strands. Each object's pattern stays
+stable when moved, flipped or reloaded, and vines remain non-colliding scenery.
+
 Cave rear walls have irregular rock strata, and the example's hanging formations
 use real solid sloped terrain. Choose **Mine lamp** in the palette and click its
 ceiling attachment point to hang a caged lantern. Its warm glow is steady;
@@ -165,6 +178,9 @@ and cache reuse. Pass `--webgpu` for WebGPU or `NELINKA_DPR=2` for high pixel de
 `node tools/web-tests/lighting-cost.cjs` measures whole-frame browser cadence;
 its software-renderer results are not hardware GPU timings or an FPS guarantee.
 
+Version 8 makes cave edges, vines, rocks and tufts independently editable.
+Versions 2–7 migrate existing cave-mouth decorations into objects while preserving
+authored terrain and existing object IDs.
 Version 7 adds mine lamps and migrates version 6 saves unchanged.
 Version 6 adds rock and cave backdrops. Version 2–5 documents migrate while
 preserving their geometry and IDs. The original artwork remains unchanged.
@@ -446,6 +462,16 @@ endpoint sets a leaf lift's destination or a moving log's amplitude; press **N**
 toggle snapping. Waterfalls are animated scenery; place water beneath them for a
 pool with the usual respawn behavior. Stone warning shakes, duckling waddles, water
 motion and bark effects are cosmetic and do not alter authored collision geometry.
+
+Waterfalls use continuous, staggered translucent brush strokes, soft foam and fine
+spray. Integer-seeded flow noise keeps brush marks seamless across graphics backends.
+In play, the ribbons part around Nelinka's back, small rivulets cross her coat,
+and droplets carry her movement briefly out of the stream. Moving refraction bends
+the scenery and the dog inside the sheet. The dog pass copies only a padded patch
+around her displayed sprite, without adding another water tint. These effects follow
+the interpolated pose, clear on restart/respawn, and leave the pool shader and
+authored level unchanged. `npm run test:waterfall` in `tools/web-tests` exercises
+the interaction in WebGL2 and WebGPU; review frames go to `screenshots/waterfall/`.
 
 Frogs, hedgehogs and ducklings placed near terrain follow its top edge and tilt
 around their feet on sloping grass and wood. Frogs land on the slope after hopping;

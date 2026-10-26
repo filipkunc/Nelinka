@@ -30,7 +30,8 @@ const key = 'nelinka-workshop-level-v2';
     await click(348,15);await click(400,74);
     const burrow=await save();
     assert.equal(burrow.name,'Burrow adventure');
-    assert.equal(burrow.version,7);
+    assert.equal(burrow.version,8);
+    for(const kind of ['cave_edge','hanging_vines','loose_rock','grass_tuft']) assert.ok(burrow.objects.some(o=>o.kind===kind),'old caves must migrate into editable pieces');
     await press('Control+z');assert.deepEqual(await save(),original);
     await press('Control+Shift+z');assert.deepEqual(await save(),burrow);
     for(const [name,field,kind] of [['Rock','surfaces','rock'],['Cave backdrop','objects','cave_backdrop']]) {
@@ -48,6 +49,57 @@ const key = 'nelinka-workshop-level-v2';
     assert.equal(lit.objects.length,burrow.objects.length+1);
     assert.equal(lit.objects.at(-1).kind,'mine_lamp');
     await press('Control+z');assert.deepEqual(await save(),burrow);
+    for(const [name,kind] of [['Cave rock edge','cave_edge'],['Hanging vines','hanging_vines'],['Loose rock','loose_rock'],['Grass tuft','grass_tuft']]) {
+      await ui.choose(name);
+      await page.mouse.move(800,300);await settle();
+      assert.deepEqual(await save(),burrow,'hover preview must leave the authored level intact');
+      await page.mouse.click(800,300);await settle();
+      const placed=await save();
+      assert.deepEqual(placed.surfaces,burrow.surfaces,'scenery must not create ground or roofs');
+      assert.equal(placed.objects.length,burrow.objects.length+1);
+      assert.equal(placed.objects.at(-1).kind,kind);
+      assert.deepEqual(placed.spawn,burrow.spawn);assert.deepEqual(placed.exit,burrow.exit);
+      assert.equal(new Set([...placed.surfaces,...placed.objects,...placed.treats].map(o=>o.id)).size,
+        placed.surfaces.length+placed.objects.length+placed.treats.length);
+      await click(1395,62); // Open the inspector for this individual piece.
+      await click(1231,270); // Flip horizontally.
+      const flipped=await save();
+      assert.equal(flipped.objects.at(-1).flip_x,true);
+      assert.deepEqual(flipped.objects.slice(0,-1),placed.objects.slice(0,-1));
+      await press('Control+z');assert.deepEqual(await save(),placed);
+      await press('Control+Shift+z');assert.deepEqual(await save(),flipped);
+      const object=flipped.objects.at(-1);
+      await page.mouse.click(720+(object.position[0]-burrow.spawn[0]-100)*1.4,
+        520+(object.position[1]+4-burrow.spawn[1]+80)*1.4);await settle();
+      const corner=[720+(object.position[0]+object.size[0]/2-burrow.spawn[0]-100)*1.4,
+        520+(object.position[1]+object.size[1]-burrow.spawn[1]+80)*1.4];
+      await page.mouse.move(...corner);await page.mouse.down();await settle();
+      await page.mouse.move(corner[0]+22.4,corner[1]+22.4,{steps:8});await settle();
+      await page.mouse.up();await settle();
+      const resized=await save();
+      assert.ok(resized.objects.at(-1).size.every((v,i)=>v>object.size[i]));
+      assert.deepEqual(resized.objects.slice(0,-1),flipped.objects.slice(0,-1));
+      assert.deepEqual(resized.surfaces,burrow.surfaces);
+      await press('Control+z');assert.deepEqual(await save(),flipped);
+      await press('Control+z');assert.deepEqual(await save(),placed);
+      await click(1395,62);
+      await press('Tab');await press('Tab');assert.deepEqual(await save(),placed);
+      await press('Control+z');assert.deepEqual(await save(),burrow);
+      await press('Control+Shift+z');assert.deepEqual(await save(),placed);
+      await press('Control+z');
+      await ui.search(name);
+      await page.mouse.move(110,294);await page.mouse.down();await settle();
+      await page.mouse.move(800,300,{steps:8});await settle();
+      assert.deepEqual(await save(),burrow,'palette preview must not create any pieces');
+      await page.mouse.up();await settle();
+      assert.deepEqual(await save(),placed,'click and palette drag must place the same individual piece');
+      await press('Control+z');assert.deepEqual(await save(),burrow);
+      await ui.search(name);
+      await page.mouse.move(110,294);await page.mouse.down();await settle();
+      await page.mouse.move(800,300,{steps:8});await settle();
+      await press('Escape');await page.mouse.up();await settle();
+      assert.deepEqual(await save(),burrow,'cancel must leave no terrain or backdrop behind');
+    }
     await ui.clearSearch();
     // Inspect the actual underground scene, keeping the authored fixture intact.
     fs.mkdirSync(path.resolve(__dirname,'../../screenshots'),{recursive:true});
@@ -62,6 +114,6 @@ const key = 'nelinka-workshop-level-v2';
     assert.deepEqual(stopped.surfaces,burrow.surfaces);
     assert.deepEqual(stopped.objects,burrow.objects);
     assert.deepEqual(errors,[]);
-    console.log('Underground: menu, migration, palette drags, undo/redo and play passed');
+    console.log('Underground: editable cave migration, individual scenery placement, previews, cancellation, undo/redo and play passed');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});

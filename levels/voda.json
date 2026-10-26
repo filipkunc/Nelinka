@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 7,
   "name": "The stream meadow",
   "spawn": [
     150.0,
@@ -261,6 +261,20 @@
       "depth": 24.0,
       "material": "wood",
       "one_way": true
+    },
+    {
+      "id": 58,
+      "a": [
+        2048.0,
+        544.0
+      ],
+      "b": [
+        2688.0,
+        544.0
+      ],
+      "depth": 64.0,
+      "material": "rock",
+      "one_way": false
     }
   ],
   "treats": [
@@ -932,6 +946,8 @@
     }
   ],
   "layers": {
-    "2": -1
+    "2": -1,
+    "41": -3,
+    "58": -2
   }
 }

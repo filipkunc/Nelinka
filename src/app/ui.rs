@@ -57,6 +57,7 @@ pub(super) fn palette() -> Vec<(&'static str, &'static str, Tool)> {
         let category = if kind.enemy() {
             "Creatures"
         } else if kind.platform()
+            || kind.cave_detail()
             || matches!(
                 kind,
                 ObjectKind::Water
@@ -716,6 +717,7 @@ impl App {
                     number(ui, "Patrol", &mut edited.travel.x, 0. ..=2048., 1.);
                     number(ui, "Speed", &mut edited.speed, 0. ..=400., 1.);
                 } else if edited.kind.platform()
+                    || edited.kind.cave_detail()
                     || matches!(
                         edited.kind,
                         ObjectKind::Gate
@@ -736,6 +738,10 @@ impl App {
                     if edited.kind != ObjectKind::FlowerBridge {
                         number(ui, "Period", &mut edited.period, 1. ..=60., 0.1);
                     }
+                }
+                if edited.kind.cave_detail() {
+                    ui.checkbox(&mut edited.flip_x, "Flip horizontally");
+                    ui.label("Decorative only. Build solid ground and roofs with terrain.");
                 }
                 if edited.kind == ObjectKind::Sign {
                     ui.label(&edited.text);

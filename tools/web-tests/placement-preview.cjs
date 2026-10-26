@@ -22,7 +22,7 @@ const key='nelinka-workshop-level-v2';
   for(const [zoom,snap] of [[1.4,true],[2.5,true],[2.5,false]]) {
    if(zoom===2.5 && snap) {await page.mouse.move(832,520);await page.mouse.wheel(0,-5);await settle();}
    if(!snap) await press('n');
-   for(const name of ['Moving log','Wood']) {
+   for(const name of ['Moving log','Wood','Hanging vines']) {
     await ui.search(name);
     await page.mouse.move(110,294);await page.mouse.down();await settle();
     await page.mouse.move(803,301,{steps:12});await settle();
@@ -30,9 +30,12 @@ const key='nelinka-workshop-level-v2';
     assert.deepEqual(await save(),base);
     const world=[(803-832)/zoom+250,(257-476)/zoom+368].map(v=>snap?Math.round(v/16)*16:v);
     const anchor=[(world[0]-250)*zoom+832,(world[1]-368)*zoom+476];
-    // Sample well inside both ends of the full-size platform, away from selection
-    // handles. A thumbnail-sized or incorrectly anchored ghost cannot match this.
-    const clip={x:Math.ceil(anchor[0]+(name==='Wood'?12:-60)*zoom),y:Math.ceil(anchor[1]+44+9*zoom),width:Math.floor((name==='Wood'?100:120)*zoom),height:Math.floor(9*zoom)};
+    // Sample artwork away from selection handles, including the vine's seeded
+    // leaf pattern above the animated ground plants. A thumbnail-sized or
+    // differently seeded ghost cannot match.
+    const clip=name==='Hanging vines'
+      ? {x:Math.ceil(anchor[0]-28*zoom),y:Math.ceil(anchor[1]+44+35*zoom),width:Math.floor(56*zoom),height:Math.floor(60*zoom)}
+      : {x:Math.ceil(anchor[0]+(name==='Wood'?12:-60)*zoom),y:Math.ceil(anchor[1]+44+9*zoom),width:Math.floor((name==='Wood'?100:120)*zoom),height:Math.floor(9*zoom)};
     const preview=await page.screenshot({clip});
     await page.screenshot({path:path.join(shots,`placement-preview-${name.replaceAll(' ','-')}-${zoom}-${snap}.png`)});
     await page.mouse.up();await settle();

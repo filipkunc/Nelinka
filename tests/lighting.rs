@@ -79,6 +79,10 @@ fn puppy_shadow_follows_pose_and_other_lights_can_fill_it() {
 fn terrain_and_objects_cast_but_removed_or_transparent_scenery_does_not() {
     for kind in [
         ObjectKind::CaveBackdrop,
+        ObjectKind::CaveEdge,
+        ObjectKind::HangingVines,
+        ObjectKind::LooseRock,
+        ObjectKind::GrassTuft,
         ObjectKind::MineLamp,
         ObjectKind::Water,
         ObjectKind::Waterfall,

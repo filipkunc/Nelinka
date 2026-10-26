@@ -34,6 +34,7 @@ impl DrawItem {
             {
                 3
             }
+            Self::Object(i) if level.objects[i].kind.cave_detail() => 3,
             Self::Object(_) => 2,
             Self::Treat(_) => 4,
         }

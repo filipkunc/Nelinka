@@ -650,7 +650,7 @@ impl App {
         }
         if let Tool::Object(kind) = tool {
             self.renderer.object_preview(
-                &Object::new(0, kind, p),
+                &Object::new(self.editor.level.next_id(), kind, p),
                 view,
                 &self.editor.level.surfaces,
             );

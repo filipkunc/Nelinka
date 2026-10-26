@@ -28,9 +28,13 @@ pub enum ObjectKind {
     Waterfall,
     CaveBackdrop,
     MineLamp,
+    CaveEdge,
+    HangingVines,
+    LooseRock,
+    GrassTuft,
 }
 impl ObjectKind {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 23] = [
         Self::Hedgehog,
         Self::Frog,
         Self::Bee,
@@ -50,6 +54,10 @@ impl ObjectKind {
         Self::Waterfall,
         Self::CaveBackdrop,
         Self::MineLamp,
+        Self::CaveEdge,
+        Self::HangingVines,
+        Self::LooseRock,
+        Self::GrassTuft,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -72,7 +80,20 @@ impl ObjectKind {
             Self::Waterfall => "Waterfall",
             Self::CaveBackdrop => "Cave backdrop",
             Self::MineLamp => "Mine lamp",
+            Self::CaveEdge => "Cave rock edge",
+            Self::HangingVines => "Hanging vines",
+            Self::LooseRock => "Loose rock",
+            Self::GrassTuft => "Grass tuft",
         }
+    }
+    pub fn cave_detail(self) -> bool {
+        matches!(
+            self,
+            Self::CaveEdge | Self::HangingVines | Self::LooseRock | Self::GrassTuft
+        )
+    }
+    pub fn background(self) -> bool {
+        self == Self::CaveBackdrop || self.cave_detail()
     }
     pub fn enemy(self) -> bool {
         matches!(self, Self::Hedgehog | Self::Frog | Self::Bee)
@@ -120,6 +141,8 @@ pub struct Object {
     pub period: f32,
     pub speed: f32,
     pub text: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flip_x: bool,
 }
 impl Object {
     pub fn new(id: u32, kind: ObjectKind, position: Vec2) -> Self {
@@ -137,6 +160,10 @@ impl Object {
             Water => (vec2(320., 160.), Vec2::ZERO, 0.),
             MineLamp => (vec2(40., 100.), Vec2::ZERO, 0.),
             CaveBackdrop => (vec2(640., 400.), Vec2::ZERO, 0.),
+            CaveEdge => (vec2(128., 400.), Vec2::ZERO, 0.),
+            HangingVines => (vec2(76.5, 240.), Vec2::ZERO, 0.),
+            LooseRock => (vec2(32., 20.), Vec2::ZERO, 0.),
+            GrassTuft => (vec2(36., 36. * 198. / 484.), Vec2::ZERO, 0.),
             Waterfall => (vec2(96., 240.), Vec2::ZERO, 0.),
             Sign => (vec2(110., 65.), Vec2::ZERO, 0.),
             Checkpoint => (vec2(32., 75.), Vec2::ZERO, 0.),
@@ -150,6 +177,7 @@ impl Object {
             travel,
             period: 6.5,
             speed,
+            flip_x: false,
             text: if kind == Sign {
                 "E: bark / Space: jump".into()
             } else {
@@ -161,7 +189,8 @@ impl Object {
     pub fn handles(&self) -> Vec<(ObjectHandle, Vec2)> {
         use ObjectHandle::*;
         let mut handles = vec![];
-        if (self.kind.platform() && self.kind != ObjectKind::FlowerBridge)
+        if self.kind.cave_detail()
+            || (self.kind.platform() && self.kind != ObjectKind::FlowerBridge)
             || matches!(
                 self.kind,
                 ObjectKind::Water
@@ -192,8 +221,10 @@ impl Object {
             Hedgehog | Frog | Bee | Checkpoint | Sign => {
                 position - vec2(self.size.x * 0.5, self.size.y)
             }
-            MineLamp | CaveBackdrop | Gate | Water | Waterfall | Mushroom | MovingLog
-            | SinkingStone | LeafLift | Stone => position - vec2(self.size.x * 0.5, 0.),
+            CaveEdge | HangingVines | LooseRock | GrassTuft | MineLamp | CaveBackdrop | Gate
+            | Water | Waterfall | Mushroom | MovingLog | SinkingStone | LeafLift | Stone => {
+                position - vec2(self.size.x * 0.5, 0.)
+            }
             _ => position - self.size * 0.5,
         };
         (origin, origin + self.size)

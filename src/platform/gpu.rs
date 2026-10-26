@@ -527,12 +527,23 @@ impl Gpu {
             // this render's background, never the target's previous contents.
             let clear_only = first && water.is_some();
             if water.is_some() && !clear_only {
-                encoder.copy_texture_to_texture(
-                    target.texture.as_image_copy(),
-                    self.textures[render.snapshot.unwrap()]
-                        .texture
-                        .as_image_copy(),
+                let (origin, extent) = water_snapshot_region(
+                    commands[cursor].water.as_ref().unwrap(),
                     target.texture.size(),
+                    target.texture.width() as f32 / render.target.size.x,
+                );
+                encoder.copy_texture_to_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        origin,
+                        ..target.texture.as_image_copy()
+                    },
+                    wgpu::TexelCopyTextureInfo {
+                        origin,
+                        ..self.textures[render.snapshot.unwrap()]
+                            .texture
+                            .as_image_copy()
+                    },
+                    extent,
                 );
             }
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -631,6 +642,33 @@ impl Gpu {
         }
         stats
     }
+}
+
+/// The optional last uniform vector bounds a local refraction snapshot in
+/// logical screen coordinates. Pools and whole waterfalls retain full copies.
+fn water_snapshot_region(
+    uniforms: &[f32; 32],
+    size: wgpu::Extent3d,
+    dpi: f32,
+) -> (wgpu::Origin3d, wgpu::Extent3d) {
+    let [left, top, right, bottom] = uniforms[28..32].try_into().unwrap();
+    if [left, top, right, bottom].iter().all(|v| v.is_finite()) && right > left && bottom > top {
+        let x = (left * dpi).floor().clamp(0., size.width as f32) as u32;
+        let y = (top * dpi).floor().clamp(0., size.height as f32) as u32;
+        let end_x = (right * dpi).ceil().clamp(0., size.width as f32) as u32;
+        let end_y = (bottom * dpi).ceil().clamp(0., size.height as f32) as u32;
+        if end_x > x && end_y > y {
+            return (
+                wgpu::Origin3d { x, y, z: 0 },
+                wgpu::Extent3d {
+                    width: end_x - x,
+                    height: end_y - y,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+    }
+    (wgpu::Origin3d::ZERO, size)
 }
 
 struct QueuedRender {

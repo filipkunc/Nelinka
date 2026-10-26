@@ -233,7 +233,7 @@ impl ObjectArt {
         state: Option<&ObjectState>,
         view: View,
         time: f32,
-        collisions: bool,
+        scenery: &crate::scenery::Scenery,
         ground_angle: f32,
     ) {
         use ObjectKind::*;
@@ -246,6 +246,7 @@ impl ObjectArt {
         let wind = (time * 1.7 + pos.x * 0.017).sin();
         match o.kind {
             MineLamp => cave::lamp(o, view, time),
+            CaveEdge | HangingVines | LooseRock | GrassTuft => cave::detail(o, scenery, view),
             CaveBackdrop => {
                 // A cosmetic rear wall, using the retained earth grain at a
                 // darker depth. World-aligned mirrored repeats join adjacent panels.
@@ -578,19 +579,6 @@ impl ObjectArt {
                 );
             }
         }
-        if collisions {
-            self.outline(o, pos, view);
-        }
-    }
-    pub fn cave_mouths(
-        &self,
-        o: &Object,
-        level: &nelinka::document::Level,
-        scenery: &crate::scenery::Scenery,
-        view: View,
-        exposed: [bool; 2],
-    ) {
-        cave::mouths(o, level, scenery, view, exposed);
     }
     pub fn outline(&self, o: &Object, pos: Vec2, view: View) {
         let (lo, hi) = o.bounds_at(pos);

@@ -132,7 +132,16 @@ pub fn object(o: &Object, position: Vec2, activated: bool, playing: bool) -> Vec
     use ObjectKind::*;
     if matches!(
         o.kind,
-        CaveBackdrop | MineLamp | Water | Waterfall | Key | Secret
+        CaveBackdrop
+            | CaveEdge
+            | HangingVines
+            | LooseRock
+            | GrassTuft
+            | MineLamp
+            | Water
+            | Waterfall
+            | Key
+            | Secret
     ) || activated && matches!(o.kind, Duckling | Gate)
         || playing && !activated && o.kind == FlowerBridge
     {
