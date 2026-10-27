@@ -281,13 +281,7 @@ impl Player {
             screen_height() - 60.,
             Color::new(0.08, 0.15, 0.13, 0.9),
         );
-        label(
-            "NELINKA — šest lesních dobrodružství",
-            40.,
-            110.,
-            30.,
-            PAPER,
-        );
+        label("NELINKA — pět lesních dobrodružství", 40., 110., 30., PAPER);
         for (i, chapter) in campaign::chapters().iter().enumerate() {
             if button(
                 &chapter.title,
