@@ -221,9 +221,9 @@ fn previous_campaign_preserves_unchanged_chapters_and_resets_replacements() {
         nelinka::document::Level::from_json(include_str!("../old_levels/koruny.json")).unwrap();
     old.runs[2].collected.push(previous.treats[0].id);
     let migrated = campaign::Progress::from_json(&legacy_json(&old)).unwrap();
-    assert_eq!(migrated.version, 4);
+    assert_eq!(migrated.version, 5);
     assert_eq!(migrated.current, 3);
-    assert_eq!(migrated.completed, [true, true, false, false, false, false]);
+    assert_eq!(migrated.completed, [true, true, false, false, false]);
     assert_eq!(migrated.runs[0], old.runs[0]);
     assert_eq!(migrated.runs[2], campaign::RunProgress::default());
     old.runs[2].collected.push(u32::MAX);
@@ -239,7 +239,7 @@ fn legacy_json(progress: &campaign::Progress) -> String {
 }
 
 #[test]
-fn adding_burrow_preserves_all_five_authored_chapters() {
+fn five_chapter_saves_preserve_all_authored_chapters() {
     let mut old = campaign::Progress {
         version: 3,
         current: 4,
@@ -251,13 +251,58 @@ fn adding_burrow_preserves_all_five_authored_chapters() {
         old.runs[4].collected.push(treat.id);
     }
     let migrated = campaign::Progress::from_json(&legacy_json(&old)).unwrap();
-    assert_eq!(migrated.version, 4);
+    assert_eq!(migrated.version, 5);
     assert_eq!(migrated.current, 4);
     assert_eq!(&migrated.runs[..5], &old.runs[..5]);
-    assert_eq!(migrated.completed, [true, true, true, true, true, false]);
-    assert_eq!(migrated.runs[5], campaign::RunProgress::default());
+    assert_eq!(migrated.completed, [true; campaign::COUNT]);
     assert_eq!(
         campaign::Progress::from_json(&serde_json::to_string(&migrated).unwrap()).unwrap(),
         migrated
     );
+}
+
+#[test]
+fn removing_burrow_preserves_progress_and_redirects_to_finale() {
+    let progress = campaign::Progress {
+        completed: [true; campaign::COUNT],
+        ..Default::default()
+    };
+    let mut value = serde_json::to_value(&progress).unwrap();
+    value["version"] = serde_json::json!(4);
+    for (field, extra) in [
+        ("completed", serde_json::json!(true)),
+        ("best_treats", serde_json::json!(0)),
+        ("secrets", serde_json::json!(false)),
+        (
+            "runs",
+            serde_json::to_value(campaign::RunProgress::default()).unwrap(),
+        ),
+    ] {
+        value[field].as_array_mut().unwrap().push(extra);
+    }
+    for current in 0..6 {
+        value["current"] = serde_json::json!(current);
+        let migrated = campaign::Progress::from_json(&value.to_string()).unwrap();
+        assert_eq!(migrated.current, current.min(4));
+        assert_eq!(migrated.version, 5);
+        assert_eq!(migrated.completed, progress.completed);
+        assert_eq!(migrated.runs, progress.runs);
+    }
+    value["runs"][5]["checkpoint"] = serde_json::json!(u32::MAX);
+    assert!(campaign::Progress::from_json(&value.to_string()).is_err());
+}
+
+#[test]
+fn reworked_finale_drops_retired_rescue_and_gate_references() {
+    let mut progress = campaign::Progress {
+        version: 3,
+        ..Default::default()
+    };
+    progress.runs[4].activated = vec![10, 31];
+    progress.completed[4] = true;
+    let migrated = campaign::Progress::from_json(&legacy_json(&progress)).unwrap();
+    assert!(migrated.runs[4].activated.is_empty());
+    assert!(migrated.completed[4]);
+    progress.runs[4].activated.push(u32::MAX);
+    assert!(campaign::Progress::from_json(&legacy_json(&progress)).is_err());
 }

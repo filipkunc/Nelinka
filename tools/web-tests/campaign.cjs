@@ -2,7 +2,7 @@ const {chromium}=require('@playwright/test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const key='nelinka-campaign-v4';
+const key='nelinka-campaign-v5';
 const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.html';
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
@@ -17,12 +17,12 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   await page.goto(base);
   await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
   await page.locator('.chapter').last().waitFor();
-  assert.equal(await page.locator('.chapter').count(),6);
+  assert.equal(await page.locator('.chapter').count(),5);
   assert.equal(await page.locator('.chapter.done').count(),0);
   const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});
   await page.screenshot({path:path.join(shots,'campaign-menu.png')});
   await page.evaluate(()=>localStorage.setItem('nelinka-workshop-level-v2','editor-save-must-stay'));
-  for(let i=0;i<6;i++){
+  for(let i=0;i<5;i++){
    console.log("Checking chapter",i+1);
    await page.locator(`[data-level="${i}"]`).click();
    await page.locator('#overlay').waitFor({state:'hidden'});
@@ -47,9 +47,9 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   }
   assert.equal(await page.evaluate(()=>localStorage.getItem('nelinka-workshop-level-v2')),'editor-save-must-stay');
   assert.equal(await page.evaluate(()=>localStorage.getItem('nelinka-campaign-v1')),legacy);
-  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).version,key),4);
+  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).version,key),5);
   await page.reload();await page.locator('canvas[data-ready=true]').waitFor();
-  assert.match(await page.locator('#continue').textContent(),/Pod zemí/);
+  assert.match(await page.locator('#continue').textContent(),/Poslední výprava/);
   // Resume a validated checkpoint with real IDs, then walk home. No gameplay test hooks.
   const level=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../levels/zacatek.json'),'utf8'));
   const progress=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
@@ -84,6 +84,6 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   assert.equal(await mobile.evaluate(()=>window.nelinkaCampaign.bits),0);
   await mobile.screenshot({path:path.join(shots,'campaign-mobile.png')});
   assert.deepEqual(errors,[]);
-  console.log('PASS: six chapters, keyboard controls, pause/resume, independent saves, checkpoint restore, completion/next level, reload, mobile layout and touch release');
+  console.log('PASS: five chapters, keyboard controls, pause/resume, independent saves, checkpoint restore, completion/next level, reload, mobile layout and touch release');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -80,12 +80,10 @@ impl Texture2D {
         let img = image::load_from_memory(bytes)
             .expect("embedded artwork")
             .to_rgba8();
-        with(|s| {
-            s.gpu
-                .as_mut()
-                .unwrap()
-                .texture(img.width(), img.height(), img.as_raw())
-        })
+        Self::from_rgba8(img.width(), img.height(), img.as_raw())
+    }
+    pub fn from_rgba8(width: u32, height: u32, pixels: &[u8]) -> Self {
+        with(|s| s.gpu.as_mut().unwrap().texture(width, height, pixels))
     }
     pub fn width(&self) -> f32 {
         self.size.x

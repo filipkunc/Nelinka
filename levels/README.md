@@ -1,4 +1,4 @@
-# Six forest adventures
+# Five forest adventures
 
 The campaign follows the authored documents in this order:
 
@@ -9,23 +9,25 @@ The campaign follows the authored documents in this order:
 | Skoky | `skoky.json` | One duckling |
 | Začátek | `zacatek.json` | Three ducklings; return home to the left |
 | Poslední výprava | `posledni.json` | Three ducklings |
-| Pod zemí | `burrow.json` | Three ducklings; find the key and cross the underground pool |
 
-`campaign.json` controls presentation and order. All six documents are validated
+`campaign.json` controls presentation and order. All five documents are validated
 by the headless campaign tests. The authored geometry and stable object IDs are
-retained; the burrow expands the former workshop example.
+retained. The burrow remains a standalone workshop adventure.
 
-Campaign progress is version 4. Valid version-3 saves preserve all five existing
-chapters and start the burrow fresh. Valid version-2 saves preserve progress for
+Campaign progress is version 5. Valid version-4 saves preserve the first five
+chapters and redirect the retired burrow chapter to the finale. Version-3 saves
+preserve all five chapters. Retired duckling and gate references from the previous
+finale are removed after validation against `old_levels/posledni.json`.
+Valid version-2 saves preserve progress for
 `uvod` and `voda`, while the three replacement chapters start fresh. Version-1
 saves validate against their original documents and migrate to fresh progress.
-Browser storage uses `nelinka-campaign-v4`; native storage uses
-`campaign-progress-v4.json`. Loading falls back to earlier saves, which remain
+Browser storage uses `nelinka-campaign-v5`; native storage uses
+`campaign-progress-v5.json`. Loading falls back to earlier saves, which remain
 intact. Workshop storage is separate.
 
 ## Archived routes
 
-The nine retired documents are retained unchanged in `old_levels/`.
+The ten retired documents are retained unchanged in `old_levels/`.
 The five original routes (`paseka`, `haj`, `reka`, `houby`, `slavnost`)
 and the former `koruny`, `rokle`, `navrat` routes retain their real-input
 playthrough regressions. These archived playthroughs do not establish

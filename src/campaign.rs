@@ -1,14 +1,13 @@
-//! Six bundled adventures and validated progress, independent of graphics.
+//! Five bundled adventures and validated progress, independent of graphics.
 use crate::{document::Level, objects::ObjectKind, simulation::Game};
 use serde::{Deserialize, Serialize};
-pub const COUNT: usize = 6;
+pub const COUNT: usize = 5;
 pub const LEVELS: [&str; COUNT] = [
     include_str!("../levels/uvod.json"),
     include_str!("../levels/voda.json"),
     include_str!("../levels/skoky.json"),
     include_str!("../levels/zacatek.json"),
     include_str!("../levels/posledni.json"),
-    include_str!("../levels/burrow.json"),
 ];
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Chapter {
@@ -100,7 +99,7 @@ pub struct Progress {
 impl Default for Progress {
     fn default() -> Self {
         Self {
-            version: 4,
+            version: 5,
             current: 0,
             completed: [false; COUNT],
             best_treats: [0; COUNT],
@@ -115,39 +114,42 @@ impl Progress {
             return Err("Campaign save is too large".into());
         }
         let mut value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        let legacy = matches!(value["version"].as_u64(), Some(1..=3));
-        if legacy {
-            if value["current"].as_u64().is_none_or(|i| i >= 5) {
-                return Err("Invalid legacy chapter".into());
+        if value["version"].as_u64() == Some(4) {
+            if value["current"].as_u64().is_none_or(|i| i >= 6) {
+                return Err("Invalid previous chapter".into());
             }
-            for (field, default) in [
-                ("completed", serde_json::json!(false)),
-                ("best_treats", serde_json::json!(0)),
-                ("secrets", serde_json::json!(false)),
-                (
-                    "runs",
-                    serde_json::to_value(RunProgress::default()).unwrap(),
-                ),
-            ] {
+            // Validate the retired chapter before dropping it from the save.
+            let burrow = Level::from_json(include_str!("../levels/burrow.json"))
+                .expect("Validated workshop level");
+            let run: RunProgress =
+                serde_json::from_value(value["runs"][5].clone()).map_err(|e| e.to_string())?;
+            if !run.validate(&burrow)
+                || value["best_treats"][5]
+                    .as_u64()
+                    .is_none_or(|n| n > burrow.treats.len() as u64)
+                || !value["completed"][5].is_boolean()
+                || !value["secrets"][5].is_boolean()
+            {
+                return Err("Invalid retired chapter progress".into());
+            }
+            for field in ["completed", "best_treats", "secrets", "runs"] {
                 let entries = value[field]
                     .as_array_mut()
-                    .ok_or("Invalid legacy progress")?;
-                if entries.len() != 5 {
-                    return Err("Invalid legacy chapter count".into());
+                    .ok_or("Invalid previous progress")?;
+                if entries.len() != 6 {
+                    return Err("Invalid previous chapter count".into());
                 }
-                entries.push(default);
+                entries.truncate(COUNT);
+            }
+            if value["current"] == 5 {
+                value["current"] = serde_json::json!(COUNT - 1);
             }
         }
         let mut p: Self = serde_json::from_value(value).map_err(|e| e.to_string())?;
-        if !matches!(p.version, 1..=4) || p.current >= COUNT {
+        if !matches!(p.version, 1..=5) || p.current >= COUNT {
             return Err("Invalid campaign save".into());
         }
-        for (i, run) in p
-            .runs
-            .iter()
-            .enumerate()
-            .take(if legacy { 5 } else { COUNT })
-        {
+        for (i, run) in p.runs.iter().enumerate() {
             let l = match p.version {
                 1 => Level::from_json(
                     [
@@ -167,6 +169,10 @@ impl Progress {
                     ][i - 2],
                 )
                 .expect("Validated previous campaign"),
+                3 | 4 if i == COUNT - 1 => {
+                    Level::from_json(include_str!("../old_levels/posledni.json"))
+                        .expect("Validated previous finale")
+                }
                 _ => level(i).unwrap(),
             };
             if !run.validate(&l) || p.best_treats[i] > l.treats.len() {
@@ -184,7 +190,16 @@ impl Progress {
                 p.runs[i] = RunProgress::default();
             }
         }
-        p.version = 4;
+        if matches!(p.version, 3 | 4) {
+            let finale = level(COUNT - 1).unwrap();
+            p.runs[COUNT - 1].activated.retain(|id| {
+                finale
+                    .objects
+                    .iter()
+                    .any(|o| o.id == *id && persistent(o.kind))
+            });
+        }
+        p.version = 5;
         Ok(p)
     }
     pub fn update(&mut self, index: usize, game: &Game) {

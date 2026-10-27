@@ -23,7 +23,10 @@ fn key_down(key: KeyCode) -> bool {
 fn load() -> Progress {
     #[cfg(target_arch = "wasm32")]
     {
-        let mut text = crate::web::load("nelinka-campaign-v4");
+        let mut text = crate::web::load("nelinka-campaign-v5");
+        if text.is_empty() {
+            text = crate::web::load("nelinka-campaign-v4");
+        }
         if text.is_empty() {
             text = crate::web::load("nelinka-campaign-v3");
         }
@@ -40,7 +43,8 @@ fn load() -> Progress {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::fs::read_to_string("campaign-progress-v4.json")
+        std::fs::read_to_string("campaign-progress-v5.json")
+            .or_else(|_| std::fs::read_to_string("campaign-progress-v4.json"))
             .or_else(|_| std::fs::read_to_string("campaign-progress-v3.json"))
             .or_else(|_| std::fs::read_to_string("campaign-progress-v2.json"))
             .or_else(|_| std::fs::read_to_string("campaign-progress.json"))
@@ -52,12 +56,12 @@ fn load() -> Progress {
 fn save(progress: &Progress) {
     let json = serde_json::to_string(progress).expect("Serializable progress");
     #[cfg(target_arch = "wasm32")]
-    if !crate::web::save("nelinka-campaign-v4", &json) {
+    if !crate::web::save("nelinka-campaign-v5", &json) {
         crate::web::storage_error();
     }
     #[cfg(not(target_arch = "wasm32"))]
-    if let Err(error) = std::fs::write("campaign-progress-v4.json.tmp", json)
-        .and_then(|_| std::fs::rename("campaign-progress-v4.json.tmp", "campaign-progress-v4.json"))
+    if let Err(error) = std::fs::write("campaign-progress-v5.json.tmp", json)
+        .and_then(|_| std::fs::rename("campaign-progress-v5.json.tmp", "campaign-progress-v5.json"))
     {
         eprintln!("Could not save campaign: {error}");
     }

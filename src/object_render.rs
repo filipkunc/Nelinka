@@ -26,6 +26,7 @@ pub struct ObjectArt {
     duckling: Texture2D,
     creatures: CreatureAtlas,
     painted: Texture2D,
+    active_checkpoint: Texture2D,
     wood: Texture2D,
     atlas: Atlas,
     treat: Texture2D,
@@ -46,6 +47,33 @@ impl ObjectArt {
             include_bytes!("../assets/meadow-objects-v2.png"),
             Some(ImageFormat::Png),
         );
+        let atlas: Atlas = serde_json::from_str(include_str!("../assets/meadow-objects-v2.json"))
+            .expect("Embedded object atlas");
+        let [x, y, w, h] = atlas.sprites[14].map(|v| v as u32);
+        let mut flag = image::load_from_memory(include_bytes!("../assets/meadow-objects-v2.png"))
+            .expect("Embedded object artwork")
+            .crop_imm(x, y, w, h)
+            .to_rgba8();
+        // Recolor the pale leaf emblem inside its atlas-local bounds. Its warm
+        // pigment has more red than blue, unlike the surrounding teal cloth.
+        // Blend edge pixels to preserve the painted outline and leaf veins.
+        // This is a runtime variant: the source artwork stays unchanged.
+        for (x, y, pixel) in flag.enumerate_pixels_mut() {
+            let [r, g, b, _] = pixel.0;
+            if (106..190).contains(&x) && (60..140).contains(&y) && r > b && g > b {
+                let coverage = ((f32::from(r) - f32::from(b)) / 16.).clamp(0., 1.);
+                let shade = f32::from(g);
+                let gold = [
+                    (shade * 1.35).min(255.),
+                    (shade * 1.05).min(255.),
+                    shade * 0.24,
+                ];
+                for (channel, target) in pixel.0[..3].iter_mut().zip(gold) {
+                    *channel = (f32::from(*channel) * (1. - coverage) + target * coverage) as u8;
+                }
+            }
+        }
+        let active_checkpoint = Texture2D::from_rgba8(w, h, flag.as_raw());
         let treat = Texture2D::from_file_with_format(
             include_bytes!("../assets/meadow-treat.png"),
             Some(ImageFormat::Png),
@@ -65,13 +93,13 @@ impl ObjectArt {
             creatures: serde_json::from_str(include_str!("../assets/meadow-creature-walks.json"))
                 .expect("Embedded creature frame registration"),
             painted,
+            active_checkpoint,
             wood,
             treat,
             home,
             finish_atlas: serde_json::from_str(include_str!("../assets/meadow-finish.json"))
                 .expect("Embedded finish sprite bounds"),
-            atlas: serde_json::from_str(include_str!("../assets/meadow-objects-v2.json"))
-                .expect("Embedded object atlas"),
+            atlas,
         }
     }
     fn creature(
@@ -528,15 +556,25 @@ impl ObjectArt {
             }
             Gate => self.gate(o, pos, view, activated),
             Checkpoint => {
-                self.sprite(
-                    14,
-                    Rect::new(pos.x - 7., pos.y - 76., 74., 76.),
-                    view,
-                    false,
-                    wind * 1.2,
-                );
+                let rect = Rect::new(pos.x - 7., pos.y - 76., 74., 76.);
                 if activated {
-                    self.centered(13, pos + vec2(25., -48.), vec2(12., 12.), view, 0.);
+                    let texture = &self.active_checkpoint;
+                    draw_instance(
+                        texture,
+                        Instance {
+                            origin: view.screen(vec2(rect.x, rect.y)).to_array(),
+                            axis_x: [rect.w * view.zoom, 0.],
+                            axis_y: [0., rect.h * view.zoom],
+                            uv_origin: [0.5 / texture.width(), 0.5 / texture.height()],
+                            uv_x: [1. - 1. / texture.width(), 0.],
+                            uv_y: [0., 1. - 1. / texture.height()],
+                            bend: [wind * 0.36 * view.zoom, wind * 1.2 * view.zoom, 0., 0.],
+                            ..Default::default()
+                        },
+                        true,
+                    );
+                } else {
+                    self.sprite(14, rect, view, false, wind * 1.2);
                 }
             }
             Sign => {
