@@ -7,6 +7,11 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SoundCue {
+    BeeBuzz,
+    HedgehogSnuffle,
+    HedgehogRustle,
+    Waterfall,
+    FrogCroak,
     Bark,
     Step(GroundMaterial),
     Jump,
@@ -23,7 +28,12 @@ pub enum SoundCue {
     Win,
 }
 impl SoundCue {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 25] = [
+        Self::BeeBuzz,
+        Self::HedgehogSnuffle,
+        Self::HedgehogRustle,
+        Self::Waterfall,
+        Self::FrogCroak,
         Self::Bark,
         Self::Step(GroundMaterial::Grass),
         Self::Step(GroundMaterial::Soil),

@@ -5,6 +5,7 @@ pub mod campaign;
 pub mod cave;
 pub mod creature_animation;
 pub mod creature_ground;
+pub mod creature_sound;
 pub mod document;
 pub mod draw_order;
 pub mod drawing;

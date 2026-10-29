@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "name": "The stream meadow",
   "spawn": [
     150.0,
@@ -758,12 +758,12 @@
       "id": 35,
       "kind": "sinking_stone",
       "position": [
-        3456.0,
+        3448.0,
         336.0
       ],
       "size": [
-        125.0,
-        24.0
+        141.0,
+        40.0
       ],
       "travel": [
         0.0,
@@ -877,7 +877,7 @@
       ],
       "size": [
         112.0,
-        160.0
+        176.0
       ],
       "travel": [
         0.0,

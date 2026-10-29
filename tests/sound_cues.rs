@@ -328,3 +328,160 @@ fn entering_water_from_the_side_splashes_once_and_reset_stays_silent() {
     }
     assert!(splash);
 }
+
+#[test]
+fn wildlife_is_local_varied_in_timing_and_bounded_in_crowds() {
+    use nelinka::creature_sound::CreatureSounds;
+    let mut l = level();
+    for (id, kind) in [ObjectKind::Bee, ObjectKind::Hedgehog, ObjectKind::Frog]
+        .into_iter()
+        .enumerate()
+    {
+        l.objects
+            .push(Object::new(id as u32 + 1, kind, vec2(200., 400.)));
+    }
+    let mut g = Game::new(&l, None);
+    let mut sounds = CreatureSounds::new(&g);
+    assert!(sounds.update(&g).is_empty());
+    g.objects[2].phase = 1;
+    g.time = 1.;
+    sounds.update(&g);
+    // Recreate in crouch so all three voices are ready for this observation.
+    let mut sounds = CreatureSounds::new(&g);
+    g.objects[2].phase = 2;
+    g.time = 2.;
+    let voices = sounds.update(&g);
+    assert_eq!(voices.len(), 3);
+    assert!(voices.iter().all(|v| v.gain > 0. && v.gain < 1.));
+    assert!(sounds.update(&g).is_empty());
+    g.time += 0.01;
+    assert!(sounds.update(&g).is_empty(), "No per-tick chatter");
+    g.position.x = 10000.;
+    g.time += 10.;
+    assert!(sounds.update(&g).is_empty(), "Distant creatures are silent");
+    g.position = l.spawn;
+    g.objects[2].phase = 1;
+    for state in &mut g.objects {
+        state.asleep = 1.;
+    }
+    g.time += 10.;
+    assert!(sounds.update(&g).is_empty(), "Calmed creatures stay quiet");
+    for state in &mut g.objects {
+        state.asleep = 0.;
+    }
+    g.objects[2].phase = 2;
+    g.time += 10.;
+    assert_eq!(sounds.update(&g).len(), 3);
+    g.restart();
+    assert!(sounds.update(&g).is_empty());
+    assert_eq!(g.level, l);
+
+    l.objects = (1..101)
+        .map(|id| Object::new(id, ObjectKind::Bee, vec2(200., 400.)))
+        .collect();
+    let mut g = Game::new(&l, None);
+    let mut sounds = CreatureSounds::new(&g);
+    g.time = 2.;
+    assert_eq!(
+        sounds.update(&g).len(),
+        1,
+        "Crowds share a bounded voice budget"
+    );
+}
+
+#[test]
+fn frog_croaks_match_real_takeoffs_without_repeating_in_flight() {
+    use nelinka::creature_sound::CreatureSounds;
+    let mut l = level();
+    let mut frog = Object::new(1, ObjectKind::Frog, vec2(200., 400.));
+    frog.speed = 0.;
+    l.objects.push(frog);
+    let mut g = Game::new(&l, None);
+    let mut sounds = CreatureSounds::new(&g);
+    let mut calls = 0;
+    let mut last_call = -10.;
+    for _ in 0..1800 {
+        let previous = g.objects[0].phase;
+        g.step(Input::default());
+        let voices = sounds.update(&g);
+        for voice in voices {
+            assert_eq!(voice.cue, SoundCue::FrogCroak);
+            assert_eq!((previous, g.objects[0].phase), (1, 2));
+            assert!(g.time - last_call >= 4.8);
+            last_call = g.time;
+            calls += 1;
+        }
+        assert!(
+            sounds.update(&g).is_empty(),
+            "Same presentation frame stays silent"
+        );
+    }
+    assert!(
+        calls >= 3,
+        "Occasional calls continue across multiple jumps"
+    );
+    // Restoring mid-hop cannot invent a takeoff.
+    g.objects[0].phase = 2;
+    let mut sounds = CreatureSounds::new(&g);
+    g.time += 10.;
+    assert!(sounds.update(&g).is_empty());
+}
+
+#[test]
+fn grass_rustle_requires_hedgehog_movement_and_stops_when_calmed() {
+    use nelinka::creature_sound::CreatureSounds;
+    let mut l = level();
+    l.objects
+        .push(Object::new(1, ObjectKind::Hedgehog, vec2(200., 400.)));
+    let mut g = Game::new(&l, None);
+    let mut sounds = CreatureSounds::new(&g);
+    g.time = 2.;
+    assert!(
+        sounds
+            .update(&g)
+            .iter()
+            .all(|v| v.cue != SoundCue::HedgehogRustle)
+    );
+    g.time = 2.1;
+    g.objects[0].gait_distance = 15.;
+    assert!(
+        sounds
+            .update(&g)
+            .iter()
+            .any(|v| v.cue == SoundCue::HedgehogRustle)
+    );
+    g.time = 3.;
+    assert!(
+        sounds
+            .update(&g)
+            .iter()
+            .all(|v| v.cue != SoundCue::HedgehogRustle)
+    );
+    g.objects[0].asleep = 1.;
+    g.objects[0].gait_distance = 30.;
+    g.time = 4.;
+    assert!(sounds.update(&g).is_empty());
+}
+
+#[test]
+fn waterfall_volume_follows_full_sheet_distance_and_does_not_stack() {
+    use nelinka::creature_sound::waterfall_gain;
+    let mut l = level();
+    let mut fall = Object::new(1, ObjectKind::Waterfall, vec2(400., 0.));
+    fall.size = vec2(100., 1000.);
+    l.objects.push(fall.clone());
+    let mut g = Game::new(&l, None);
+    g.position = vec2(400., 990.);
+    assert_eq!(waterfall_gain(&g), 1., "The foot is as audible as the top");
+    g.position.x = 850.;
+    assert_eq!(waterfall_gain(&g), 0.25);
+    g.position.x = 1250.;
+    assert_eq!(waterfall_gain(&g), 0.);
+    fall.id = 2;
+    l.objects.push(fall);
+    let mut g = Game::new(&l, None);
+    g.position = vec2(400., 500.);
+    assert_eq!(waterfall_gain(&g), 1.);
+    g.won = true;
+    assert_eq!(waterfall_gain(&g), 0.);
+}

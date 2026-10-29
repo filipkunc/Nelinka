@@ -445,7 +445,14 @@ material, including moving logs, stones and leaf platforms. Water impacts are
 identified by the actual respawn cause, including side entry; an enemy near a
 stream does not produce a splash. The level format and save data are unchanged.
 Jump, pickup/rescue, checkpoint, spring, bridge/gate, enemy-calming, respawn and
-completion effects remain procedural. Toggle **Sound**
+completion effects remain procedural. Nearby bees buzz with fluttering wings,
+hedgehogs make breathy snuffles and rustle through grass as they move, and frogs
+give louder two-part croaks at takeoff, with several seconds between calls. These original synthesized voices each have three variants,
+varied call spacing, distance attenuation, and a shared per-species voice limit.
+Sleeping creatures do not start calls. Waterfalls have a continuous rushing-water
+loop with smooth distance fades measured from the whole water sheet; multiple falls
+share one loop so their volume stays bounded. Wildlife and water use the same mute
+and playtest lifecycle as other sounds; no additional assets or dependencies are required. Toggle **Sound**
 in the workshop toolbar; the native campaign also supports **M**. The browser
 campaign remembers its sound preference. Sound starts after a browser interaction,
 never changes gameplay, and stays silent in edit mode. No music is included.
