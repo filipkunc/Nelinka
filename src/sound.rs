@@ -350,7 +350,9 @@ fn synthesize(cue: SoundCue, variant: u32) -> Vec<u8> {
         // The resulting loop has no silent gap or abrupt noise seam.
         let overlap = 4410usize;
         let mut samples: Vec<f32> = wav[44..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32)
             .collect();
         let end = samples.len() - overlap;
@@ -395,7 +397,9 @@ mod tests {
             assert_ne!(variants[1], variants[2]);
             for wav in variants {
                 let samples: Vec<_> = wav[44..]
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|s| i16::from_le_bytes([s[0], s[1]]))
                     .collect();
                 assert_eq!(samples[0], 0);
