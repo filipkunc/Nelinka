@@ -45,7 +45,8 @@ async function download() {
   }
   if (!response.ok) throw new Error(`Download failed: ${response.status}`);
   // Content-Encoding is decoded by fetch itself; its length describes wire
-  // bytes, so do not compare it with the decoded stream or decompress twice.
+  // bytes, so do not compare it with the decoded stream. The payload may
+  // still be gzip if the host applied another compression layer to the file.
   const encoded = !!response.headers.get('Content-Encoding');
   const total = encoded ? 0 : Number(response.headers.get('Content-Length'));
   let loaded = 0;
@@ -64,7 +65,33 @@ async function download() {
       $('loading-detail').textContent = say('Spouštím grafiku a zvuky.', 'Starting graphics and sounds.');
     }
   }));
-  return new Response(compressed && !encoded ? stream.pipeThrough(new DecompressionStream('gzip')) : stream, {headers:{'Content-Type':'application/wasm'}});
+  return new Response(compressed ? await decompressPayload(stream) : stream, {headers:{'Content-Type':'application/wasm'}});
+}
+async function decompressPayload(stream) {
+  const reader = stream.getReader();
+  const prefix = [];
+  let size = 0;
+  while (size < 2) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    prefix.push(value);
+    size += value.length;
+  }
+  const firstBytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of prefix) { firstBytes.set(chunk, offset); offset += chunk.length; }
+  const payload = new ReadableStream({
+    start(controller) { controller.enqueue(firstBytes); },
+    async pull(controller) {
+      const {value, done} = await reader.read();
+      if (done) controller.close(); else controller.enqueue(value);
+    },
+    cancel(reason) { return reader.cancel(reason); }
+  });
+  // Fetch already removed HTTP Content-Encoding. Inspect the remaining bytes:
+  // hosts can serve either raw gzip, HTTP-decoded WASM, or gzip wrapped in br/gzip.
+  return firstBytes[0] === 0x1f && firstBytes[1] === 0x8b
+    ? payload.pipeThrough(new DecompressionStream('gzip')) : payload;
 }
 try {
   // Compile while the download arrives, without keeping a second WASM copy.

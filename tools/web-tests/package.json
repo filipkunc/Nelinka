@@ -2,7 +2,7 @@
   "name": "nelinka-browser-checks",
   "private": true,
   "scripts": {
-    "test": "node smoke.cjs && node palette.cjs && node placement-preview.cjs && node branches.cjs && node trees.cjs && node creature-slopes.cjs && node layers-sleep.cjs && node context-menu.cjs && node drop-through.cjs && node objects.cjs && node effects.cjs && node lighting.cjs && node underground.cjs && node refinements.cjs && node campaign.cjs && node loading.cjs && node audio.cjs",
+    "test": "node smoke.cjs && node palette.cjs && node placement-preview.cjs && node branches.cjs && node trees.cjs && node creature-slopes.cjs && node layers-sleep.cjs && node context-menu.cjs && node drop-through.cjs && node objects.cjs && node effects.cjs && node lighting.cjs && node underground.cjs && node refinements.cjs && node campaign.cjs && node loading.cjs && NELINKA_HTTP_GZIP=1 node loading.cjs && node audio.cjs",
     "test:wgpu": "node wgpu.cjs && node lighting.cjs --webgpu",
     "test:batching": "node render-batching.cjs",
     "test:waterfall": "node waterfall.cjs && node waterfall.cjs --webgpu && node waterfall-refraction.cjs"

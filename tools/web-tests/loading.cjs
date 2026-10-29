@@ -2,8 +2,32 @@ const {chromium} = require('@playwright/test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const base = process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.html';
+const {gzipSync} = require('node:zlib');
+const {createServer} = require('node:http');
+const wrapped = process.env.NELINKA_HTTP_GZIP === '1';
+let base = process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.html';
 (async () => {
+  let proxy;
+  if (wrapped) {
+    const upstream = base;
+    proxy = createServer(async (request, response) => {
+      try {
+        const source = await fetch(new URL(request.url, upstream));
+        let body = Buffer.from(await source.arrayBuffer());
+        const headers = {'content-type':source.headers.get('content-type') || 'application/octet-stream'};
+        if (new URL(request.url, upstream).pathname.endsWith('.wasm.gz')) {
+          body = gzipSync(body);
+          headers['content-encoding'] = 'gzip';
+        }
+        headers['content-length'] = String(body.length);
+        response.writeHead(source.status, headers);
+        response.end(body);
+      } catch (error) { response.writeHead(502); response.end(String(error)); }
+    });
+    await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+    const url = new URL(base);
+    base = `http://127.0.0.1:${proxy.address().port}${url.pathname}${url.search}`;
+  }
   const browser = await chromium.launch({headless:true, args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
   try {
     const page = await browser.newPage({viewport:{width:412,height:892},isMobile:true,hasTouch:true});
@@ -28,7 +52,8 @@ const base = process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.h
     });
     release();
     await page.locator('#loading').waitFor({state:'hidden',timeout:60000});
-    assert.equal(await page.evaluate(() => window.downloadSamples.some(([value,max]) => value > 0 && value < max)),true,'show real progress before the download completes');
+    if (wrapped) assert.equal(await page.evaluate(() => window.downloadSamples.length),0,'HTTP-encoded lengths must not produce misleading percentages');
+    else assert.equal(await page.evaluate(() => window.downloadSamples.some(([value,max]) => value > 0 && value < max)),true,'show real progress before the download completes');
     await page.locator('[data-level="0"]').click();
     await page.locator('#touch').waitFor();
     for (const width of [360,384,412]) {
@@ -71,5 +96,5 @@ const base = process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.h
     await failure.locator('#loading').waitFor({state:'hidden'});
     await failure.close();
     console.log('PASS: delayed loading, compressed startup, failed download/retry, raw fallback, portrait touch sizing and simultaneous input');
-  } finally { await browser.close(); }
+  } finally { await browser.close(); if (proxy) { proxy.closeAllConnections(); await new Promise(resolve => proxy.close(resolve)); } }
 })().catch(error => { console.error(error); process.exitCode=1; });
