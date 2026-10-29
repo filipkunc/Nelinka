@@ -152,7 +152,7 @@ impl Player {
             }
         }
     }
-    pub fn frame(&mut self) {
+    pub fn frame(&mut self, performance: &mut crate::performance::Performance) {
         #[cfg(target_arch = "wasm32")]
         // Scalar mailbox values, consumed once per frame.
         let (action, bits) = (crate::web::player_action(), crate::web::player_input());
@@ -162,6 +162,9 @@ impl Player {
             self.sounds.set_muted(bits & 16 != 0);
         } else if is_key_pressed(KeyCode::M) {
             self.sounds.set_muted(!self.sounds.muted());
+        }
+        if action == 6 && self.mode == "paused" {
+            performance.toggle();
         }
         self.action(action);
         if !enabled() && is_key_pressed(KeyCode::Escape) {
@@ -232,13 +235,13 @@ impl Player {
             false,
             false,
         );
-        self.publish();
         if !enabled() {
-            self.native_ui();
+            self.native_ui(performance);
         }
+        self.publish(performance.is_open());
     }
-    fn publish(&mut self) {
-        let json = serde_json::json!({"mode": self.mode, "index": self.index, "chapters": campaign::chapters(), "progress": self.progress, "rescued": self.game.rescued().0, "ducks": self.game.rescued().1, "treats": self.game.collected.iter().filter(|v| **v).count(), "totalTreats": self.game.collected.len(), "key": self.game.has_key(), "barking": self.game.bark > 0.}).to_string();
+    fn publish(&mut self, performance_open: bool) {
+        let json = serde_json::json!({"performanceOpen": performance_open, "mode": self.mode, "index": self.index, "chapters": campaign::chapters(), "progress": self.progress, "rescued": self.game.rescued().0, "ducks": self.game.rescued().1, "treats": self.game.collected.iter().filter(|v| **v).count(), "totalTreats": self.game.collected.len(), "key": self.game.has_key(), "barking": self.game.bark > 0.}).to_string();
         if json == self.published {
             return;
         }
@@ -246,7 +249,7 @@ impl Player {
         crate::web::publish(&json);
         self.published = json;
     }
-    fn native_ui(&mut self) {
+    fn native_ui(&mut self, performance: &mut crate::performance::Performance) {
         if button(
             if self.sounds.muted() {
                 "Zvuk: vypnutý [M]"
@@ -293,6 +296,19 @@ impl Player {
         }
         if button("Pokračovat", Rect::new(420., 145., 220., 44.), false) {
             self.action(2);
+        }
+        if self.mode == "paused"
+            && button(
+                if performance.is_open() {
+                    "Výkon (F10): zapnutý"
+                } else {
+                    "Výkon (F10): vypnutý"
+                },
+                Rect::new(420., 205., 300., 44.),
+                performance.is_open(),
+            )
+        {
+            performance.toggle();
         }
         label(
             "Šipky / A D: pohyb · mezerník: skok · E: štěknout",

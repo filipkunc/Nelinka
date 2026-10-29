@@ -156,7 +156,7 @@ impl eframe::App for Application {
             }
         }
         if let Some(player) = &mut self.player {
-            player.frame();
+            player.frame(&mut self.performance);
         }
         platform::finish(&self.target);
         if self

@@ -12,5 +12,5 @@ button:focus-visible{outline:3px solid #a0642b;outline-offset:3px}
 .loading #description,.loading .actions,.loading .chapters,.loading .controls,.loading .hint{display:none}
 body.loading:not(:has(.sheet)) #loading{position:fixed;inset:25% 20px auto;padding:24px;background:#21373e;border-radius:20px}
 body.loading>header button{visibility:hidden}
-body>header button{min-height:36px;border-radius:10px}
-@media(max-width:600px){body>header{gap:8px;padding:0 8px}body>header span{display:none}body>header strong{margin-right:auto}body>header button{font-size:12px;padding:6px 10px}}
+body>header:not(#hud) button{min-height:36px;border-radius:10px}
+@media(max-width:600px){body>header:not(#hud){gap:8px;padding:0 8px}body>header:not(#hud) span{display:none}body>header:not(#hud) strong{margin-right:auto}body>header:not(#hud) button{font-size:12px;padding:6px 10px}}

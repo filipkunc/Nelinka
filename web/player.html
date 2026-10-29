@@ -12,9 +12,9 @@
 <body class="loading">
   <canvas id="glcanvas" tabindex="0" aria-label="Hra Nelinka. Šipky nebo A D: pohyb. Mezerník: skok. Šipka dolů: propadnout plošinou. E: štěknout. Escape: pauza."></canvas>
   <header id="hud" hidden>
-    <div><strong id="chapter"></strong><span id="stats"></span></div>
-    <div class="hud-buttons"><button id="sound" aria-label="Vypnout zvuk" aria-pressed="false">♪ Zvuk</button>
-    <button id="pause" data-action="5" aria-label="Pozastavit hru">Ⅱ Pauza</button></div>
+    <div><strong id="chapter"></strong><span id="stats"></span><span id="stats-compact" aria-hidden="true"></span></div>
+    <div class="hud-buttons"><button id="sound" aria-label="Vypnout zvuk" aria-pressed="false"><span id="sound-icon" aria-hidden="true">♪</span><span id="sound-text" class="hud-label"> Zvuk</span></button>
+    <button id="pause" data-action="5" aria-label="Pozastavit hru"><span aria-hidden="true">Ⅱ</span><span class="hud-label"> Pauza</span></button></div>
   </header>
   <main id="overlay">
     <section class="sheet" aria-labelledby="title">
@@ -32,6 +32,7 @@
         <button id="continue" class="primary" data-action="2" hidden>Pokračovat</button>
         <button id="next" class="primary" data-action="4" hidden>Další dobrodružství →</button>
         <button id="restart" data-action="3" hidden>Zkusit znovu</button>
+        <button id="performance" data-action="6" aria-pressed="false" hidden>Výkon (F10): vypnutý</button>
         <button id="menu" data-action="1" hidden>Vybrat úroveň</button>
       </div>
       <div id="chapters" class="chapters"></div>

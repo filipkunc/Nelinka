@@ -4,7 +4,7 @@
   let current, cardsSignature = '';
   let muted = false;
   try { muted = localStorage.getItem('nelinka-campaign-muted') === 'true'; } catch {}
-  function soundLabel() { $('sound').textContent = muted ? '♪ Vypnuto' : '♪ Zvuk'; $('sound').setAttribute('aria-pressed', String(muted)); $('sound').setAttribute('aria-label', muted ? 'Zapnout zvuk' : 'Vypnout zvuk'); }
+  function soundLabel() { $('sound-icon').textContent = muted ? '♩' : '♪'; $('sound-text').textContent = muted ? ' Vypnuto' : ' Zvuk'; $('sound').setAttribute('aria-pressed', String(muted)); $('sound').setAttribute('aria-label', muted ? 'Zapnout zvuk' : 'Vypnout zvuk'); }
   soundLabel();
   $('sound').onclick = () => { muted = !muted; soundLabel(); try { localStorage.setItem('nelinka-campaign-muted', String(muted)); } catch {} $('glcanvas').focus(); };
   const held = new Map();
@@ -16,10 +16,15 @@
       const changedMode = current?.mode !== state.mode;
       current = state;
       $('overlay').hidden = state.mode === 'playing';
-      $('hud').hidden = state.mode === 'menu';
+      $('hud').hidden = state.mode !== 'playing';
       $('touch').hidden = state.mode !== 'playing';
       $('chapter').textContent = state.chapters[state.index].title;
       $('stats').textContent = `Kachňátka ${state.rescued}/${state.ducks}  ·  Pamlsky ${state.treats}/${state.totalTreats}  ·  Klíč ${state.key ? '✓' : '—'}`;
+      $('stats-compact').textContent = `🦆 ${state.rescued}/${state.ducks} · 🍪 ${state.treats}/${state.totalTreats} · 🔑 ${state.key ? '✓' : '—'}`;
+      $('stats-compact').parentElement.setAttribute('aria-label', `${$('chapter').textContent}. ${$('stats').textContent}`);
+      $('performance').hidden = state.mode !== 'paused';
+      $('performance').setAttribute('aria-pressed', String(!!state.performanceOpen));
+      $('performance').textContent = `Výkon (F10): ${state.performanceOpen ? 'zapnutý' : 'vypnutý'}`;
       const menu = state.mode === 'menu', won = state.mode === 'won';
       $('title').textContent = menu ? 'Nelinka' : won ? (state.index === state.chapters.length - 1 ? 'Všichni jsou doma!' : 'Hurá, jsme doma!') : 'Chvilka na oddech';
       $('description').textContent = menu ? 'Pět cest lesem a pod zemí, malí kamarádi a jedna odvážná fenka. Kam se dnes vydáme?' : won ? `${state.chapters[state.index].title} je za námi. Zachráněná kachňátka: ${state.rescued}/${state.ducks}. Pamlsky: ${state.treats}/${state.totalTreats}.` : state.chapters[state.index].description;

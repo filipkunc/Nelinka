@@ -33,6 +33,12 @@ impl Performance {
             ..Default::default()
         }
     }
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+    pub fn toggle(&mut self) {
+        self.open = !self.open;
+    }
     fn build_mode() -> &'static str {
         if cfg!(debug_assertions) {
             "debug (unoptimized)"
@@ -81,7 +87,7 @@ impl Performance {
     }
     pub fn ui(&mut self, ctx: &egui::Context) {
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F10)) {
-            self.open = !self.open;
+            self.toggle();
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -114,8 +120,10 @@ impl Performance {
             return;
         }
         let mut open = self.open;
+        let width = (ctx.content_rect().width() - 24.).clamp(180., 390.);
         egui::Window::new("Frame performance (F10)").open(&mut open)
-            .default_width(390.).show(ctx, |ui| {
+            .default_pos(egui::pos2(12., 72.))
+            .default_width(width).max_width(width).show(ctx, |ui| {
                 ui.label(format!("{} | {}", Self::build_mode(), self.presentation));
                 ui.label(if self.adapter.is_empty() {
                     format!("GPU: {}", self.backend)

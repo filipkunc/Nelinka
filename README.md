@@ -667,7 +667,8 @@ run. It uses the ordinary startup level (`level.json`); use a disposable working
 directory containing a copy when benchmarking an authored level. Keep resolution,
 camera, scene and other GPU workloads consistent between comparisons.
 
-Press **F10** in the editor or campaign to toggle frame diagnostics: a rolling
+Press **F10** in the editor or campaign, or toggle **Výkon (F10)** in the
+campaign pause menu on any platform (including mobile), to show frame diagnostics: a rolling
 300-frame graph, average FPS, mean/p95 frame interval, previous-frame host CPU
 cost, scene commands/draws, water passes, cached meshes and instance upload size.
 The panel identifies the actual GPU backend and adapter and reports light-texture
@@ -724,7 +725,8 @@ gzip decompression download this smaller artifact and compile while it arrives.
 Older browsers fall back to the raw WASM. Keep both files in hosted releases;
 no server compression configuration is required. Loading failures offer a retry.
 The campaign's portrait layout fits touch controls down to 360 CSS pixels, with
-44-pixel minimum targets and equal-sized sound/pause buttons.
+44-pixel minimum targets and a single compact HUD row with icon sound/pause
+buttons. The pause menu provides the same performance-overlay toggle as F10.
 `node tools/web-tests/loading.cjs` checks loading/retry and portrait multi-touch.
 
 The five Czech adventures
