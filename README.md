@@ -717,7 +717,17 @@ target/release/nelinka-wgpu --play --headless /tmp/nelinka-replay.png --frames 1
 ## Campaign and website releases
 
 Build with `bash scripts/build-web.sh`, serve `dist/`, then open `player.html`
-for the campaign or `index.html` for the workshop. The five Czech adventures
+for the campaign or `index.html` for the workshop. Both pages show byte-based
+loading progress and keep a preparation indicator visible until the first frame.
+The build includes a deterministic `nelinka_bg.wasm.gz`; browsers with streaming
+gzip decompression download this smaller artifact and compile while it arrives.
+Older browsers fall back to the raw WASM. Keep both files in hosted releases;
+no server compression configuration is required. Loading failures offer a retry.
+The campaign's portrait layout fits touch controls down to 360 CSS pixels, with
+44-pixel minimum targets and equal-sized sound/pause buttons.
+`node tools/web-tests/loading.cjs` checks loading/retry and portrait multi-touch.
+
+The five Czech adventures
 are documented in [levels/README.md](levels/README.md). All chapters are
 selectable; unfinished runs resume their checkpoints and rescued companions.
 Completed chapters replay from the start, preserving completion badges and

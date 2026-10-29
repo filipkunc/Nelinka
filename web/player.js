@@ -50,10 +50,13 @@
       }
     }
   };
-  function clearInput() { held.clear(); player.bits = 0; player.latched = 0; }
+  function clearInput() { held.clear(); player.bits = 0; player.latched = 0; bits(); }
   function action(value) { clearInput(); player.actions.push(value); }
   document.querySelectorAll('[data-action]').forEach(button => button.onclick = () => action(Number(button.dataset.action)));
-  function bits() { player.bits = [...held.values()].reduce((a, b) => a | b, 0); }
+  function bits() {
+    player.bits = [...held.values()].reduce((a, b) => a | b, 0);
+    document.querySelectorAll('[data-bit]').forEach(button => button.classList.toggle('held', !!(player.bits & Number(button.dataset.bit))));
+  }
   document.querySelectorAll('[data-bit]').forEach(button => {
     button.addEventListener('pointerdown', event => {
       event.preventDefault(); button.setPointerCapture(event.pointerId);
@@ -70,5 +73,4 @@
   function suspend() { clearInput(); if (current?.mode === 'playing') action(5); }
   window.addEventListener('blur', suspend);
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
-  window.addEventListener('error', () => { $('notice').hidden = false; $('notice').textContent = 'Hru se nepodařilo načíst. Zkus obnovit stránku v prohlížeči s podporou WebGPU.'; });
 })();

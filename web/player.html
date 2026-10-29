@@ -7,8 +7,9 @@
   <meta name="description" content="Vydej se s Nelinkou na pět lesních dobrodružství. Zachraň kachňátka, najdi klíč a vrať se domů.">
   <title>Nelinka — lesní dobrodružství</title>
   <link rel="stylesheet" href="player.css">
+  <link rel="stylesheet" href="shared.css">
 </head>
-<body>
+<body class="loading">
   <canvas id="glcanvas" tabindex="0" aria-label="Hra Nelinka. Šipky nebo A D: pohyb. Mezerník: skok. Šipka dolů: propadnout plošinou. E: štěknout. Escape: pauza."></canvas>
   <header id="hud" hidden>
     <div><strong id="chapter"></strong><span id="stats"></span></div>
@@ -18,9 +19,15 @@
   <main id="overlay">
     <section class="sheet" aria-labelledby="title">
       <a class="back" href="/">← Filip Kunc</a>
-      <p class="eyebrow">ŠEST LESNÍCH DOBRODRUŽSTVÍ</p>
+      <p class="eyebrow">PĚT LESNÍCH DOBRODRUŽSTVÍ</p>
       <h1 id="title">Nelinka</h1>
       <p id="description">Načítám les…</p>
+      <div id="loading" role="status" aria-live="polite">
+        <p id="loading-label">Načítám les…</p>
+        <progress id="loading-progress" aria-labelledby="loading-label"></progress>
+        <p id="loading-detail">První návštěva může chvíli trvat.</p>
+        <button id="loading-retry" hidden>Zkusit znovu</button>
+      </div>
       <div class="actions">
         <button id="continue" class="primary" data-action="2" hidden>Pokračovat</button>
         <button id="next" class="primary" data-action="4" hidden>Další dobrodružství →</button>
@@ -30,7 +37,7 @@
       <div id="chapters" class="chapters"></div>
       <p class="controls">← → / A D &nbsp; pohyb <span>·</span> mezerník / ↑ &nbsp; skok <span>·</span> ↓ &nbsp; propadnout plošinou <span>·</span> E &nbsp; štěknout <span>·</span> Esc &nbsp; pauza</p>
       <p class="hint">Pomoz kachňátkům, najdi klíč a doběhni k boudě. Štěknutí zažene zvířátka a rozkvete květinový most. Praporky ukládají cestu.</p>
-      <p class="fine">Postup se ukládá v tomto prohlížeči. <a href="workshop.html">Otevřít editor světa</a></p>
+      <p class="fine">Postup se ukládá v tomto prohlížeči. <a href="index.html">Otevřít editor světa</a></p>
     </section>
   </main>
   <nav id="touch" aria-label="Dotykové ovládání" hidden>
@@ -40,6 +47,6 @@
   <output id="notice" role="status" hidden></output>
   <script src="player.js"></script>
   <script src="storage.js"></script>
-  <script type="module">import init from "./nelinka.js";init().catch(error => { console.error(error); document.body.dataset.error=String(error); });document.querySelector("#glcanvas").focus();</script>
+  <script type="module" src="loader.js"></script>
 </body>
 </html>

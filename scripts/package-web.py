@@ -15,7 +15,7 @@ release = root / 'dist' / 'release'
 if release.exists():
     shutil.rmtree(release)
 release.mkdir()
-for name in ['nelinka.js', 'nelinka_bg.wasm', 'storage.js', 'player.js', 'player.css', 'nelinka-bark.wav', 'AUDIO.txt', 'LICENSE-APACHE', 'LICENSE-MIT', 'THIRD_PARTY.md']:
+for name in ['nelinka.js', 'nelinka_bg.wasm', 'nelinka_bg.wasm.gz', 'loader.js', 'shared.css', 'storage.js', 'player.js', 'player.css', 'nelinka-bark.wav', 'AUDIO.txt', 'LICENSE-APACHE', 'LICENSE-MIT', 'THIRD_PARTY.md']:
     shutil.copy2(root / 'dist' / name, release / name)
 shutil.copytree(root / 'dist' / 'snippets', release / 'snippets')
 shutil.copy2(root / 'web' / 'player.html', release / 'index.html')
@@ -25,7 +25,9 @@ shutil.copy2(root / 'web' / 'index.html', release / 'workshop.html')
 for name in ['index.html', 'workshop.html']:
     page = release / name
     html = page.read_text()
-    for asset in ['nelinka.js', 'storage.js', 'player.js', 'player.css']:
+    if name == 'index.html':
+        html = html.replace('href="index.html"', 'href="workshop.html"')
+    for asset in ['nelinka.js', 'loader.js', 'shared.css', 'storage.js', 'player.js', 'player.css']:
         html = html.replace(asset, f'{asset}?v={commit[:12]}')
     page.write_text(html)
 # The generated module loads WASM and inline bridge modules using relative URLs.

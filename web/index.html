@@ -11,14 +11,21 @@
     #glcanvas{display:block;width:100vw;height:calc(100vh - 44px);outline:none}
     #file{display:none}#notice{position:absolute;bottom:8px;left:240px;background:#132024;padding:8px;display:none}
   </style>
+  <link rel="stylesheet" href="shared.css">
 </head>
-<body>
+<body class="loading">
   <header><strong>NELINKA</strong><span>World Workshop</span>
-    <button id="export">Export saved JSON</button><label for="file">Import JSON</label><input id="file" type="file" accept=".json,application/json">
+    <button id="export">Export saved JSON</button><button id="import" onclick="document.getElementById('file').click()">Import JSON</button><input id="file" type="file" accept=".json,application/json">
   </header>
   <canvas id="glcanvas" tabindex="0" aria-label="Nelinka level editor and game"></canvas>
+  <div id="loading" role="status" aria-live="polite">
+        <p id="loading-label">Loading the workshop…</p>
+        <progress id="loading-progress" aria-labelledby="loading-label"></progress>
+        <p id="loading-detail">The first visit may take a moment.</p>
+        <button id="loading-retry" hidden>Try again</button>
+      </div>
   <output id="notice"></output>
   <script src="storage.js"></script>
-  <script type="module">import init from "./nelinka.js";init().catch(error => { console.error(error); document.body.dataset.error=String(error); });document.querySelector("#glcanvas").focus();</script>
+  <script type="module" src="loader.js"></script>
 </body>
 </html>
