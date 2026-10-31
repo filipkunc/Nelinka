@@ -1,5 +1,6 @@
 //! Platform-independent authoring document, geometry and fixed-step simulation.
 pub mod animation;
+pub mod browser_library;
 pub mod camera;
 pub mod campaign;
 pub mod cave;

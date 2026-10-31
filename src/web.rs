@@ -2,8 +2,7 @@
 use wasm_bindgen::prelude::*;
 #[wasm_bindgen(inline_js = r#"
 export function workshop_zoom(zoom) { document.querySelector('#glcanvas').dataset.zoom = String(zoom); }
-export function workshop_saved(text) { return window.nelinkaWorkshop?.saved(JSON.parse(text)) ?? true; }
-export function workshop_tabs(text) { window.nelinkaWorkshop?.tabs(JSON.parse(text)); }
+export function workshop_state(text) { window.nelinkaWorkshop?.state(JSON.parse(text)); }
 export function workshop_request() { return window.nelinkaWorkshop?.requests.shift() || ''; }
 export function workshop_reply(text) { window.nelinkaWorkshop?.reply(JSON.parse(text)); }
 export function custom_campaign() { if (!new URLSearchParams(location.search).has('custom')) return ''; try { return sessionStorage.getItem('nelinka-custom-play') || ''; } catch { return ''; } }
@@ -20,8 +19,7 @@ export function storage_error() { window.nelinkaCampaign?.storageError(); }
 "#)]
 extern "C" {
     pub fn workshop_zoom(zoom: f32);
-    pub fn workshop_saved(text: &str) -> bool;
-    pub fn workshop_tabs(text: &str);
+    pub fn workshop_state(text: &str);
     pub fn workshop_request() -> String;
     pub fn workshop_reply(text: &str);
     pub fn custom_campaign() -> String;

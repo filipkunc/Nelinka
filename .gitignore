@@ -24,3 +24,6 @@
 
 /campaign-progress-v5.json
 /campaign-progress-v5.json.tmp
+
+/web/node_modules/
+/web/generated/

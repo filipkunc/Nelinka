@@ -44,6 +44,8 @@ pub struct App {
     pub editor: Editor,
     #[cfg(target_arch = "wasm32")]
     tabs: nelinka::document_tabs::DocumentTabs,
+    #[cfg(target_arch = "wasm32")]
+    library: nelinka::browser_library::BrowserLibrary,
     game: Option<Game>,
     renderer: Renderer,
     sounds: crate::sound::Sounds,
@@ -73,6 +75,22 @@ impl App {
                 "Ready. Drag a terrain shape, then press Tab to play.".into(),
             ),
         };
+        #[cfg(target_arch = "wasm32")]
+        let (library, status) = {
+            use nelinka::browser_library::{BrowserLibrary, STORAGE_KEY};
+            let text = crate::web::load(STORAGE_KEY);
+            if text.is_empty() {
+                (BrowserLibrary::default(), status)
+            } else {
+                match BrowserLibrary::from_json(&text) {
+                    Ok(library) => (library, status),
+                    Err(error) => (
+                        BrowserLibrary::default(),
+                        format!("Could not load library: {error}"),
+                    ),
+                }
+            }
+        };
         let mut app = Self {
             #[cfg(not(target_arch = "wasm32"))]
             workspace: nelinka::workspace::Workspace::new(
@@ -89,6 +107,8 @@ impl App {
             workspace_ui: workspace_ui::WorkspaceUi::default(),
             #[cfg(target_arch = "wasm32")]
             tabs: nelinka::document_tabs::DocumentTabs::default(),
+            #[cfg(target_arch = "wasm32")]
+            library,
             test_position: level.spawn,
             editor: Editor::new(level),
             game: None,
@@ -175,7 +195,7 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         self.save_tab();
         #[cfg(target_arch = "wasm32")]
-        match storage::save(&self.editor.level) {
+        match self.save_browser() {
             Ok(()) => {
                 self.editor.mark_saved();
                 self.status = if cfg!(target_arch = "wasm32") {
@@ -210,6 +230,38 @@ impl App {
         }
     }
     #[cfg(target_arch = "wasm32")]
+    fn persist_library(&self) -> Result<(), String> {
+        if crate::web::save(
+            nelinka::browser_library::STORAGE_KEY,
+            &self.library.to_json()?,
+        ) {
+            Ok(())
+        } else {
+            Err("Browser storage is full or unavailable. Export JSON before closing.".into())
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    fn save_browser(&mut self) -> Result<(), String> {
+        storage::save(&self.editor.level)?;
+        if self.library.contains(self.tabs.source()) {
+            self.library
+                .save(self.tabs.source(), self.editor.level.clone())?;
+            self.persist_library()?;
+        }
+        Ok(())
+    }
+    #[cfg(target_arch = "wasm32")]
+    fn open_browser(&mut self, level: Level, source: String) -> Result<(), String> {
+        if self.game.is_some() {
+            self.stop();
+        }
+        self.ui.sign = None;
+        self.ui.property_edit = false;
+        self.tabs.open(&mut self.editor, level, source)?;
+        self.status = "Opened level tab. Each tab keeps its own edits and undo history.".into();
+        Ok(())
+    }
+    #[cfg(target_arch = "wasm32")]
     fn workshop_request(&mut self) {
         let request = crate::web::workshop_request();
         if request.is_empty() {
@@ -220,83 +272,111 @@ impl App {
                 serde_json::from_str(&request).map_err(|e| e.to_string())?;
             let action = value["action"].as_str().ok_or("Missing action")?;
             let text = value["text"].as_str().unwrap_or("");
-            if action == "campaign" {
-                return serde_json::to_value(nelinka::custom_campaign::CustomCampaign::from_json(
-                    text,
-                )?)
-                .map_err(|e| e.to_string());
-            }
-            if action == "builtin" {
-                let levels: Vec<_> = nelinka::campaign::chapters()
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, chapter)| {
+            self.finish_drag();
+            match action {
+                "inspect-import" => {
+                    let value: serde_json::Value =
+                        serde_json::from_str(text).map_err(|e| e.to_string())?;
+                    let kind = if value["format"] == "nelinka-campaign" {
+                        nelinka::custom_campaign::CustomCampaign::from_json(text)?;
+                        "campaign"
+                    } else {
+                        Level::from_json(text)?;
+                        "level"
+                    };
+                    return Ok(serde_json::json!({"kind":kind}));
+                }
+                "campaign-export" => return Ok(serde_json::json!(self.library.export_campaign()?)),
+                "library-export" => return Ok(serde_json::json!(self.library.level(text)?)),
+                "campaign-import" => {
+                    self.library.import_campaign(text)?;
+                    self.persist_library()?;
+                }
+                "campaign-name" => {
+                    self.library.rename_campaign(text)?;
+                    self.persist_library()?;
+                }
+                "chapter-add" => {
+                    self.library.add_chapter(text)?;
+                    self.persist_library()?;
+                }
+                "remove" => {
+                    self.library.remove(text)?;
+                    self.persist_library()?;
+                }
+                "chapter-up" | "chapter-down" => {
+                    self.library.move_chapter(text, action == "chapter-up")?;
+                    self.persist_library()?;
+                }
+                "save-library" => {
+                    self.editor.begin();
+                    self.editor.level.name = text.into();
+                    self.editor.commit()?;
+                    let source = self
+                        .library
+                        .save(self.tabs.source(), self.editor.level.clone())?;
+                    self.tabs.bind(source)?;
+                    self.persist_library()?;
+                    self.editor.mark_saved();
+                }
+                "library-open" => {
+                    self.open_browser(self.library.level(text)?.clone(), text.into())?
+                }
+                "campaign-open" => {
+                    let sources: Vec<_> = self
+                        .library
+                        .view()
+                        .chapters
+                        .into_iter()
+                        .map(|c| c.source)
+                        .collect();
+                    for source in sources {
+                        self.open_browser(self.library.level(&source)?.clone(), source)?;
+                    }
+                }
+                "builtin-open" => {
+                    for (i, chapter) in nelinka::campaign::chapters().into_iter().enumerate() {
                         let mut level = nelinka::campaign::level(i).expect("Bundled chapter");
                         level.name = chapter.title;
-                        level
-                    })
-                    .collect();
-                return Ok(serde_json::json!(levels));
-            }
-            self.finish_drag();
-            if matches!(action, "switch" | "close") {
-                if self.game.is_some() {
-                    self.stop();
+                        self.open_browser(level, format!("builtin:{i}"))?;
+                    }
                 }
-                self.ui.sign = None;
-                self.ui.property_edit = false;
-            }
-            if action == "switch" || action == "close" {
-                let id = text.parse::<u64>().map_err(|e| e.to_string())?;
-                if action == "switch" {
-                    self.tabs.switch(&mut self.editor, id)?;
-                } else {
-                    self.tabs.close(
-                        &mut self.editor,
-                        id,
-                        value["discard"].as_bool().unwrap_or(false),
-                    )?;
+                "switch" | "close" => {
+                    let id = text.parse::<u64>().map_err(|e| e.to_string())?;
+                    if self.game.is_some() {
+                        self.stop();
+                    }
+                    self.ui.sign = None;
+                    self.ui.property_edit = false;
+                    if action == "switch" {
+                        self.tabs.switch(&mut self.editor, id)?;
+                    } else {
+                        self.tabs.close(
+                            &mut self.editor,
+                            id,
+                            value["discard"].as_bool().unwrap_or(false),
+                        )?;
+                    }
                 }
-            } else if action == "bind" {
-                self.tabs.bind(text.into())?;
-                self.editor.mark_saved();
-            } else if action == "rename" {
-                self.editor.begin();
-                self.editor.level.name = text.into();
-                self.editor.commit()?;
-            } else if action == "open" || action == "new" {
-                let level = if action == "new" {
-                    let mut level = nelinka::document::Level::demo();
+                "open" => self.open_browser(Level::from_json(text)?, String::new())?,
+                "new" => {
+                    let mut level = Level::demo();
                     level.name = "Untitled".into();
                     level.objects.clear();
                     level.treats.clear();
                     level.surfaces.truncate(1);
                     level.exit = level.spawn + glam::vec2(400., 0.);
-                    level
-                } else {
-                    nelinka::document::Level::from_json(text)?
-                };
-                if self.game.is_some() {
-                    self.stop();
+                    self.open_browser(level, String::new())?;
                 }
-                self.ui.sign = None;
-                self.ui.property_edit = false;
-                self.tabs.open(
-                    &mut self.editor,
-                    level,
-                    value["source"].as_str().unwrap_or("").into(),
-                )?;
-                self.status =
-                    "Opened level tab. Each tab keeps its own edits and undo history.".into();
-            } else if action != "snapshot" {
-                return Err("Unknown workshop action".into());
+                "snapshot" => return Ok(serde_json::json!(self.editor.level)),
+                _ => return Err("Unknown workshop action".into()),
             }
-            serde_json::from_str(&self.editor.level.to_json()?).map_err(|e| e.to_string())
+            Ok(serde_json::Value::Null)
         })();
         crate::web::workshop_reply(
             &match result {
-                Ok(value) => serde_json::json!({"value": value}),
-                Err(error) => serde_json::json!({"error": error}),
+                Ok(value) => serde_json::json!({"value":value}),
+                Err(error) => serde_json::json!({"error":error}),
             }
             .to_string(),
         );
@@ -317,8 +397,11 @@ impl App {
         #[cfg(target_arch = "wasm32")]
         crate::web::workshop_zoom(self.view().zoom);
         #[cfg(target_arch = "wasm32")]
-        crate::web::workshop_tabs(
-            &serde_json::to_string(&self.tabs.info(&self.editor)).expect("Serializable tabs"),
+        crate::web::workshop_state(
+            &serde_json::json!({
+                "tabs":self.tabs.info(&self.editor), "library":self.library.view(),
+            })
+            .to_string(),
         );
         let mouse: Vec2 = mouse_position().into();
         let ctrl = is_key_down(KeyCode::LeftControl)

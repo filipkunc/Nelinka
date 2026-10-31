@@ -75,6 +75,12 @@ of the campaign contents. Changing the campaign starts fresh progress. The activ
 campaign is transferred through the player tab's session storage, not through a server
 or public URL. The library keeps one campaign draft; export files to keep several.
 
+Rust owns the library, campaign ordering, save destinations, validation and tab
+histories in headless modules. The workshop DOM and browser file APIs live in
+strict TypeScript (`web/src/storage.ts`); its generated JavaScript is a build
+artifact. Run `npm ci --prefix web` once before the web build. No build or runtime
+dependency on another checkout is introduced.
+
 Library saves are explicit, not automatic. Local data belongs to this browser and
 website origin; it does not sync across devices and clearing site data removes it.
 Export JSON for lasting backups. Storage failures are reported and still allow

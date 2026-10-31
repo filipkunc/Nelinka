@@ -39,10 +39,10 @@ const key='nelinka-workshop-level-v2';
   await press('Control+z');assert.deepEqual(await save(),base);
   // Dropping outside the canvas and cancelling a drag leave history alone.
   await drag([110,250],[90,550]);assert.deepEqual(await save(),base);
-  await page.mouse.move(110,294);await page.mouse.down();await settle();await page.mouse.move(800,294,{steps:10});await settle();await press('Escape');await page.mouse.up();await settle();assert.deepEqual(await save(),base);
+  await page.mouse.move(110,328);await page.mouse.down();await settle();await page.mouse.move(800,328,{steps:10});await settle();await press('Escape');await page.mouse.up();await settle();assert.deepEqual(await save(),base);
   // Scroll the object library; canvas zoom and world coordinates stay unchanged.
   await ui.clearSearch();await page.mouse.move(110,500);await page.waitForTimeout(500);
-  const paletteClip={x:10,y:310,width:180,height:280};
+  const paletteClip={x:10,y:344,width:180,height:280};
   const beforeWheel=await page.screenshot({clip:paletteClip});
   await page.mouse.wheel(0,120);await page.waitForTimeout(500);
   assert.notDeepEqual(await page.screenshot({clip:paletteClip}),beforeWheel,'one wheel event must visibly scroll the palette');
@@ -57,7 +57,7 @@ const key='nelinka-workshop-level-v2';
   await ui.clearSearch();await click(100,162);await click(80,251); // Creatures category.
   await page.screenshot({path:path.join(shots,'visual-palette.png')});
   // Resize and repeat placement to verify viewport hit testing uses current layout.
-  await page.setViewportSize({width:1000,height:744});await settle();await page.waitForTimeout(300);
+  await page.setViewportSize({width:1000,height:778});await settle();await page.waitForTimeout(300);
   await ui.search('Bee');await drag([110,250],[600,250]);
   const small=await save();assert.equal(small.objects.at(-1).kind,'bee');assert.deepEqual(small.objects.at(-1).position,[320,272]);
   await page.screenshot({path:path.join(shots,'editor-compact.png')});

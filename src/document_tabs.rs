@@ -35,6 +35,9 @@ impl Default for DocumentTabs {
     }
 }
 impl DocumentTabs {
+    pub fn source(&self) -> &str {
+        &self.tabs[self.active].source
+    }
     pub fn info<'a>(&'a self, active: &'a Editor) -> Vec<TabInfo<'a>> {
         self.tabs
             .iter()

@@ -16,3 +16,6 @@
   new license to it as part of an unrelated code change.
 - No deployment is automatic from this checkout. Website integration should pin a
   built artifact, rather than introduce a machine-specific symlink.
+- Prefer Rust for application state and domain logic. Use strict TypeScript for
+  browser-only code where Rust is impractical; keep JavaScript bridge glue small
+  and generate workshop JavaScript from TypeScript rather than editing it by hand.

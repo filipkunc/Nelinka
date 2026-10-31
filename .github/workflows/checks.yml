@@ -17,6 +17,10 @@ jobs:
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo test --locked --no-default-features
       - run: cargo build --locked --release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix web
       - run: bash scripts/build-web.sh
       - uses: actions/setup-node@v4
         with:
