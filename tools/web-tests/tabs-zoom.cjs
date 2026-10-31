@@ -1,6 +1,8 @@
 const {chromium} = require('@playwright/test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+// Rust f32 fields use different decimal spellings in direct and Value JSON envelopes.
+const canonical = value => JSON.parse(JSON.stringify(value, (_, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.fround(v) : v));
 (async () => {
   const browser = await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
   try {
@@ -27,13 +29,31 @@ const fs = require('node:fs/promises');
     await page.mouse.move(500,338);await page.mouse.down();await settle();
     await page.mouse.move(650,338,{steps:12});await settle();await page.mouse.up();await settle();
     const edited=await snapshot();assert.equal(edited.surfaces.length,original.surfaces.length+1);
+    await page.locator('#glcanvas').focus();await press('Control+s');
+    const fork = await page.evaluate(() => JSON.parse(localStorage.getItem('nelinka-workshop-library-v1')));
+    assert.equal(fork.campaign.levels.length, 5);
+    assert.deepEqual(fork.campaign.levels[0], edited);
+    assert.equal(fork.levels.length, 0);
     await page.getByRole('tab').nth(2).click();const second=await snapshot();
     await page.getByRole('tab').nth(1).click();assert.deepEqual(await snapshot(),edited);
     await page.locator('#glcanvas').focus();await press('Control+z');assert.deepEqual(await snapshot(),original);
     await page.getByRole('tab').nth(2).click();assert.deepEqual(await snapshot(),second);
-    // Reopening the built-ins focuses existing editors and keeps exactly six tabs.
-    await page.locator('#library-open').click();await page.locator('#builtin-open').click();await page.locator('#library').waitFor({state:'hidden'});
+    // Reopening this campaign focuses its existing editors and keeps six tabs.
+    await page.locator('#library-open').click();await page.locator('#campaign-open').click();await page.locator('#library').waitFor({state:'hidden'});
     await settle();assert.equal(await page.getByRole('tab').count(),6);
+    // The entire edited campaign is immediately exportable and playable.
+    await page.locator('#library-open').click();
+    const downloadWait = page.waitForEvent('download'); await page.locator('#campaign-export').click();
+    const exported = JSON.parse(await fs.readFile(await (await downloadWait).path(), 'utf8'));
+    assert.deepEqual(canonical(exported), canonical(fork.campaign));
+    const popupWait = page.waitForEvent('popup'); await page.locator('#campaign-play').click();
+    const player = await popupWait; await player.locator('canvas[data-ready=true]').waitFor({timeout:60000});
+    await player.waitForFunction(() => document.querySelectorAll('#chapters button').length === 5);
+    assert.equal(await player.locator('#title').textContent(), 'My Nelinka campaign');
+    await player.locator('#chapters button').first().click();
+    await player.waitForFunction(() => !document.getElementById('hud').hidden);
+    assert.deepEqual(canonical(await player.evaluate(() => JSON.parse(localStorage.getItem('nelinka-custom-progress-v1'))[0])), canonical(fork.campaign));
+    await player.close(); await page.locator('#library-close').click();
     await page.mouse.move(700,400);await settle();
     const zoom=async()=>Number(await page.locator('canvas').getAttribute('data-zoom'));
     const initial=await zoom();await page.mouse.wheel(0,100);await settle();
@@ -56,6 +76,6 @@ const fs = require('node:fs/promises');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nelinka-workshop-library-v1')).levels.length),0);
     await page.screenshot({path:'/tmp/nelinka-tabs.png'});
     assert.deepEqual(errors,[]);
-    console.log('PASS: built-in campaign tabs, independent edits and undo, existing-tab focus, direct chapter save, gradual pixel/line/page zoom');
+    console.log('PASS: complete built-in campaign customization, chapter save, full campaign export/play, independent tabs and undo, gradual zoom');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

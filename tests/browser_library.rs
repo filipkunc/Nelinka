@@ -37,3 +37,45 @@ fn old_library_format_migrates_levels_and_rejects_invalid_documents() {
     assert!(library.import_campaign("{}").is_err());
     assert!(library.rename_campaign("").is_err());
 }
+
+#[test]
+fn builtin_customization_is_a_complete_independent_campaign_and_protects_drafts() {
+    use nelinka::campaign;
+    let originals: Vec<_> = (0..campaign::COUNT)
+        .map(|i| campaign::level(i).unwrap())
+        .collect();
+    let mut library = BrowserLibrary::default();
+    let saved = library.save("", Level::demo()).unwrap();
+    library.customize_builtin(false).unwrap();
+    let sources: Vec<_> = library
+        .view()
+        .chapters
+        .into_iter()
+        .map(|c| c.source)
+        .collect();
+    let fork = library.export_campaign().unwrap();
+    assert_eq!(fork.levels.len(), campaign::COUNT);
+    for (i, chapter) in campaign::chapters().iter().enumerate() {
+        let mut expected = originals[i].clone();
+        expected.name = chapter.title.clone();
+        assert_eq!(fork.levels[i], expected);
+    }
+    let mut edit = library.level(&sources[0]).unwrap().clone();
+    edit.exit.x += 16.;
+    library.save(&sources[0], edit.clone()).unwrap();
+    let before = library.to_json().unwrap();
+    assert!(library.customize_builtin(false).is_err());
+    assert_eq!(library.to_json().unwrap(), before);
+    assert_eq!(library.export_campaign().unwrap().levels[0], edit);
+    for (i, original) in originals.iter().enumerate() {
+        assert_eq!(&campaign::level(i).unwrap(), original);
+    }
+    library.customize_builtin(true).unwrap();
+    assert!(sources.iter().all(|source| library.level(source).is_err()));
+    assert_eq!(library.level(&saved).unwrap(), &Level::demo());
+    let restored = BrowserLibrary::from_json(&library.to_json().unwrap()).unwrap();
+    assert_eq!(
+        restored.export_campaign().unwrap().levels.len(),
+        campaign::COUNT
+    );
+}

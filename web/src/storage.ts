@@ -117,7 +117,13 @@ interface Window {
   campaignName.onchange = run(() => mutate('campaign-name', campaignName.value));
   element('campaign-export').onclick = run(async () => download(await request<NamedDocument>('campaign-export')));
   element('campaign-open').onclick = run(() => open('campaign-open'));
-  element('builtin-open').onclick = run(() => open('builtin-open'));
+  element('builtin-open').onclick = run(async () => {
+    const replace = library.chapters.length > 0;
+    if (replace && !confirm('Replace your current campaign draft with a complete copy of the built-in campaign? Export the current campaign first to keep it. Existing level tabs will stay open.')) return;
+    await request('builtin-customize', '', replace);
+    dialog.close(); canvas.focus();
+    notice('Your complete campaign copy is saved. Edit any chapter, Save it, then use My library → Play campaign or Export campaign JSON.');
+  });
   element('campaign-play').onclick = run(async () => {
     const player = window.open('about:blank', '_blank');
     if (!player) throw new Error('Allow a new tab to play the campaign without closing your editor tabs.');

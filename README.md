@@ -49,9 +49,13 @@ and closing them asks before discarding edits. Save each tab before reloading.
 **Save / Ctrl+S** updates the current library entry or campaign chapter as well as
 the legacy browser save slot; **Load** still loads that legacy slot.
 
-**My library → Open built-in campaign levels** opens the five original adventures
-as editable copies in tabs. **Open all chapters** opens the custom campaign's
-chapters. Editing the built-in copies never changes the bundled game.
+**My library → Customize built-in campaign** creates and saves a complete local
+campaign copy containing all five adventures in their original order, then opens
+its chapters in tabs. Edit any chapter and **Save / Ctrl+S** or **Save chapter**;
+**My library → Play campaign** plays the full edited campaign and **Export campaign
+JSON** shares it. **Open all chapters** reopens the current draft without replacing
+it. Starting another customization asks before replacing an existing draft and
+keeps existing tabs open. Library levels and the bundled game stay unchanged.
 
 **Export JSON** downloads the current authored document, including unsaved edits,
 even when browser storage is unavailable. **Import JSON** validates and migrates

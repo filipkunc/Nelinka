@@ -194,6 +194,31 @@ impl BrowserLibrary {
         self.reset_chapter_ids();
         Ok(())
     }
+    /// Fork the bundled adventures into the existing portable campaign format.
+    /// Existing draft replacement must be explicitly confirmed by the caller.
+    pub fn customize_builtin(&mut self, replace: bool) -> Result<(), String> {
+        if !self.campaign.levels.is_empty() && !replace {
+            return Err("Export your current campaign or confirm replacing its draft".into());
+        }
+        let levels = crate::campaign::chapters()
+            .into_iter()
+            .enumerate()
+            .map(|(i, chapter)| {
+                let mut level = crate::campaign::level(i).expect("Validated built-in chapter");
+                level.name = chapter.title;
+                level
+            })
+            .collect();
+        self.campaign = CustomCampaign {
+            format: "nelinka-campaign".into(),
+            version: 1,
+            name: "My Nelinka campaign".into(),
+            levels,
+        };
+        // Fresh identities prevent old open chapter tabs from changing this new copy.
+        self.reset_chapter_ids();
+        Ok(())
+    }
     pub fn export_campaign(&self) -> Result<CustomCampaign, String> {
         CustomCampaign::from_json(
             &serde_json::to_string(&self.campaign).map_err(|e| e.to_string())?,

@@ -322,7 +322,12 @@ impl App {
                 "library-open" => {
                     self.open_browser(self.library.level(text)?.clone(), text.into())?
                 }
-                "campaign-open" => {
+                "campaign-open" | "builtin-customize" => {
+                    if action == "builtin-customize" {
+                        self.library
+                            .customize_builtin(value["discard"].as_bool().unwrap_or(false))?;
+                        self.persist_library()?;
+                    }
                     let sources: Vec<_> = self
                         .library
                         .view()
@@ -332,13 +337,6 @@ impl App {
                         .collect();
                     for source in sources {
                         self.open_browser(self.library.level(&source)?.clone(), source)?;
-                    }
-                }
-                "builtin-open" => {
-                    for (i, chapter) in nelinka::campaign::chapters().into_iter().enumerate() {
-                        let mut level = nelinka::campaign::level(i).expect("Bundled chapter");
-                        level.name = chapter.title;
-                        self.open_browser(level, format!("builtin:{i}"))?;
                     }
                 }
                 "switch" | "close" => {
