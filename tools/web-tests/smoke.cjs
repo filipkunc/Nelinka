@@ -9,7 +9,7 @@ const key = 'nelinka-workshop-level-v2';
     '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'
   ] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 944 } });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 978 } });
     if (process.env.NELINKA_CPU_RATE) {
       const session = await page.context().newCDPSession(page);
       await session.send('Emulation.setCPUThrottlingRate', {rate:Number(process.env.NELINKA_CPU_RATE)});
@@ -32,14 +32,14 @@ const key = 'nelinka-workshop-level-v2';
       for (const key of keys.reverse()) await page.keyboard.up(key);
       await settle();
     };
-    const click = async (x,y) => { await page.mouse.click(x,y+44); await settle(); };
+    const click = async (x,y) => { await page.mouse.click(x,y+78); await settle(); };
     const save = async () => {
       await press('Control+s');
       return page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
     };
     const drag = async (a,b) => {
-      await page.mouse.move(a[0],a[1]+44);await page.mouse.down();await settle();
-      await page.mouse.move(b[0],b[1]+44,{steps:12});await settle();
+      await page.mouse.move(a[0],a[1]+78);await page.mouse.down();await settle();
+      await page.mouse.move(b[0],b[1]+78,{steps:12});await settle();
       await page.mouse.up();await settle();
     };
     const ui = require('./editor-ui.cjs')(page, click, press, settle);
@@ -94,7 +94,7 @@ const key = 'nelinka-workshop-level-v2';
     let erased=await save();assert.equal(erased.surfaces.length,original.surfaces.length);assert.deepEqual(erased.surfaces,shaped.surfaces.filter(s=>s.id!==edited.id));
     await press('Control+z');assert.deepEqual(await save(),shaped);
     await press('v');const m=middle(edited);
-    await page.mouse.click(m[0],m[1]+44,{button:'right'});await settle();
+    await page.mouse.click(m[0],m[1]+78,{button:'right'});await settle();
     await press('Escape');assert.deepEqual(await save(),shaped);
     // Select an existing body and use its inspector to edit and delete it.
     await click(...middle(edited));await click(1275,190);await click(1260,239);

@@ -31,7 +31,7 @@ const path = require('node:path');
         ? [['before',process.env.NELINKA_BASELINE_URL],['after',process.env.NELINKA_URL || 'http://127.0.0.1:8795']]
         : [['after',process.env.NELINKA_URL || 'http://127.0.0.1:8795']];
       for (const [build,url] of builds) {
-        const page = await browser.newPage({viewport:{width:1440,height:944},deviceScaleFactor:dpr});
+        const page = await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:dpr});
         const errors = [];
         page.on('pageerror',e=>errors.push(e.message));
         page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});

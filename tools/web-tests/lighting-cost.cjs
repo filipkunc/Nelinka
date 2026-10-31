@@ -21,7 +21,7 @@ const path = require('node:path');
       for (const [build,url] of repeat%2 ? [...builds].reverse() : builds) {
         for (const mode of (process.env.NELINKA_MODES || 'unlit,static,moving').split(',')) {
           assert.ok(['unlit','static','moving'].includes(mode), 'Unknown benchmark scene');
-          const page = await browser.newPage({viewport:{width:1440,height:944},deviceScaleFactor:dpr});
+          const page = await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:dpr});
           const errors=[];
           page.on('pageerror', e=>errors.push(e.message));
           page.on('console', m=>{if(m.type()==='error')errors.push(m.text());});

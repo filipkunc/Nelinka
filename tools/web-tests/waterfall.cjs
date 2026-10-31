@@ -14,7 +14,7 @@ const key='nelinka-workshop-level-v2';
  args.push(`--force-device-scale-factor=${dpr}`);
  const browser=await chromium.launch({headless:true,args});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944},deviceScaleFactor:dpr});
+  const page=await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:dpr});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if((m.type()==='error'||/invalid.*(shader|pipeline|command)|error while parsing wgsl/i.test(m.text()))&&!errors.includes(m.text())&&errors.length<16)errors.push(m.text());});

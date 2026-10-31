@@ -15,7 +15,7 @@ const path=require('node:path');
    objects:[object(1,'waterfall',[440,210],[140,290]),object(2,'water',[440,510],[420,130])]};
   const shots={};
   for(const mode of ['local','full','dry']) {
-   const page=await browser.newPage({viewport:{width:1440,height:944},deviceScaleFactor:dpr});
+   const page=await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:dpr});
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    page.on('console',m=>{if((m.type()==='error'||m.type()==='warning')&&!errors.includes(m.text())&&errors.length<16)errors.push(m.text());});

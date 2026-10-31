@@ -6,7 +6,7 @@ const key = 'nelinka-workshop-level-v2';
 (async () => {
   const browser = await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
   try {
-    const page = await browser.newPage({viewport:{width:1440,height:944}});
+    const page = await browser.newPage({viewport:{width:1440,height:978}});
     const errors=[];
     page.on('pageerror', e=>errors.push(e.message));
     await page.goto(process.env.NELINKA_URL || 'http://127.0.0.1:8765');
@@ -22,7 +22,7 @@ const key = 'nelinka-workshop-level-v2';
       for(const k of keys.reverse()) await page.keyboard.up(k);
       await settle();
     };
-    const click=async(x,y)=>{await page.mouse.click(x,y+44);await settle();};
+    const click=async(x,y)=>{await page.mouse.click(x,y+78);await settle();};
     const save=async()=>{await press('Control+s');return page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);};
     const ui=require('./editor-ui.cjs')(page,click,press,settle);
     await page.locator('canvas').focus();

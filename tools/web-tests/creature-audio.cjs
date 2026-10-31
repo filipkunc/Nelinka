@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944}}),errors=[];
+  const page=await browser.newPage({viewport:{width:1440,height:978}}),errors=[];
   await require('./audio-probe.cjs')(page);
   page.on('pageerror',e=>errors.push(e.message));
   const fixture=require('../../old_levels/meadow.json');

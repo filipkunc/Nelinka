@@ -11,7 +11,7 @@ const key='nelinka-workshop-level-v2';
  args.push(`--force-device-scale-factor=${dpr}`);
  const browser=await chromium.launch({headless:true,args});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944},deviceScaleFactor:dpr});
+  const page=await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:dpr});
   await page.addInitScript(()=>{
    window.lightResolves=0;
    // Count actual 256x256 offscreen light passes, independently of F10 stats.
@@ -47,7 +47,7 @@ const key='nelinka-workshop-level-v2';
   const settle=async()=>{const frame=await page.locator('canvas').getAttribute('data-frame');await page.waitForFunction(f=>Number(document.querySelector('canvas').dataset.frame)>=Number(f)+3,frame);};
   const load=async fixture=>{await page.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});await page.mouse.click(177,59);await settle();};
   const dir=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(dir,{recursive:true});
-  // Canvas center (832,476), editor center (400,420), zoom 1.4, HTML bar 44.
+  // Canvas center (832,476), editor center (400,420), zoom 1.4, HTML toolbar and tabs 78.
   // Sample inside the floor at world (300,530), behind the dog's silhouette.
   const sample=async name=>{
    const png=await page.screenshot({path:path.join(dir,name+'.png')});

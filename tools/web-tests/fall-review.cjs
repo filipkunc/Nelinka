@@ -11,8 +11,8 @@ const key = 'nelinka-workshop-level-v2';
     '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'
   ]});
   try {
-    const context = await browser.newContext({viewport:{width:1440,height:944},
-      recordVideo:{dir:shots,size:{width:1440,height:944}}});
+    const context = await browser.newContext({viewport:{width:1440,height:978},
+      recordVideo:{dir:shots,size:{width:1440,height:978}}});
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

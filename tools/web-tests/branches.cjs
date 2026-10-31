@@ -6,7 +6,7 @@ const key='nelinka-workshop-level-v2';
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944}});
+  const page=await browser.newPage({viewport:{width:1440,height:978}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
@@ -15,7 +15,7 @@ const key='nelinka-workshop-level-v2';
   const settle=async()=>{const f=await page.locator('canvas').getAttribute('data-frame');await page.waitForFunction(f=>+document.querySelector('canvas').dataset.frame>=+f+2,f);};
   const press=async chord=>{const keys=chord.split('+');for(const k of keys)await page.keyboard.down(k);await settle();for(const k of keys.reverse())await page.keyboard.up(k);await settle();};
   const save=async()=>{await press('Control+s');return page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);};
-  const screen=p=>[(p[0]-250)*1.4+832,(p[1]-368)*1.4+476+44];
+  const screen=p=>[(p[0]-250)*1.4+832,(p[1]-368)*1.4+476+78];
   const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});
   await page.locator('canvas').focus();
   const base=await save();

@@ -647,15 +647,24 @@ pub fn mouse_wheel() -> (f32, f32) {
             .events
             .iter()
             .filter_map(|event| {
-                if let egui::Event::MouseWheel { delta, .. } = event {
-                    Some(*delta)
+                if let egui::Event::MouseWheel { delta, unit, .. } = event {
+                    Some(wheel_steps(*delta, *unit))
                 } else {
                     None
                 }
             })
             .fold(egui::Vec2::ZERO, |a, b| a + b);
-        (delta.x, delta.y)
+        (delta.x.clamp(-3., 3.), delta.y.clamp(-3., 3.))
     })
+}
+
+fn wheel_steps(delta: egui::Vec2, unit: egui::MouseWheelUnit) -> egui::Vec2 {
+    delta
+        * match unit {
+            egui::MouseWheelUnit::Point => 0.01,
+            egui::MouseWheelUnit::Line => 1.,
+            egui::MouseWheelUnit::Page => 3.,
+        }
 }
 
 #[derive(Clone, Copy)]

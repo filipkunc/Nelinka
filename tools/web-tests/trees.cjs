@@ -6,7 +6,7 @@ const key='nelinka-workshop-level-v2';
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944}});
+  const page=await browser.newPage({viewport:{width:1440,height:978}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
@@ -14,7 +14,7 @@ const key='nelinka-workshop-level-v2';
   await page.locator('canvas[data-ready=true]').waitFor({timeout:30000});
   const settle=async()=>{const f=await page.locator('canvas').getAttribute('data-frame');await page.waitForFunction(f=>+document.querySelector('canvas').dataset.frame>=+f+2,f);};
   const press=async chord=>{const keys=chord.split('+');for(const k of keys)await page.keyboard.down(k);await settle();for(const k of keys.reverse())await page.keyboard.up(k);await settle();};
-  const click=async(x,y)=>{await page.mouse.click(x,y+44);await settle();};
+  const click=async(x,y)=>{await page.mouse.click(x,y+78);await settle();};
   const save=async()=>{await press('Control+s');return page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);};
   const screen=p=>[(p[0]-250)*1.4+832,(p[1]-368)*1.4+520];
   const drag=async(a,b)=>{await page.mouse.move(...a);await page.mouse.down();await settle();await page.mouse.move(...b,{steps:12});await settle();await page.mouse.up();await settle();};

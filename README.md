@@ -42,9 +42,16 @@ publication. The browser workshop keeps its separate local-storage save.
 The workshop is a static site: levels never upload to a server. **New** creates a
 blank level; **Save to library** names and stores the current authored level in
 this browser. **My library → Edit** reopens it, and subsequent library saves update
-that entry. Imported levels and campaign chapter copies become new library entries
-when saved. Opening a level is undoable. The existing editor **Save / Load** slot
-remains separate and compatible with older browser saves.
+that entry. New, imported and saved levels open in separate tabs. Each tab retains
+its own edits, selection, camera and undo history while the page stays open.
+Reopening a library level focuses its existing tab. Unsaved tabs show an asterisk,
+and closing them asks before discarding edits. Save each tab before reloading.
+**Save / Ctrl+S** updates the current library entry or campaign chapter as well as
+the legacy browser save slot; **Load** still loads that legacy slot.
+
+**My library → Open built-in campaign levels** opens the five original adventures
+as editable copies in tabs. **Open all chapters** opens the custom campaign's
+chapters. Editing the built-in copies never changes the bundled game.
 
 **Export JSON** downloads the current authored document, including unsaved edits,
 even when browser storage is unavailable. **Import JSON** validates and migrates
@@ -54,18 +61,18 @@ the same workshop. Level files are limited to 4 MB.
 
 In **My library**, add saved levels to a campaign, name it, and use the up/down
 buttons to arrange chapters. Chapters contain independent copies of their levels;
-remove and add a chapter again to include later edits. **Export campaign JSON**
+**Edit chapter** opens that chapter in a tab and **Save chapter** updates it.
+Reordering chapters preserves their open tabs. **Export campaign JSON**
 creates one self-contained file with all chapters. **Import JSON** also accepts
 campaign files. The campaign format is `nelinka-campaign`, version 1, with a name
 and 1–100 embedded level documents (16 MB total limit). Each embedded document uses
 the existing level validation and migrations.
 
 **Play campaign** opens the existing browser player with the custom chapters and
-local checkpoint progress. Before navigating, it saves the open editor document to
-the existing Save / Load slot so returning to the workshop preserves that work. The latest custom campaign's progress is stored
+local checkpoint progress in a new browser tab, keeping all editor tabs open. The latest custom campaign's progress is stored
 separately from the five built-in adventures, and restored only for an exact match
 of the campaign contents. Changing the campaign starts fresh progress. The active
-campaign is transferred through this tab's session storage, not through a server
+campaign is transferred through the player tab's session storage, not through a server
 or public URL. The library keeps one campaign draft; export files to keep several.
 
 Library saves are explicit, not automatic. Local data belongs to this browser and
@@ -77,6 +84,8 @@ the website's `workshop.html` and `index.html` entry points.
 
 Run `node tools/web-tests/library.cjs` against a locally served web build to check
 imports, exports, library persistence, campaign playback and storage failures.
+`node tools/web-tests/tabs-zoom.cjs` checks built-in chapter tabs, independent undo,
+direct chapter saves, and gradual pixel/line/page wheel zoom.
 
 ## First five minutes
 

@@ -6,7 +6,7 @@ const key='nelinka-workshop-level-v2';
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944}});
+  const page=await browser.newPage({viewport:{width:1440,height:978}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/uniform.*(size|not found)|GL_INVALID|PanicHookInfo|CONTEXT_LOST_WEBGL/i.test(m.text()))errors.push(m.text());});
@@ -23,8 +23,8 @@ const key='nelinka-workshop-level-v2';
       for (const key of keys.reverse()) await page.keyboard.up(key);
       await settle();
     };
-  const click=async(x,y)=>{await page.mouse.click(x,y+44);await settle();};
-  const drag=async(a,b)=>{await page.mouse.move(a[0],a[1]+44);await page.mouse.down();await settle();await page.mouse.move(b[0],b[1]+44,{steps:12});await settle();await page.mouse.up();await settle();};
+  const click=async(x,y)=>{await page.mouse.click(x,y+78);await settle();};
+  const drag=async(a,b)=>{await page.mouse.move(a[0],a[1]+78);await page.mouse.down();await settle();await page.mouse.move(b[0],b[1]+78,{steps:12});await settle();await page.mouse.up();await settle();};
   const save=async()=>{await press('Control+s');return page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);};
   const load=async fixture=>{await page.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});await page.reload();await page.locator('canvas[data-ready=true]').waitFor();await page.locator('canvas').focus();await settle();await click(1395,62);};
   const screen=p=>[(p[0]-250)*1.4+720,(p[1]-368)*1.4+476];
@@ -40,8 +40,8 @@ const key='nelinka-workshop-level-v2';
   await press('Control+Shift+z');assert.deepEqual(await save(),resized);
   // Cancel a handle drag without introducing an undo entry.
   await click(...screen([280,250]));
-  await page.mouse.move(...((p)=>[p[0],p[1]+44])(screen([400,352])));await page.mouse.down();await settle();
-  await page.mouse.move(...((p)=>[p[0],p[1]+44])(screen([432,384])),{steps:6});await settle();
+  await page.mouse.move(...((p)=>[p[0],p[1]+78])(screen([400,352])));await page.mouse.down();await settle();
+  await page.mouse.move(...((p)=>[p[0],p[1]+78])(screen([432,384])),{steps:6});await settle();
   await press('Escape');await page.mouse.up();await settle();assert.deepEqual(await save(),resized);
   await press('Control+z');assert.deepEqual(await save(),water);await press('Control+z');assert.deepEqual(await save(),base);
   await ui.choose('Leaf lift');await click(...screen([400,400]));

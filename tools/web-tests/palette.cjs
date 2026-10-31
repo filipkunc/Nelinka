@@ -6,16 +6,16 @@ const key='nelinka-workshop-level-v2';
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944}});
+  const page=await browser.newPage({viewport:{width:1440,height:978}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
   await page.goto(process.env.NELINKA_URL || 'http://127.0.0.1:8765');
   await page.locator('canvas[data-ready=true]').waitFor({timeout:30000});
   const settle=async()=>{const frame=await page.locator('canvas').getAttribute('data-frame');await page.waitForFunction(f=>+document.querySelector('canvas').dataset.frame>=+f+2,frame);};
-  const click=async(x,y)=>{await page.mouse.click(x,y+44);await settle();};
+  const click=async(x,y)=>{await page.mouse.click(x,y+78);await settle();};
   const press=async chord=>{const keys=chord.split('+');for(const k of keys)await page.keyboard.down(k);await settle();for(const k of keys.reverse())await page.keyboard.up(k);await settle();};
-  const drag=async(a,b)=>{await page.mouse.move(a[0],a[1]+44);await page.mouse.down();await settle();await page.mouse.move(b[0],b[1]+44,{steps:12});await settle();await page.mouse.up();await settle();};
+  const drag=async(a,b)=>{await page.mouse.move(a[0],a[1]+78);await page.mouse.down();await settle();await page.mouse.move(b[0],b[1]+78,{steps:12});await settle();await page.mouse.up();await settle();};
   const save=async()=>{await press('Control+s');return page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);};
   const ui=require('./editor-ui.cjs')(page,click,press,settle);
   const base=await save();

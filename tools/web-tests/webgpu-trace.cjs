@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
   assert.ok(Array.isArray(extraArgs) && extraArgs.every(a => typeof a === 'string'));
   const browser = await chromium.launch({headless:false,args:['--enable-unsafe-webgpu',...extraArgs]});
   try {
-    const page = await browser.newPage({viewport:{width:1440,height:944}});
+    const page = await browser.newPage({viewport:{width:1440,height:978}});
     await page.route('**/favicon.ico', route => route.fulfill({status:204}));
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

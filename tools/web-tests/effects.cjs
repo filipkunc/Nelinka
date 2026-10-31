@@ -6,7 +6,7 @@ const key='nelinka-workshop-level-v2';
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
  try {
-  const page=await browser.newPage({viewport:{width:1440,height:944}});
+  const page=await browser.newPage({viewport:{width:1440,height:978}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/uniform.*(size|not found)|GL_INVALID|PanicHookInfo|CONTEXT_LOST_WEBGL/i.test(m.text()))errors.push(m.text());});

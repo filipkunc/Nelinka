@@ -11,7 +11,7 @@ const key = 'nelinka-workshop-level-v2';
     '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'
   ]});
   try {
-    const page = await browser.newPage({viewport:{width:1440,height:944}});
+    const page = await browser.newPage({viewport:{width:1440,height:978}});
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => {
@@ -29,7 +29,7 @@ const key = 'nelinka-workshop-level-v2';
       const frame = await page.locator('canvas').getAttribute('data-frame');
       await page.waitForFunction(before => Number(document.querySelector('canvas').dataset.frame) >= Number(before) + 2, frame);
     };
-    const screen = p => [(p[0]-250)*1.4+720,(p[1]-368)*1.4+476+44];
+    const screen = p => [(p[0]-250)*1.4+720,(p[1]-368)*1.4+476+78];
     await page.locator('canvas').focus();
     await page.keyboard.press('g',{delay:60});
     await page.mouse.click(...screen([350,370])); await settle();

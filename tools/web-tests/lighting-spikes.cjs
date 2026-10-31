@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
       '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--disable-vulkan-surface']});
   try {
     const dpr = Number(process.env.NELINKA_DPR || 1);
-    const page = await browser.newPage({viewport:{width:1440,height:944},deviceScaleFactor:dpr});
+    const page = await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:dpr});
     await page.route('**/favicon.ico', route => route.fulfill({status:204}));
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

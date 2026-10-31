@@ -42,6 +42,8 @@ enum Drag {
 
 pub struct App {
     pub editor: Editor,
+    #[cfg(target_arch = "wasm32")]
+    tabs: nelinka::document_tabs::DocumentTabs,
     game: Option<Game>,
     renderer: Renderer,
     sounds: crate::sound::Sounds,
@@ -85,6 +87,8 @@ impl App {
             ),
             #[cfg(not(target_arch = "wasm32"))]
             workspace_ui: workspace_ui::WorkspaceUi::default(),
+            #[cfg(target_arch = "wasm32")]
+            tabs: nelinka::document_tabs::DocumentTabs::default(),
             test_position: level.spawn,
             editor: Editor::new(level),
             game: None,
@@ -222,8 +226,41 @@ impl App {
                 )?)
                 .map_err(|e| e.to_string());
             }
+            if action == "builtin" {
+                let levels: Vec<_> = nelinka::campaign::chapters()
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, chapter)| {
+                        let mut level = nelinka::campaign::level(i).expect("Bundled chapter");
+                        level.name = chapter.title;
+                        level
+                    })
+                    .collect();
+                return Ok(serde_json::json!(levels));
+            }
             self.finish_drag();
-            if action == "rename" {
+            if matches!(action, "switch" | "close") {
+                if self.game.is_some() {
+                    self.stop();
+                }
+                self.ui.sign = None;
+                self.ui.property_edit = false;
+            }
+            if action == "switch" || action == "close" {
+                let id = text.parse::<u64>().map_err(|e| e.to_string())?;
+                if action == "switch" {
+                    self.tabs.switch(&mut self.editor, id)?;
+                } else {
+                    self.tabs.close(
+                        &mut self.editor,
+                        id,
+                        value["discard"].as_bool().unwrap_or(false),
+                    )?;
+                }
+            } else if action == "bind" {
+                self.tabs.bind(text.into())?;
+                self.editor.mark_saved();
+            } else if action == "rename" {
                 self.editor.begin();
                 self.editor.level.name = text.into();
                 self.editor.commit()?;
@@ -242,12 +279,15 @@ impl App {
                 if self.game.is_some() {
                     self.stop();
                 }
-                self.editor.begin();
-                self.editor.level = level;
-                self.editor.selection = None;
-                self.editor.commit()?;
-                self.editor.camera = self.editor.level.spawn + glam::vec2(100., -80.);
-                self.status = "Opened level. Undo restores the previous document.".into();
+                self.ui.sign = None;
+                self.ui.property_edit = false;
+                self.tabs.open(
+                    &mut self.editor,
+                    level,
+                    value["source"].as_str().unwrap_or("").into(),
+                )?;
+                self.status =
+                    "Opened level tab. Each tab keeps its own edits and undo history.".into();
             } else if action != "snapshot" {
                 return Err("Unknown workshop action".into());
             }
@@ -274,6 +314,12 @@ impl App {
         #[cfg(target_arch = "wasm32")]
         self.workshop_request();
         self.ui(root);
+        #[cfg(target_arch = "wasm32")]
+        crate::web::workshop_zoom(self.view().zoom);
+        #[cfg(target_arch = "wasm32")]
+        crate::web::workshop_tabs(
+            &serde_json::to_string(&self.tabs.info(&self.editor)).expect("Serializable tabs"),
+        );
         let mouse: Vec2 = mouse_position().into();
         let ctrl = is_key_down(KeyCode::LeftControl)
             || is_key_down(KeyCode::RightControl)

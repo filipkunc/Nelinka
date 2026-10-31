@@ -8,6 +8,7 @@ pub mod creature_ground;
 pub mod creature_sound;
 pub mod custom_campaign;
 pub mod document;
+pub mod document_tabs;
 pub mod draw_order;
 pub mod drawing;
 pub mod editor;

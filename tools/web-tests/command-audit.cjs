@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=vulkan','--use-vulkan=swiftshader','--enable-features=Vulkan','--disable-vulkan-surface']});
   try {
-    const page = await browser.newPage({viewport:{width:1440,height:944},deviceScaleFactor:1});
+    const page = await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:1});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
@@ -110,7 +110,7 @@ const assert = require('node:assert/strict');
     assert.ok(data.adapter);
     const frames=Object.values(data.frames).slice(1,-1).filter(f=>f.passes.filter(p=>p.target[0]>512).length===4);
     assert.ok(frames.length>20, 'Need enough complete frames for the audit');
-    const summary={viewport:[1440,944],dpr:1,adapter:data.adapter,frames:frames.length,groups:{},categories:{}};
+    const summary={viewport:[1440,978],dpr:1,adapter:data.adapter,frames:frames.length,groups:{},categories:{}};
     for(const f of frames){
       const masks=f.passes.filter(p=>p.target[0]===512&&p.target[1]===512).length;
       const key=String(masks),g=summary.groups[key] ||= {frames:0,submits:0,passes:0,draws:0,writes:0,writeBytes:0,bufferCreates:0,viewCreates:0,bindCreates:0};

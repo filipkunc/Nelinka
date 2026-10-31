@@ -1,4 +1,4 @@
-// Shared coordinates are in canvas points at 1440 x 900 (the HTML bar adds 44).
+// Shared coordinates are in canvas points at 1440 x 900 (the HTML toolbar and tabs add 78).
 // Drive real egui input; assertions inspect the authored document via Save.
 module.exports = function editorUi(page, click, press, settle) {
   const search = async name => {

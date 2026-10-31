@@ -15,7 +15,8 @@ pub fn ready() {
 }
 #[cfg(target_arch = "wasm32")]
 pub fn save(level: &Level) -> Result<(), String> {
-    if crate::web::save("nelinka-workshop-level-v2", &level.to_json()?) {
+    let text = level.to_json()?;
+    if crate::web::save("nelinka-workshop-level-v2", &text) && crate::web::workshop_saved(&text) {
         Ok(())
     } else {
         Err("Browser storage unavailable; use Export in the web toolbar".into())
