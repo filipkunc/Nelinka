@@ -205,6 +205,62 @@ impl App {
             Err(e) => self.status = e,
         }
     }
+    #[cfg(target_arch = "wasm32")]
+    fn workshop_request(&mut self) {
+        let request = crate::web::workshop_request();
+        if request.is_empty() {
+            return;
+        }
+        let result = (|| -> Result<serde_json::Value, String> {
+            let value: serde_json::Value =
+                serde_json::from_str(&request).map_err(|e| e.to_string())?;
+            let action = value["action"].as_str().ok_or("Missing action")?;
+            let text = value["text"].as_str().unwrap_or("");
+            if action == "campaign" {
+                return serde_json::to_value(nelinka::custom_campaign::CustomCampaign::from_json(
+                    text,
+                )?)
+                .map_err(|e| e.to_string());
+            }
+            self.finish_drag();
+            if action == "rename" {
+                self.editor.begin();
+                self.editor.level.name = text.into();
+                self.editor.commit()?;
+            } else if action == "open" || action == "new" {
+                let level = if action == "new" {
+                    let mut level = nelinka::document::Level::demo();
+                    level.name = "Untitled".into();
+                    level.objects.clear();
+                    level.treats.clear();
+                    level.surfaces.truncate(1);
+                    level.exit = level.spawn + glam::vec2(400., 0.);
+                    level
+                } else {
+                    nelinka::document::Level::from_json(text)?
+                };
+                if self.game.is_some() {
+                    self.stop();
+                }
+                self.editor.begin();
+                self.editor.level = level;
+                self.editor.selection = None;
+                self.editor.commit()?;
+                self.editor.camera = self.editor.level.spawn + glam::vec2(100., -80.);
+                self.status = "Opened level. Undo restores the previous document.".into();
+            } else if action != "snapshot" {
+                return Err("Unknown workshop action".into());
+            }
+            serde_json::from_str(&self.editor.level.to_json()?).map_err(|e| e.to_string())
+        })();
+        crate::web::workshop_reply(
+            &match result {
+                Ok(value) => serde_json::json!({"value": value}),
+                Err(error) => serde_json::json!({"error": error}),
+            }
+            .to_string(),
+        );
+    }
     pub fn frame(&mut self, root: &mut eframe::egui::Ui) {
         #[cfg(not(target_arch = "wasm32"))]
         self.workspace_shortcuts();
@@ -215,6 +271,8 @@ impl App {
                 self.start(false);
             }
         }
+        #[cfg(target_arch = "wasm32")]
+        self.workshop_request();
         self.ui(root);
         let mouse: Vec2 = mouse_position().into();
         let ctrl = is_key_down(KeyCode::LeftControl)

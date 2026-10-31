@@ -1,6 +1,9 @@
 //! Typed browser bridge. Strings cross through wasm-bindgen, never raw WASM pointers.
 use wasm_bindgen::prelude::*;
 #[wasm_bindgen(inline_js = r#"
+export function workshop_request() { return window.nelinkaWorkshop?.requests.shift() || ''; }
+export function workshop_reply(text) { window.nelinkaWorkshop?.reply(JSON.parse(text)); }
+export function custom_campaign() { if (!new URLSearchParams(location.search).has('custom')) return ''; try { return sessionStorage.getItem('nelinka-custom-play') || ''; } catch { return ''; } }
 export function ready() { document.querySelector('#glcanvas').dataset.ready = 'true'; }
 export function frame() { const c=document.querySelector('#glcanvas'); c.dataset.frame=String(Number(c.dataset.frame || 0)+1); }
 export function load(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
@@ -13,6 +16,9 @@ export function publish(text) { window.nelinkaCampaign?.update(JSON.parse(text))
 export function storage_error() { window.nelinkaCampaign?.storageError(); }
 "#)]
 extern "C" {
+    pub fn workshop_request() -> String;
+    pub fn workshop_reply(text: &str);
+    pub fn custom_campaign() -> String;
     pub fn ready();
     pub fn frame();
     pub fn load(key: &str) -> String;

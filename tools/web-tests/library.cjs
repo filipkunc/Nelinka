@@ -1,0 +1,65 @@
+const {chromium} = require('@playwright/test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+(async () => {
+  const browser = await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+  try {
+    const page = await browser.newPage({viewport:{width:1440,height:944}});
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    page.on('dialog', d => d.accept(d.type() === 'prompt' ? 'My first level' : undefined));
+    const root = process.env.NELINKA_URL || 'http://127.0.0.1:8765';
+    await page.goto(root);
+    await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
+    const exported = async (selector) => {
+      const wait = page.waitForEvent('download'); await page.locator(selector).click();
+      const download = await wait; return JSON.parse(await fs.readFile(await download.path(), 'utf8'));
+    };
+    // Export needs neither a prior Save nor browser storage.
+    const original = await exported('#export');
+    await page.locator('#file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...original,version:999}))});
+    await page.locator('#notice').filter({hasText:/version/i}).waitFor();
+    assert.deepEqual(await exported('#export'), original);
+    await page.locator('#save-library').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('nelinka-workshop-library-v1') || '{}').levels?.length === 1);
+    await page.locator('#library-open').click();
+    await page.getByRole('button',{name:'Add to campaign',exact:true}).click();
+    await page.locator('#campaign-levels li').waitFor();
+    await page.getByRole('button',{name:'Add to campaign',exact:true}).click();
+    await page.waitForFunction(() => document.querySelectorAll('#campaign-levels li').length === 2);
+    await page.locator('#campaign-name').fill('My two chapters');
+    await page.locator('#campaign-name').press('Tab');
+    const campaign = await exported('#campaign-export');
+    assert.equal(campaign.name, 'My two chapters'); assert.equal(campaign.levels.length, 2);
+    assert.equal(campaign.levels[0].name, 'My first level');
+    await page.locator('#library-close').click();
+    await page.reload(); await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
+    await page.locator('#library-open').click();
+    assert.equal(await page.locator('#library-levels li').count(), 1);
+    assert.equal(await page.locator('#campaign-levels li').count(), 2);
+    await page.screenshot({path:'/tmp/nelinka-library.png'});
+    await page.locator('#campaign-play').click();
+    await page.waitForURL('**/player.html?custom=1');
+    await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
+    await page.locator('#title').filter({hasText:'My two chapters'}).waitFor();
+    assert.equal(await page.locator('#chapters button').count(),2);
+    await page.locator('#chapters button').nth(1).click();
+    await page.waitForFunction(() => !document.getElementById('hud').hidden);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('nelinka-custom-progress-v1'))[1].current), 1);
+    assert.equal(await page.evaluate(() => localStorage.getItem('nelinka-campaign-v5')), null);
+    await page.goto(root); await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
+    campaign.levels[1].name = 'Second chapter';
+    await page.locator('#file').setInputFiles({name:'campaign.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(campaign))});
+    await page.locator('#library[open]').waitFor();
+    assert.equal(await page.locator('#campaign-levels li').count(),2);
+    await page.getByRole('button', {name:'Move Second chapter up',exact:true}).click();
+    const reordered = await exported('#campaign-export');
+    assert.equal(reordered.levels[0].name, 'Second chapter');
+    await page.locator('#library-close').click();
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full','QuotaExceededError'); }; });
+    await page.locator('#save-library').click();
+    await page.locator('#notice').filter({hasText:'full or unavailable'}).waitFor();
+    assert.equal((await exported('#export')).name, 'My first level');
+    assert.deepEqual(errors, []);
+    console.log('PASS: validated import, current-document export, local library reload, campaign JSON roundtrip, custom playback and isolated progress, export when storage fails');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

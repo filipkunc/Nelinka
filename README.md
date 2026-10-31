@@ -37,6 +37,47 @@ folder** for another workspace. Each tab saves to its own file; **Save As** give
 an untitled level a filename. Native saves use a synced temporary file and atomic
 publication. The browser workshop keeps its separate local-storage save.
 
+## Browser level library and custom campaigns
+
+The workshop is a static site: levels never upload to a server. **New** creates a
+blank level; **Save to library** names and stores the current authored level in
+this browser. **My library → Edit** reopens it, and subsequent library saves update
+that entry. Imported levels and campaign chapter copies become new library entries
+when saved. Opening a level is undoable. The existing editor **Save / Load** slot
+remains separate and compatible with older browser saves.
+
+**Export JSON** downloads the current authored document, including unsaved edits,
+even when browser storage is unavailable. **Import JSON** validates and migrates
+levels before opening them; invalid files leave both the editor and stored saves
+untouched. Share these files directly with other people, who can import them into
+the same workshop. Level files are limited to 4 MB.
+
+In **My library**, add saved levels to a campaign, name it, and use the up/down
+buttons to arrange chapters. Chapters contain independent copies of their levels;
+remove and add a chapter again to include later edits. **Export campaign JSON**
+creates one self-contained file with all chapters. **Import JSON** also accepts
+campaign files. The campaign format is `nelinka-campaign`, version 1, with a name
+and 1–100 embedded level documents (16 MB total limit). Each embedded document uses
+the existing level validation and migrations.
+
+**Play campaign** opens the existing browser player with the custom chapters and
+local checkpoint progress. Before navigating, it saves the open editor document to
+the existing Save / Load slot so returning to the workshop preserves that work. The latest custom campaign's progress is stored
+separately from the five built-in adventures, and restored only for an exact match
+of the campaign contents. Changing the campaign starts fresh progress. The active
+campaign is transferred through this tab's session storage, not through a server
+or public URL. The library keeps one campaign draft; export files to keep several.
+
+Library saves are explicit, not automatic. Local data belongs to this browser and
+website origin; it does not sync across devices and clearing site data removes it.
+Export JSON for lasting backups. Storage failures are reported and still allow
+exporting the work in memory. No database, account, upload endpoint or deployment
+is introduced. The release packager preserves the workshop/player navigation for
+the website's `workshop.html` and `index.html` entry points.
+
+Run `node tools/web-tests/library.cjs` against a locally served web build to check
+imports, exports, library persistence, campaign playback and storage failures.
+
 ## First five minutes
 
 1. The left palette shows the actual game artwork beside each object name.

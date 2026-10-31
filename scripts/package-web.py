@@ -27,6 +27,8 @@ for name in ['index.html', 'workshop.html']:
     html = page.read_text()
     if name == 'index.html':
         html = html.replace('href="index.html"', 'href="workshop.html"')
+    if name == 'workshop.html':
+        html = html.replace('data-player="player.html"', 'data-player="index.html"')
     for asset in ['nelinka.js', 'loader.js', 'shared.css', 'storage.js', 'player.js', 'player.css']:
         html = html.replace(asset, f'{asset}?v={commit[:12]}')
     page.write_text(html)

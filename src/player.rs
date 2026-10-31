@@ -4,6 +4,8 @@ use crate::render::{PAPER, Renderer, View, button, label};
 use nelinka::{
     camera::FollowCamera,
     campaign::{self, Progress},
+    custom_campaign::{CustomCampaign, SessionProgress},
+    document::Level,
     simulation::{DT, Game, Input},
 };
 
@@ -72,7 +74,10 @@ pub struct Player {
     renderer: Renderer,
     sounds: crate::sound::Sounds,
     camera: FollowCamera,
-    progress: Progress,
+    progress: SessionProgress,
+    levels: Vec<Level>,
+    chapters: Vec<campaign::Chapter>,
+    custom: Option<CustomCampaign>,
     index: usize,
     mode: &'static str,
     accumulator: f32,
@@ -80,15 +85,63 @@ pub struct Player {
 }
 impl Player {
     pub fn new(sounds: crate::sound::Sounds) -> Self {
-        let progress = load();
+        #[cfg(target_arch = "wasm32")]
+        let custom = CustomCampaign::from_json(&crate::web::custom_campaign()).ok();
+        #[cfg(not(target_arch = "wasm32"))]
+        let custom: Option<CustomCampaign> = None;
+        let levels = custom
+            .as_ref()
+            .map(|c| c.levels.clone())
+            .unwrap_or_else(|| {
+                (0..campaign::COUNT)
+                    .map(|i| campaign::level(i).unwrap())
+                    .collect()
+            });
+        let chapters = custom
+            .as_ref()
+            .map(|c| {
+                c.levels
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| campaign::Chapter {
+                        id: i.to_string(),
+                        title: l.name.clone(),
+                        subtitle: c.name.clone(),
+                        description: c.name.clone(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_else(campaign::chapters);
+        let progress = if custom.is_some() {
+            SessionProgress::new(levels.len())
+        } else {
+            load().into()
+        };
+        #[cfg(target_arch = "wasm32")]
+        let progress = if let Some(c) = &custom {
+            let stored = crate::web::load("nelinka-custom-progress-v1");
+            serde_json::from_str::<(CustomCampaign, SessionProgress)>(&stored)
+                .ok()
+                .filter(|(saved, p)| {
+                    serde_json::to_string(saved).ok() == serde_json::to_string(c).ok()
+                        && p.validate(&levels)
+                })
+                .map(|(_, p)| p)
+                .unwrap_or(progress)
+        } else {
+            progress
+        };
         let index = progress.current;
-        let game = Game::new(&campaign::level(index).unwrap(), None);
+        let game = Game::new(&levels[index], None);
         let mut p = Self {
             game,
             renderer: Renderer::new(),
             sounds,
             camera: FollowCamera::default(),
             progress,
+            levels,
+            chapters,
+            custom,
             index,
             mode: "menu",
             accumulator: 0.,
@@ -96,6 +149,18 @@ impl Player {
         };
         p.reset_camera();
         p
+    }
+    fn save_progress(&self) {
+        if self.custom.is_none() {
+            save(&self.progress.builtin());
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(c) = &self.custom {
+            let text = serde_json::to_string(&(c, &self.progress)).expect("Serializable progress");
+            if !crate::web::save("nelinka-custom-progress-v1", &text) {
+                crate::web::storage_error();
+            }
+        }
     }
     fn zoom() -> f32 {
         (screen_height() / 620.)
@@ -110,17 +175,17 @@ impl Player {
         );
     }
     fn start(&mut self, index: usize, resume: bool) {
-        if index >= campaign::COUNT {
+        if index >= self.levels.len() {
             return;
         }
         self.index = index;
-        self.game = Game::new(&campaign::level(index).unwrap(), None);
+        self.game = Game::new(&self.levels[index], None);
         if resume {
             let _ = self.game.restore_progress(&self.progress.runs[index]);
         }
         self.sounds.reset(&self.game);
         self.progress.update(index, &self.game);
-        save(&self.progress);
+        self.save_progress();
         self.mode = "playing";
         self.accumulator = 0.;
         self.reset_camera();
@@ -135,11 +200,11 @@ impl Player {
                 !self.progress.completed[self.progress.current],
             ),
             3 => self.start(self.index, false),
-            4 if self.game.won && self.index + 1 < campaign::COUNT => {
+            4 if self.game.won && self.index + 1 < self.levels.len() => {
                 self.start(self.index + 1, true)
             }
             5 if self.mode == "playing" => self.mode = "paused",
-            n if n >= 10 && (n - 10) < campaign::COUNT as i32 => {
+            n if n >= 10 && (n - 10) < self.levels.len() as i32 => {
                 let index = (action - 10) as usize;
                 self.start(index, !self.progress.completed[index]);
             }
@@ -204,7 +269,7 @@ impl Player {
             let previous = self.progress.clone();
             self.progress.update(self.index, &self.game);
             if previous != self.progress {
-                save(&self.progress);
+                self.save_progress();
             }
             if self.game.won {
                 self.mode = "won";
@@ -241,7 +306,7 @@ impl Player {
         self.publish(performance.is_open());
     }
     fn publish(&mut self, performance_open: bool) {
-        let json = serde_json::json!({"performanceOpen": performance_open, "mode": self.mode, "index": self.index, "chapters": campaign::chapters(), "progress": self.progress, "rescued": self.game.rescued().0, "ducks": self.game.rescued().1, "treats": self.game.collected.iter().filter(|v| **v).count(), "totalTreats": self.game.collected.len(), "key": self.game.has_key(), "barking": self.game.bark > 0.}).to_string();
+        let json = serde_json::json!({"performanceOpen": performance_open, "mode": self.mode, "index": self.index, "campaignName": self.custom.as_ref().map(|c| &c.name), "chapters": self.chapters, "progress": self.progress, "rescued": self.game.rescued().0, "ducks": self.game.rescued().1, "treats": self.game.collected.iter().filter(|v| **v).count(), "totalTreats": self.game.collected.len(), "key": self.game.has_key(), "barking": self.game.bark > 0.}).to_string();
         if json == self.published {
             return;
         }

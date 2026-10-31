@@ -13,6 +13,13 @@
     get muted() { return muted; },
     storageError() { $('notice').hidden = false; $('notice').textContent = 'Prohlížeč nemůže uložit postup. Hra pokračuje, ale po zavření se postup může ztratit.'; },
     update(state) {
+      if (new URLSearchParams(location.search).has('custom') && !state.campaignName) {
+        $('overlay').hidden = false;
+        $('title').textContent = 'Campaign unavailable';
+        $('description').textContent = 'Open the workshop and choose Play campaign again. This tab has no valid custom campaign.';
+        for (const id of ['continue', 'next', 'restart', 'menu', 'chapters', 'hud', 'touch']) $(id).hidden = true;
+        return;
+      }
       const changedMode = current?.mode !== state.mode;
       current = state;
       $('overlay').hidden = state.mode === 'playing';
@@ -26,8 +33,8 @@
       $('performance').setAttribute('aria-pressed', String(!!state.performanceOpen));
       $('performance').textContent = `Výkon (F10): ${state.performanceOpen ? 'zapnutý' : 'vypnutý'}`;
       const menu = state.mode === 'menu', won = state.mode === 'won';
-      $('title').textContent = menu ? 'Nelinka' : won ? (state.index === state.chapters.length - 1 ? 'Všichni jsou doma!' : 'Hurá, jsme doma!') : 'Chvilka na oddech';
-      $('description').textContent = menu ? 'Pět cest lesem a pod zemí, malí kamarádi a jedna odvážná fenka. Kam se dnes vydáme?' : won ? `${state.chapters[state.index].title} je za námi. Zachráněná kachňátka: ${state.rescued}/${state.ducks}. Pamlsky: ${state.treats}/${state.totalTreats}.` : state.chapters[state.index].description;
+      $('title').textContent = menu ? (state.campaignName || 'Nelinka') : won ? (state.index === state.chapters.length - 1 ? 'Všichni jsou doma!' : 'Hurá, jsme doma!') : 'Chvilka na oddech';
+      $('description').textContent = menu ? (state.campaignName ? 'Vlastní dobrodružství · vyberte kapitolu.' : 'Pět cest lesem a pod zemí, malí kamarádi a jedna odvážná fenka. Kam se dnes vydáme?') : won ? `${state.chapters[state.index].title} je za námi. Zachráněná kachňátka: ${state.rescued}/${state.ducks}. Pamlsky: ${state.treats}/${state.totalTreats}.` : state.chapters[state.index].description;
       $('continue').hidden = won;
       $('continue').textContent = menu ? `Pokračovat · ${state.chapters[state.progress.current].title}` : 'Pokračovat ve hře';
       $('next').hidden = !won || state.index === state.chapters.length - 1;
