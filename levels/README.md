@@ -25,6 +25,17 @@ Browser storage uses `nelinka-campaign-v5`; native storage uses
 `campaign-progress-v5.json`. Loading falls back to earlier saves, which remain
 intact. Workshop storage is separate.
 
+## Campaign export update — 2026-11-01
+
+`Skoky` incorporates the latest `My-Nelinka-campaign (1).json` export from the
+workshop (SHA-256 `b124cbb872bad1719835b5db0d6c7cfcb7060822ea773ae3e79fd724fd23278f`).
+It adds four platforms and one treat, adjusts the waterfall and stepping stones,
+and moves three existing treats. The other four chapters match the export after
+normal level migration and chapter-title normalization, so their files are unchanged.
+Existing IDs and checkpoint references are preserved. Version-5 campaign progress
+remains compatible; the new treat starts uncollected. The level uses the existing
+version-8 document format, with no new schema semantics.
+
 ## Archived routes
 
 The ten retired documents are retained unchanged in `old_levels/`.

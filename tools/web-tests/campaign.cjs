@@ -27,6 +27,8 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
    await page.locator(`[data-level="${i}"]`).click();
    await page.locator('#overlay').waitFor({state:'hidden'});
    assert.match(await page.locator('#stats').textContent(), new RegExp(`Kachňátka 0/${i===0?2:i===2?1:3}`));
+   const chapterDocument=JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../levels/' + ['uvod','voda','skoky','zacatek','posledni'][i] + '.json'), 'utf8'));
+   assert.match(await page.locator('#stats').textContent(), new RegExp(`Pamlsky 0/${chapterDocument.treats.length}`));
    if(i===0) {
     const queued=await page.evaluate(()=>{
       window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));

@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "name": "Untitled",
+  "version": 8,
+  "name": "Skoky",
   "spawn": [
     150.0,
     448.0
@@ -260,14 +260,14 @@
     {
       "id": 24,
       "position": [
-        1040.0,
-        224.0
+        1024.0,
+        208.0
       ]
     },
     {
       "id": 25,
       "position": [
-        960.0,
+        976.0,
         80.0
       ]
     },
@@ -281,7 +281,7 @@
     {
       "id": 27,
       "position": [
-        1072.0,
+        1088.0,
         384.0
       ]
     },
@@ -333,6 +333,13 @@
         2288.0,
         -336.0
       ]
+    },
+    {
+      "id": 69,
+      "position": [
+        1136.0,
+        144.0
+      ]
     }
   ],
   "objects": [
@@ -359,11 +366,11 @@
       "id": 2,
       "kind": "waterfall",
       "position": [
-        992.0,
+        1016.0,
         -912.0
       ],
       "size": [
-        256.0,
+        272.0,
         1376.0
       ],
       "travel": [
@@ -416,8 +423,8 @@
       "id": 5,
       "kind": "sinking_stone",
       "position": [
-        1040.0,
-        256.0
+        1024.0,
+        240.0
       ],
       "size": [
         125.0,
@@ -435,8 +442,8 @@
       "id": 6,
       "kind": "sinking_stone",
       "position": [
-        960.0,
-        112.0
+        992.0,
+        128.0
       ],
       "size": [
         125.0,
@@ -625,8 +632,8 @@
       "id": 34,
       "kind": "sinking_stone",
       "position": [
-        1104.0,
-        -368.0
+        1136.0,
+        -384.0
       ],
       "size": [
         125.0,
@@ -981,6 +988,82 @@
       "period": 6.5,
       "speed": 0.0,
       "text": "  Nezapomeň klíč"
+    },
+    {
+      "id": 66,
+      "kind": "sinking_stone",
+      "position": [
+        1136.0,
+        176.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 65,
+      "kind": "stone",
+      "position": [
+        864.0,
+        64.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 67,
+      "kind": "sinking_stone",
+      "position": [
+        960.0,
+        -336.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 68,
+      "kind": "sinking_stone",
+      "position": [
+        1296.0,
+        -416.0
+      ],
+      "size": [
+        125.0,
+        24.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
     }
   ],
   "layers": {

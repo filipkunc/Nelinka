@@ -306,3 +306,34 @@ fn reworked_finale_drops_retired_rescue_and_gate_references() {
     progress.runs[4].activated.push(u32::MAX);
     assert!(campaign::Progress::from_json(&legacy_json(&progress)).is_err());
 }
+
+#[test]
+fn skoky_campaign_export_update_preserves_existing_progress() {
+    // IDs and score from the built-in chapter before the 2026-11-01 authored update.
+    let mut previous = campaign::Progress {
+        current: 2,
+        ..Default::default()
+    };
+    previous.completed[2] = true;
+    previous.best_treats[2] = 16;
+    previous.runs[2] = campaign::RunProgress {
+        checkpoint: Some(40),
+        activated: vec![3, 38, 61, 62],
+        collected: vec![
+            19, 20, 21, 22, 23, 24, 25, 26, 27, 54, 55, 56, 57, 58, 59, 60,
+        ],
+    };
+    let restored =
+        campaign::Progress::from_json(&serde_json::to_string(&previous).unwrap()).unwrap();
+    assert_eq!(restored, previous);
+    let level = campaign::level(2).unwrap();
+    let mut game = Game::new(&level, None);
+    game.restore_progress(&restored.runs[2]).unwrap();
+    assert_eq!(game.checkpoint, Some(40));
+    assert_eq!(game.rescued(), (1, 1));
+    assert!(game.has_key());
+    assert_eq!(game.collected.iter().filter(|&&value| value).count(), 16);
+    let added = level.treats.iter().position(|t| t.id == 69).unwrap();
+    assert!(!game.collected[added]);
+    assert_eq!(game.level, level);
+}
