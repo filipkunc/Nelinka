@@ -30,7 +30,7 @@ const key = 'nelinka-workshop-level-v2';
     await click(348,15);await click(400,74);
     const burrow=await save();
     assert.equal(burrow.name,'Burrow adventure');
-    assert.equal(burrow.version,8);
+    assert.equal(burrow.version,10);
     for(const kind of ['cave_edge','hanging_vines','loose_rock','grass_tuft']) assert.ok(burrow.objects.some(o=>o.kind===kind),'old caves must migrate into editable pieces');
     await press('Control+z');assert.deepEqual(await save(),original);
     await press('Control+Shift+z');assert.deepEqual(await save(),burrow);

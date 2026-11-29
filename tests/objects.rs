@@ -3,6 +3,7 @@ use nelinka::{document::*, editor::*, objects::*, simulation::*};
 fn level() -> Level {
     Level {
         version: VERSION,
+        season: Season::Meadow,
         layers: Default::default(),
         name: "Object mechanics".into(),
         spawn: vec2(100., 400.),
@@ -48,11 +49,15 @@ fn all_types_roundtrip_and_old_levels_migrate_without_id_changes() {
     assert!(Level::from_json(&value.to_string()).is_err());
     let tour = Level::from_json(include_str!("../levels/objects-tour.json")).unwrap();
     let burrow = Level::from_json(include_str!("../levels/burrow.json")).unwrap();
+    let winter = Level::from_json(include_str!("../levels/stopy-ve-snehu.json")).unwrap();
+    let autumn = Level::from_json(include_str!("../levels/podzimni-prehanka.json")).unwrap();
     for kind in ObjectKind::ALL {
         assert!(
             tour.objects
                 .iter()
                 .chain(&burrow.objects)
+                .chain(&winter.objects)
+                .chain(&autumn.objects)
                 .any(|o| o.kind == kind)
         );
     }

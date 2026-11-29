@@ -370,18 +370,31 @@ impl Gpu {
             let size = self.textures[target.id].texture.size();
             self.snapshot = Some(self.target(size.width, size.height));
         }
-        let viewport = self.uniforms.push(&[
-            target.size.x,
-            target.size.y,
-            time,
-            self.textures[target.id].texture.width() as f32 / target.size.x,
-        ]);
+        let pixels_per_point = self.textures[target.id].texture.width() as f32 / target.size.x;
+        let viewport = self
+            .uniforms
+            .push(&[target.size.x, target.size.y, time, pixels_per_point]);
         let start = self.commands.len();
         self.commands.extend_from_slice(commands);
         for command in commands {
             self.mesh_stream.push(command);
         }
-        self.scratch.extend(commands.iter().map(|c| c.instance));
+        SOFT_LINE.with(|stroke| {
+            self.scratch.extend(commands.iter().map(|c| {
+                let mut instance = c.instance;
+                if Arc::ptr_eq(&c.geometry, stroke) {
+                    // At small zooms spread the same ink over a physical pixel
+                    // so thin grain doesn't blink on and off as the camera pans.
+                    let normal = Vec2::from(instance.axis_y);
+                    let radius_px = normal.length() * pixels_per_point;
+                    if radius_px > 0. && radius_px < 1. {
+                        instance.axis_y = (normal / radius_px).to_array();
+                        instance.tint[3] *= radius_px;
+                    }
+                }
+                instance
+            }));
+        });
         self.water_offsets.extend(
             commands
                 .iter()

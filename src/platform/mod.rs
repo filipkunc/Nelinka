@@ -226,6 +226,31 @@ thread_local! {
              Vertex::new(0., 1., 0., 0., 1., WHITE)],
         vec![0, 1, 2],
     );
+    // Coverage falls linearly from the stroke center to either side. All
+    // segments share this strip, including cached terrain replayed at a new zoom.
+    static SOFT_LINE: Arc<Geometry> = Geometry::new(
+        [-1., 0., 1.].into_iter().flat_map(|y: f32| {
+            let c = Color::new(1., 1., 1., 1. - y.abs());
+            [Vertex::new(0., y, 0., 0., 0., c), Vertex::new(1., y, 0., 0., 0., c)]
+        }).collect(),
+        vec![0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4],
+    );
+    // A faint, narrow tail and a short bright head give moving rain a tapered trail.
+    static STREAK: Arc<Geometry> = {
+        let columns = [(0., 0.25, 0.), (0.28, 0.66, 0.48), (0.88, 1., 1.), (1., 0.46, 0.20)];
+        let vertices = columns.into_iter().flat_map(|(x, width, alpha)| {
+            [-1., 0., 1.].map(|y: f32| Vertex::new(x, y * width, 0., 0., 0.,
+                Color::new(1., 1., 1., alpha * (1. - y.abs()))))
+        }).collect();
+        let mut indices = Vec::new();
+        for col in 0..3 {
+            for row in 0..2 {
+                let i = col * 3 + row;
+                indices.extend([i, i + 3, i + 4, i, i + 4, i + 1]);
+            }
+        }
+        Geometry::new(vertices, indices)
+    };
 }
 
 pub fn draw_instance(texture: &Texture2D, instance: Instance, deform: bool) {
@@ -492,6 +517,30 @@ pub fn draw_line(x: f32, y: f32, x2: f32, y2: f32, w: f32, c: Color) {
             .to_vec(),
         indices: vec![0, 1, 2, 0, 2, 3],
         texture: None,
+    });
+}
+pub fn draw_soft_line(a: Vec2, b: Vec2, width: f32, color: Color) {
+    stroke(SOFT_LINE.with(Clone::clone), a, b, width, color);
+}
+pub fn draw_streak(a: Vec2, b: Vec2, width: f32, color: Color) {
+    stroke(STREAK.with(Clone::clone), a, b, width, color);
+}
+fn stroke(geometry: Arc<Geometry>, a: Vec2, b: Vec2, width: f32, color: Color) {
+    let axis = b - a;
+    with(|s| {
+        s.commands.push(Command {
+            geometry,
+            texture: 0,
+            instance: Instance {
+                origin: a.to_array(),
+                axis_x: axis.to_array(),
+                axis_y: (axis.normalize_or_zero().perp() * width).to_array(),
+                tint: color.array(),
+                ..Default::default()
+            },
+            water: None,
+            light: false,
+        })
     });
 }
 pub fn draw_rectangle_lines(x: f32, y: f32, w: f32, h: f32, t: f32, c: Color) {

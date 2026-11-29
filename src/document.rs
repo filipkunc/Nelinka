@@ -3,8 +3,22 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
 pub const TILE: f32 = 64.; // editor grid spacing, not a separate terrain representation
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 10;
 pub const MAX_DEPTH: f32 = 4096.;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Season {
+    #[default]
+    Meadow,
+    Autumn,
+    Winter,
+}
+impl Season {
+    fn is_meadow(&self) -> bool {
+        *self == Self::Meadow
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -58,6 +72,8 @@ pub struct Treat {
 #[serde(deny_unknown_fields)]
 pub struct Level {
     pub version: u32,
+    #[serde(default, skip_serializing_if = "Season::is_meadow")]
+    pub season: Season,
     pub name: String,
     pub spawn: Vec2,
     pub exit: Vec2,
@@ -77,6 +93,26 @@ impl Level {
             return Err("Level exceeds 4 MB".into());
         }
         let mut value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        if value["version"]
+            .as_u64()
+            .is_some_and(|v| (2..=8).contains(&v))
+            && (value.get("season").is_some()
+                || value["objects"]
+                    .as_array()
+                    .is_some_and(|objects| objects.iter().any(|o| o["kind"] == "duck_track")))
+        {
+            return Err("Seasons and duck tracks require version 9".into());
+        }
+        if value["version"]
+            .as_u64()
+            .is_some_and(|v| (2..=9).contains(&v))
+            && (value["season"] == "autumn"
+                || value["objects"]
+                    .as_array()
+                    .is_some_and(|objects| objects.iter().any(|o| o["kind"] == "leaf_shelter")))
+        {
+            return Err("Autumn rain and leaf shelters require version 10".into());
+        }
         let legacy_caves = value["version"]
             .as_u64()
             .is_some_and(|v| (2..=7).contains(&v));
@@ -157,7 +193,11 @@ impl Level {
         if value.get("version").and_then(|v| v.as_u64()) == Some(6) {
             value["version"] = 7.into();
         }
-        if value.get("version").and_then(|v| v.as_u64()) == Some(7) {
+        if value
+            .get("version")
+            .and_then(|v| v.as_u64())
+            .is_some_and(|v| (7..=9).contains(&v))
+        {
             value["version"] = VERSION.into();
         }
         let mut level: Self = serde_json::from_value(value).map_err(|e| e.to_string())?;
@@ -330,6 +370,7 @@ impl Level {
         .collect();
         Self {
             version: VERSION,
+            season: Season::Meadow,
             layers: BTreeMap::new(),
             name: "The stream meadow".into(),
             spawn: vec2(150., 448.),

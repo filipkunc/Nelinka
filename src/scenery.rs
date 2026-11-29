@@ -1,7 +1,9 @@
 //! Painted scenery is cosmetic. All walkable surfaces still come from the document.
 use crate::platform::*;
 use crate::render::View;
+use nelinka::document::Season;
 use serde::Deserialize;
+use std::cell::OnceCell;
 
 #[derive(Deserialize)]
 pub struct Atlas {
@@ -15,6 +17,44 @@ pub struct Scenery {
     background: Texture2D,
     plants: Texture2D,
     vine_leaves: Texture2D,
+    winter_details: Texture2D,
+    winter: OnceCell<WinterArt>,
+    autumn: OnceCell<AutumnArt>,
+    leaf_shelter: OnceCell<Texture2D>,
+}
+
+pub enum WinterDetail {
+    DuckTrack { left_foot: bool },
+    Pawprint,
+    Stems,
+}
+
+pub struct SeasonArt {
+    pub field: Texture2D,
+    pub bank: Texture2D,
+    pub coat: Texture2D,
+}
+
+pub struct AutumnArt {
+    landscape: SeasonArt,
+    pub stone: Texture2D,
+    pub reeds: Texture2D,
+}
+
+pub struct WinterArt {
+    landscape: SeasonArt,
+    pub stone: Texture2D,
+    pub log: Texture2D,
+    pub home: Texture2D,
+    pub ledge: Texture2D,
+}
+
+/// Moonlit scenery retains its painted highlights. Characters and collectibles use their own light.
+pub fn outdoor_light(season: Season) -> Color {
+    match season {
+        Season::Autumn => Color::new(0.70, 0.74, 0.96, 1.),
+        _ => WHITE,
+    }
 }
 
 fn texture(bytes: &[u8]) -> Texture2D {
@@ -30,22 +70,101 @@ impl Scenery {
             background: texture(include_bytes!("../assets/meadow-background.png")),
             plants: texture(include_bytes!("../assets/meadow-plants.png")),
             vine_leaves: texture(include_bytes!("../assets/meadow-cave-vines.png")),
+            winter: Default::default(),
+            autumn: Default::default(),
+            leaf_shelter: Default::default(),
+            winter_details: texture(include_bytes!("../assets/winter-details.png")),
             atlas: serde_json::from_str(include_str!("../assets/meadow-atlas.json"))
                 .expect("Embedded meadow atlas"),
         }
     }
 
-    pub fn background(&self, view: View) {
-        clear_background(Color::from_hex(0xbad4d1));
+    pub fn seasonal(&self, season: Season) -> Option<&SeasonArt> {
+        match season {
+            Season::Meadow => None,
+            Season::Winter => Some(&self.winter().landscape),
+            Season::Autumn => Some(&self.autumn().landscape),
+        }
+    }
+
+    pub fn winter(&self) -> &WinterArt {
+        self.winter.get_or_init(|| WinterArt {
+            landscape: SeasonArt {
+                field: texture(include_bytes!("../assets/winter-field.png")),
+                bank: texture(include_bytes!("../assets/winter-bank.png")),
+                coat: texture(include_bytes!("../assets/winter-coat.png")),
+            },
+            stone: texture(include_bytes!("../assets/winter-stone.png")),
+            log: texture(include_bytes!("../assets/winter-log.png")),
+            home: texture(include_bytes!("../assets/winter-home.png")),
+            ledge: texture(include_bytes!("../assets/winter-ledge.png")),
+        })
+    }
+
+    pub fn autumn(&self) -> &AutumnArt {
+        self.autumn.get_or_init(|| AutumnArt {
+            landscape: SeasonArt {
+                field: texture(include_bytes!("../assets/autumn-night.png")),
+                bank: texture(include_bytes!("../assets/autumn-bank.png")),
+                coat: texture(include_bytes!("../assets/autumn-coat.png")),
+            },
+            stone: texture(include_bytes!("../assets/autumn-stone.png")),
+            reeds: texture(include_bytes!("../assets/autumn-reeds.png")),
+        })
+    }
+
+    pub fn leaf_shelter(&self) -> &Texture2D {
+        self.leaf_shelter
+            .get_or_init(|| texture(include_bytes!("../assets/autumn-leaf.png")))
+    }
+
+    pub fn winter_detail(
+        &self,
+        kind: WinterDetail,
+        center: Vec2,
+        size: Vec2,
+        flip: bool,
+        view: View,
+    ) {
+        let source = match kind {
+            WinterDetail::DuckTrack { .. } => Rect::new(46., 38., 111., 101.),
+            WinterDetail::Pawprint => Rect::new(228., 30., 122., 128.),
+            WinterDetail::Stems => Rect::new(402., 5., 150., 170.),
+        };
+        let corner = view.screen(center - size * 0.5);
+        draw_texture_ex(
+            &self.winter_details,
+            corner.x,
+            corner.y,
+            WHITE,
+            DrawTextureParams {
+                source: Some(source),
+                dest_size: Some(size * view.zoom),
+                flip_x: flip,
+                flip_y: matches!(kind, WinterDetail::DuckTrack { left_foot: true }),
+                ..Default::default()
+            },
+        );
+    }
+
+    pub fn background(&self, view: View, season: Season) {
+        let background = self
+            .seasonal(season)
+            .map_or(&self.background, |art| &art.field);
+        clear_background(Color::from_hex(if season == Season::Autumn {
+            0x242944
+        } else {
+            0xbad4d1
+        }));
         // Screen-filling distant art moves much more slowly than the authored world.
         // Mirrored repeats keep the panorama continuous even in very wide levels.
         let height = screen_height().max(620.) + 100.;
-        let width = height * self.background.width() / self.background.height();
+        let width = height * background.width() / background.height();
         let offset = view.center.x * view.zoom * 0.18;
         let first = (offset / width).floor() as i32 - 1;
         for i in first..=first + (screen_width() / width).ceil() as i32 + 2 {
             draw_texture_ex(
-                &self.background,
+                background,
                 i as f32 * width - offset,
                 view.margin().y
                     - 100.

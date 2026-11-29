@@ -649,6 +649,35 @@ fn down_drops_through_one_way_branches_and_lands_on_the_next_platform() {
 }
 
 #[test]
+fn a_one_way_lip_does_not_catch_airborne_feet_or_lift_a_walker_under_a_span() {
+    let mut level = flat();
+    level.surfaces.push(Surface {
+        id: 100,
+        a: vec2(100., 240.),
+        b: vec2(420., 240.),
+        depth: 16.,
+        material: Material::Wood,
+        one_way: true,
+    });
+    let right = Input {
+        direction: 1.,
+        ..Default::default()
+    };
+    // Already below the endpoint, airborne and descending.
+    let mut game = Game::new(&level, Some(vec2(98., 242.)));
+    advance(&mut game, 90, right);
+    assert!((game.feet().y - 320.).abs() < 0.1);
+
+    let ledge = level.surfaces.last_mut().unwrap();
+    ledge.a.y = 317.;
+    ledge.b.y = 317.;
+    // Standing just below a long one-way top doesn't snap us up midspan.
+    let mut game = Game::new(&level, Some(vec2(150., 320.)));
+    advance(&mut game, 60, right);
+    assert!((game.feet().y - 320.).abs() < 0.1);
+}
+
+#[test]
 fn down_does_not_drop_through_solid_ground_or_jumped_up_through_platforms() {
     let level = flat();
     let mut game = Game::new(&level, None);

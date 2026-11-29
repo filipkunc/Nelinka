@@ -1,0 +1,58 @@
+Stopy ve sněhu · 2026-11-29
+
+Generated with the built-in ImageGen tool. The winter panel of the seasonal
+concept painting (exec-7118b0aa-ee61-48c8-825a-e28175b47f15.png) supplied
+the visual reference for the field, snowbank and coat. That painting used
+the game's illustrated Nelinka and meadow as references, with clothing and
+landscape details observed in the owner's photos and snow-walk videos.
+The jacket is drawn over the existing walk, jump and fall poses at runtime.
+
+winter-field.png
+Source output exec-1f4b9794-3c99-4573-8e48-789f961e1c37.png
+Resized to 1152 pixels wide and reduced to a 192-color palette.
+
+Edit the supplied landscape into an unoccupied panoramic parallax backdrop for the actual game. Completely remove both animals, tracks, and all foreground props. WIDE 3:2 landscape. Recompose as seen from a little dog's eye level: largest open area is winter sky with soft wintry blue paper high up and warm apricot light near horizon at 45% down. A small hazy disk of sun, a single leafless old tree well off-center on the horizon, interrupted distant blue-grey hedgerows. From the horizon to the bottom, open rolling snow fields with broad soft broken blue-lavender shadows, here and there a few spare groups of dry ochre seed stalks sticking out of the snow. Very low contrast in lower portion so the traversable foreground will read over it. Original hand-painted gouache, scanned cold-press paper, gentle dry-brush grain and brush-smudged distance as in reference. Let landscape flow through left and right edges. No characters, structures, paths, tracks, text, sharp foreground contours, platforms, UI, borders.
+
+winter-bank.png
+Source output exec-70f21f13-8964-48af-b27c-e27d87952cc4.png
+Resized to 768 by 256 pixels and reduced to a 192-color palette.
+
+Use case: stylized-concept. Make a horizontally repeating material strip for the foreground ground of this hand-painted winter platformer, using the attached scene only as a palette / pigment reference. Deliver one FULL-BLEED wide horizontal rectangular swatch (3:1 or wider), orthographic SIDE VIEW CUTAWAY. Entire top edge touches SOLID ivory powder snow, no sky or transparency. Powder fills top half to an irregular gently broken nearly horizontal scalloped line across the middle. Warm ivory at the top; blue-lavender compressed snow strata around the middle; bottom half is deep gray umber frozen earth with subtly painted horizontal dry-brush marks, rare small rounded brown stones and ochre roots. Match left/right edges in color and strata height for seamless repeating. Low contrast, natural quiet gouache washes on grainy paper. Keep the TOP QUARTER nearly plain creamy white to overlay footprints and match a walkable plane. Bottom edge earth relatively uniform. No horizons, landscapes, mountains, holes, vegetation on top, white margin, characters, text or graphic lines.
+
+winter-coat.png
+Source output exec-43b9c0a6-9bc9-4cdf-aec0-933bc1d8df39.png
+Cropped a 1049 by 510 rectangle starting at (424, 120), then resized to
+288 pixels wide with its alpha channel.
+
+Use case: precise-object-edit. From the supplied winter Nelinka illustration isolate and redraw ONLY the dusty-rose jacket itself as one fitted side-view sprite to place over the animated dog's torso. Supply the empty garment silhouette, imagined still occupied by an invisible dog; absolutely no dog, fur, dog parts, legs, paws, tail, face, paper or scenery. Tight natural flat side profile: rump end on LEFT, forechest and raised rolled collar at RIGHT. The silhouette of the long back is nearly horizontal, rising a little to a small angled standing collar on the right. The upper edge at rear rounds into the rump, gathered pink hem along lower-left edge, a small foreleg cutaway scoops up from below at the right third, pink bib edge rises at right into neck. Body length about 2.4x maximum depth. Subtle watercolor shading in muted dusty rose, ONE slim charcoal-grey girth strap and a modest dark rectangular buckle at front third; a few discreet seams. Fine dark umber hand-inked outline and simplified painted cel texture legible at 60px. Side of jacket facing viewer appears solid pink. Generous empty transparent margins around the single jacket, no shadows beyond outline, no other view or object. Genuine transparent alpha.
+
+winter-details.png
+Source output exec-6a501466-ef59-416d-b980-32e5e459732d.png
+Resized to 576 by 192 pixels with its alpha channel. Sprite crops are in
+src/scenery.rs.
+
+Use case: stylized-concept. Production transparent 2D sprite sheet of THREE ISOLATED decals in ONE ROW, three evenly spaced square cells, left to right, horizontal wide 3:1 format. Delicate hand-painted gouache and muted colored pencil for a Czech winter storybook game. LEFT CELL centered: exactly ONE three-toed duckling footprint impression in white powder snow as seen from ABOVE, with the three distinct LONG SPLAYED delicate toes pointing RIGHT, tip of middle toe farthest right; heel web joint on the LEFT. Small shallow blue-violet grey concave toe grooves with pale edges, subtly webbed only at BASE of toes, like a duck track in snow, not an arrowhead. No foot or bird, no surrounding patch of snow, just translucent shadow pigment of the impression and a thin warm white rim. MIDDLE CELL centered: exactly one tiny dachshund PAWPRINT impression seen from ABOVE pointing RIGHT. Four distinct small round toe pad depressions on RIGHT, one larger bean-shaped main pad on LEFT, natural soft blue-grey watercolor shadows and very delicate ivory edges. No foot, claws or snow patch. RIGHT CELL: one little clump of WINTER FIELD STUBBLE, five fine dried cinnamon and ochre grass stalks with a little branching seedhead, slight lean, all rooted at a common ground baseline with a few russet dry blades curved at their feet. Low winter sunlight, hand-painted, delicate; no snow mound or ground. The first two decals should read strongly at 20 pixels across on cream snow; give their inner toe marks a dark dusty blue shadow. Moderate margin around each sprite, each object wholly inside its third. Real alpha transparency around the marks and between toes and stalks. No labels, numbers, dividers, graphic designs or background. Keep all 3 sprites separate.
+
+Duck track revision
+Source output exec-b3bd6e09-2dfd-4799-af6d-fd0cd81134d4.png
+The first cell was replaced after the browser playtest. The three thin toes
+read like an arrow at game scale. The production atlas uses the revised
+webbed print rotated 65 degrees clockwise, with the original paw and stems.
+
+Edit ONLY the first footprint at left in this three-cell transparent atlas. Preserve the pawprint in the middle and plant on the right; same three square cells in one horizontal row. The left mark currently resembles a left-pointing arrow. Replace it completely with one unmistakable WEBBED DUCK FOOT IMPRESSION pointing straight UP, toes at TOP and rounded heel at BOTTOM. Think of the track of a little mallard pressed into powder: chunky triangular FAN of solid webbing, THREE rounded little toe pads protruding above the fan like a small crown, shallow scallops between pads, center toe longer, two sides splayed about 30 degrees. Overall silhouette like a tiny three-lobed maple leaf WITHOUT a stem. A small detached hind-toe dot behind the heel at bottom, asymmetric left. Put all three toe pads and their joining WEB in blueish mauve pigment, broad solids legible first; no thin stroked Y shape, no arrows, no chevrons. Render just the recessed print itself in subtle watercolor with cool indigo-blue shadow on one side and warm ivory rim on the other; isolate also the spaces between tips to true transparent alpha. Center this print squarely in cell one with generous clear margin. No scene, no text, no extra marks.
+
+Winter prop variants and ledge powder
+
+winter-stone.png, winter-log.png, winter-home.png
+Built-in ImageGen edit of a transparent reference sheet assembled from the retained
+meadow-objects-v2.png (sprites 7 and 6) and the home bounds in meadow-finish.json.
+Source output exec-a9972dd7-2854-4358-a1f3-875eb50ebba4.png.
+The three cutouts were cropped, downsized and saved with their original alpha.
+Production prompt
+Edit the supplied game prop atlas in place to create its winter tileset. Preserve the three separated cutouts in the exact same order, camera angle, silhouettes, natural proportions, and positions on transparent canvas, with generous transparent gutters. Retain the ink lines, softly textured gouache, and individual wood and rock markings of this children's storybook platformer. On the upper left stone put a shallow, broken cap of fresh powder across its upper mossy face, pearl white with pale periwinkle creases, soft scalloped lips, grey stone and little pockets of olive moss clearly visible below. On the upper right horizontal log deposit a narrow patchy trail of snow atop the bark, catching on the leaves and moss, leaving the circular cut end and dark vertical bark exposed. On the lower kennel place irregular shallow ribbons of fluffy snow along the windward ridge and several upper rows of terracotta shingles, some terracotta still visible; wooden facade, bone sign, open doorway and teal bed are unchanged, touch of frost on the foliage by its feet. Powder should read clearly at small game size but keep the underlying materials dominant. No snowfall in the air, no ground planes, no shadows outside cutouts, no text, no panel borders, no background. Alpha transparency around each isolated sprite.
+
+winter-ledge.png
+Built-in ImageGen generation. Source output exec-609678f6-5504-4ca2-9711-3cd163ed006c.png.
+Cropped the five patches into one transparent 768 by 19 strip for mirrored repeats.
+Production prompt
+Produce one horizontal transparent texture strip for the upper surface of a snow-dusted branch in a painted side-view children's platform game. A thin, broken ribbon of loose white powder rests on an imaginary straight level ledge; ONLY THE SNOW itself is visible on alpha. Layout is very wide, a single row of 5 asymmetrical low, broad, shallow patches with gaps of exposed transparency of varied widths between them. All patches top edges at approximately the same horizontal baseline. Imagine snow brushing the upper rim of a stone or beam; flatter upper brush strokes, gently ragged scalloped lower edges with small delicate spills. Painterly gouache and colored-pencil grain, cool pearl-white highlights, light lavender-grey shallow shadow pockets, muted warm blush from a winter sunrise. Keep the side-view paint legible at 5 pixels tall. No underlying beam, rock, brown soil, ground, icy spikes, snowflakes, lettering, background glow, cast shadows, or perspective. Leave generous transparent space all around the narrow silhouette, ensure every patch is separate and the several islands together span the width.

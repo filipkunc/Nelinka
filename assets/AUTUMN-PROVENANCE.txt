@@ -1,0 +1,51 @@
+Podzimní přeháňka · 2026-11-29
+
+Generated with the built-in ImageGen tool. The top panel of the seasonal
+concept painting (exec-7118b0aa-ee61-48c8-825a-e28175b47f15.png) supplied
+the scene and palette reference. Nelinka’s October raincoat photographs
+informed the hood, belt and hem. The game's winter-coat sprite supplied a
+registration reference for the slicker and the meadow stone supplied the
+silhouette reference for the wet stone.
+
+autumn-night.png
+Source output exec-3c2b8d3e-6e19-487a-9926-cdc63469c2f4.png
+The built-in ImageGen tool repainted autumn-field.png as the moonlit marsh.
+Resized to 1536 pixels wide and indexed to a 224-color palette.
+
+Lighting-weather edit for a side-scrolling storybook game. Repaint this distant autumn marsh panorama as cozy Halloween night during a rainstorm. New landscape composition about 2:1 aspect ratio, completely edge-to-edge illustration. Deep indigo sky and violet storm clouds, pale peach harvest moon partially veiled by clouds about 25 percent from the left and one third down, hints of moonlight on silver mist over the marsh. A distant crooked oak grove, tiny amber cottage windows and a few pumpkin lanterns far across the water, copper leaves caught in the wind, low reeds and reflected lights. Bring the silhouetted treeline up to halfway down the image so it reads while playing. Mood mildly spooky and welcoming, a landscape from a vintage European children's book in gouache with visible brushwork. Rich cool middle-dark tones with readable silhouettes, keep bright orange accents small so the separately drawn puppy's lemon-yellow slicker will be the brightest nearby object. The two far edges should meet at similar values and horizon height for mirrored parallax. No foreground figures, no animals or hero, no foreground terrain, platform, wood bridge, game interface, text or page margins. Rain streaks will animate in the game: use mist and moving cloud shapes rather than sharp baked-in rain lines.
+
+autumn-coat.png
+Source output exec-99955cae-7010-4e06-ac2e-caf536249d26.png
+Trimmed transparent margins and resized to 320 pixels wide with alpha.
+
+A single isolated SIDE-VIEW GAME SPRITE of a lemon-yellow thin rain slicker for a long dachshund, garment alone with genuinely transparent background. Right-facing anatomy: rump at left, neck at right. Match the approximate long low 2:1 silhouette and placement of the reference pink garment so it fits the same dog sprite. Use the yellow coat in the painted scene for garment design: waterproof lightweight lemon fabric, broad matching yellow belly band, hem flaring over rump, folded down hood piled gently behind neck at right, tiny dark neck drawcord. No buckle, no dog, no body, no mannequin, no shadow. Warm brown fine hand-inked outline around the edges, honey-yellow shadows, buttery highlights and sparse rain beads, vintage gouache picture book. Clean generously padded full silhouette, readable reduced to 60 px.
+
+autumn-field.png
+Source output exec-4b6c6d0b-93f4-4528-ab55-f28159853182.png
+Removed the top and bottom paper margins and resized the panorama to 1536 pixels wide with a 224-color palette.
+
+Wide landscape painting for distant PARALLAX scenery in a side-scrolling autumn storybook game. Landscape extra wide aspect ratio. Match the illustrated reference's muted gouache, old paper, October English countryside, rain, russet oak foliage and sage reeds, but paint ONLY DISTANT SCENERY. Gray pearl and lavender-blue overcast sky more than half of frame, quiet wide willow marsh, far blue-gray silhouettes and hazy copper hedgerows, backwater and reflections in lower quarter. Soft-edged, restrained, no nearby trees/framing, no foreground figures, dog, animals, stones, leaf shelters, platforms, lettering, or gameplay elements. Left and right edges quiet at matching horizons; scene scrolls behind playable foreground. Gentle mist, mood of a passing shower.
+
+autumn-leaf.png
+Source output exec-fa79ec38-0799-4a59-990b-4e2e2e9f25f9.png
+Trimmed transparent margins and resized to 384 pixels wide with alpha.
+
+Isolated freestanding autumn LEAF SHELTER sprite for a gouache picture-book side-scrolling game, genuinely transparent background. Use the beautiful russet oak leaf on far right of example as inspiration. One enormous curled wet copper oak leaf with a pronounced upward arch like a miniature tent, bending so its pointed right tip touches ground while the left tip curls upward; show darker underside and delicate ribs, a few tiny rain beads with pearl highlights on its crown. Side view, silhouette extending horizontally around twice as wide as tall. Keep the empty lower-left and middle opening truly transparent for a separate duckling sprite. No ground patch, no duckling, scenery or shadow. Fine warm ink outline, golden light on rust/copper, visually simple at 80 pixels.
+
+autumn-bank.png
+Source output exec-ac9bcaef-233c-440b-8525-012327190c05.png
+Resized to 600 by 200 pixels and indexed to a 224-color palette.
+
+A very wide horizontal SEAMLESS grass-and-earth riverbank TILE for a side-facing autumn 2D picture book game, aspect ratio 3:1 or wider. An orthographic cutaway across a level flat damp bank. Horizontal flush top line at image top, a shallow narrow strip of wet matted olive moss with scattered distinct small sienna/copper oak leaves and ochre collapsed grasses and droplets, lower 80 percent is continuous moist umber dark loam with occasional small gray stones and roots. Soft hand-painted gouache and fine sepia ink, quiet and mottled, warm muted October palette of the reference, identical height and density at both edges for tiling. Fill whole rectangular image edge-to-edge with earth. No sky or background, figures, writing, frames or large objects.
+
+autumn-stone.png
+Source output exec-f67d8a4d-fcee-4299-999f-9eece5299029.png
+Trimmed transparent margins and resized to 320 pixels wide with alpha.
+
+One isolated wet stepping-stone platform sprite on a transparent background for a side-scrolling illustrated autumn game. Warm gray river rock, broad almost flat top gently domed, low wide silhouette like an elongated loaf, side-view 3:1. Smooth slightly faceted rounded corners, a dark wet lower edge, silvery blue reflected skylight along the lip, tiny patches of muted olive moss and one small orange wet oak leaf on the left. Vintage ink and gouache, like the river rocks across the middle of the painted reference. Crop will be placed in an actual game stream: no water, no ripples, no ground, no sky, no floating shadow. Full stone visible with clear natural edges and generous transparent padding on every side. No characters or lettering.
+
+autumn-reeds.png
+Source output exec-4cca63b6-72c7-45dd-9396-70419a449489.png
+Trimmed transparent margins and resized to 320 pixels wide with alpha.
+
+Isolated side-view clump of wet autumn riverbank sedges for a hand-painted picture-book game. Match the October gouache marsh in the reference. An airy irregular spray of long golden brown and muted olive ribbon grass bending left in the rain, two slim arching seed heads, two or three tiny russet oak leaves gathered low at its base. Sparse silhouetted blades with open transparent spaces, fine sepia ink lines, warmly lit tips. Broad low mound twice as wide as tall. Root line at bottom. One clump only, no soil patch, no landscape, no pot, no shadow, no water, no writing. Genuinely transparent background including between the blades. All tips visible.

@@ -8,6 +8,7 @@ use nelinka::{
     creature_animation::{
         CreatureAtlas, CreaturePose, CreatureSheet, duckling_pose, hedgehog_pose,
     },
+    document::Season,
     objects::{Object, ObjectKind, ObjectState},
 };
 use serde::Deserialize;
@@ -155,18 +156,28 @@ impl ObjectArt {
             },
         );
     }
-    pub fn home(&self, position: Vec2, view: View) {
+    pub fn home(
+        &self,
+        position: Vec2,
+        view: View,
+        (scenery, season): (&crate::scenery::Scenery, Season),
+    ) {
         let [x, y, w, h] = self.finish_atlas.home;
         let size = vec2(150., 150. * h / w);
+        let (texture, source) = if season == Season::Winter {
+            (&scenery.winter().home, None)
+        } else {
+            (&self.home, Some(Rect::new(x, y, w, h)))
+        };
         // The entrance sits at the existing finish anchor; art adds no solid walls.
         let p = view.screen(position - vec2(size.x * 0.44, size.y - 3.));
         draw_texture_ex(
-            &self.home,
+            texture,
             p.x,
             p.y,
             WHITE,
             DrawTextureParams {
-                source: Some(Rect::new(x, y, w, h)),
+                source,
                 dest_size: Some(size * view.zoom),
                 ..Default::default()
             },
@@ -174,40 +185,41 @@ impl ObjectArt {
     }
     /// A small mesh lets wings, pennants and leaves move without changing collision.
     fn sprite(&self, index: usize, rect: Rect, view: View, flip: bool, sway: f32) {
-        self.sprite_on_slope(index, rect, view, flip, sway, 0.);
+        Self::sprite_on_slope(self.atlas_region(index), rect, view, flip, sway, 0.);
+    }
+    fn atlas_region(&self, index: usize) -> (&Texture2D, [f32; 4]) {
+        (&self.painted, self.atlas.sprites[index])
     }
     fn sprite_on_slope(
-        &self,
-        index: usize,
+        (texture, [sx, sy, sw, sh]): (&Texture2D, [f32; 4]),
         rect: Rect,
         view: View,
         flip: bool,
         sway: f32,
         angle: f32,
     ) {
-        let [sx, sy, sw, sh] = self.atlas.sprites[index];
         let tangent = vec2(angle.cos(), angle.sin());
         let normal = tangent.perp();
         let feet = vec2(rect.x + rect.w * 0.5, rect.bottom());
         let ax = tangent * rect.w * view.zoom;
-        let ay = normal * rect.h * view.zoom / if index == 6 { 0.71 } else { 1. };
+        let ay = normal * rect.h * view.zoom;
         let origin = view.screen(feet) - ax * 0.5 - ay;
         let bend = (tangent * 0.3 + normal) * sway * view.zoom;
         draw_instance(
-            &self.painted,
+            texture,
             Instance {
                 origin: origin.to_array(),
                 axis_x: ax.to_array(),
                 axis_y: ay.to_array(),
                 uv_origin: [
-                    (sx + 0.5 + if flip { sw - 1. } else { 0. }) / self.painted.width(),
-                    (sy + 0.5) / self.painted.height(),
+                    (sx + 0.5 + if flip { sw - 1. } else { 0. }) / texture.width(),
+                    (sy + 0.5) / texture.height(),
                 ],
                 uv_x: [
-                    (sw - 1.) / self.painted.width() * if flip { -1. } else { 1. },
+                    (sw - 1.) / texture.width() * if flip { -1. } else { 1. },
                     0.,
                 ],
-                uv_y: [0., (sh - 1.) / self.painted.height()],
+                uv_y: [0., (sh - 1.) / texture.height()],
                 bend: [bend.x, bend.y, 0., 0.],
                 ..Default::default()
             },
@@ -261,7 +273,7 @@ impl ObjectArt {
         state: Option<&ObjectState>,
         view: View,
         time: f32,
-        scenery: &crate::scenery::Scenery,
+        (scenery, season): (&crate::scenery::Scenery, Season),
         ground_angle: f32,
     ) {
         use ObjectKind::*;
@@ -273,6 +285,32 @@ impl ObjectArt {
         let flip = state.is_some_and(|s| s.direction < 0.);
         let wind = (time * 1.7 + pos.x * 0.017).sin();
         match o.kind {
+            LeafShelter => draw_prop(scenery.leaf_shelter(), o, pos, view, season),
+            Stone if season == Season::Autumn => {
+                draw_prop(&scenery.autumn().stone, o, pos, view, season)
+            }
+            LooseRock if season == Season::Winter => {
+                draw_prop(&scenery.winter().stone, o, pos, view, season)
+            }
+            GrassTuft if season == Season::Autumn => {
+                draw_prop(&scenery.autumn().reeds, o, pos, view, season)
+            }
+            GrassTuft if season == Season::Winter => scenery.winter_detail(
+                crate::scenery::WinterDetail::Stems,
+                pos + vec2(0., o.size.y * 0.5),
+                o.size,
+                o.flip_x,
+                view,
+            ),
+            DuckTrack => scenery.winter_detail(
+                crate::scenery::WinterDetail::DuckTrack {
+                    left_foot: o.id.is_multiple_of(2),
+                },
+                pos,
+                o.size,
+                o.flip_x,
+                view,
+            ),
             MineLamp => cave::lamp(o, view, time),
             CaveEdge | HangingVines | LooseRock | GrassTuft => cave::detail(o, scenery, view),
             CaveBackdrop => {
@@ -347,8 +385,8 @@ impl ObjectArt {
                 } else {
                     vec2(53., if crouch { 33. } else { 45. })
                 };
-                self.sprite_on_slope(
-                    usize::from(hopping),
+                Self::sprite_on_slope(
+                    self.atlas_region(usize::from(hopping)),
                     Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
                     view,
                     flip,
@@ -483,18 +521,34 @@ impl ObjectArt {
                     } else {
                         0.
                     };
-                    let rect = Rect::new(
+                    let mut rect = Rect::new(
                         platform.x - o.size.x * bloom * 0.5 + wobble,
                         platform.y - 2. + wobble.abs() * 0.25,
                         o.size.x * bloom,
                         height * bloom,
                     );
-                    self.sprite(
-                        index,
+                    if o.kind == MovingLog {
+                        // The leafy top occupies 29% of the log sprite above its deck.
+                        let bottom = rect.bottom();
+                        rect.h /= 0.71;
+                        rect.y = bottom - rect.h;
+                    }
+                    let winter_texture = match (season, o.kind) {
+                        (Season::Winter, MovingLog) => Some(&scenery.winter().log),
+                        (Season::Winter, Stone | SinkingStone) => Some(&scenery.winter().stone),
+                        _ => None,
+                    };
+                    let region = winter_texture.map_or_else(
+                        || self.atlas_region(index),
+                        |texture| (texture, [0., 0., texture.width(), texture.height()]),
+                    );
+                    Self::sprite_on_slope(
+                        region,
                         rect,
                         view,
-                        false,
+                        winter_texture.is_some() && o.flip_x,
                         if leaf { wind * 0.65 } else { wobble * 0.6 },
+                        0.,
                     );
                     if o.kind == SinkingStone
                         && let Some(s) = state
@@ -630,4 +684,19 @@ impl ObjectArt {
             draw_rectangle_lines(a.x, a.y, size.x, size.y, 1., BLUE);
         }
     }
+}
+
+fn draw_prop(texture: &Texture2D, object: &Object, position: Vec2, view: View, season: Season) {
+    let corner = view.screen(object.bounds_at(position).0);
+    draw_texture_ex(
+        texture,
+        corner.x,
+        corner.y,
+        crate::scenery::outdoor_light(season),
+        DrawTextureParams {
+            dest_size: Some(object.size * view.zoom),
+            flip_x: object.flip_x,
+            ..Default::default()
+        },
+    );
 }

@@ -4,6 +4,7 @@ use nelinka::{document::*, objects::*, simulation::*, sound_cues::*};
 fn level() -> Level {
     Level {
         version: VERSION,
+        season: Default::default(),
         layers: Default::default(),
         name: "Sound checks".into(),
         spawn: vec2(100., 400.),

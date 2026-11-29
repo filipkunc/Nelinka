@@ -4,11 +4,7 @@ use super::*;
 use std::f32::consts::{PI, TAU};
 
 impl Renderer {
-    pub fn branch_preview(&self, surface: &Surface, view: View) {
-        self.branch(surface, view);
-    }
-
-    pub(super) fn branch(&self, s: &Surface, view: View) {
+    pub(super) fn branch(&self, s: &Surface, view: View, season: Season) {
         let a = view.screen(s.a);
         let b = view.screen(s.b);
         let bounds = view.bounds();
@@ -23,7 +19,7 @@ impl Renderer {
         // Deep wood uses upright bark; this is cosmetic only. Both styles draw
         // the exact same authored polygon used by collision and editor picking.
         if s.depth > (s.b.x - s.a.x) * 1.5 {
-            self.trunk(s, view);
+            self.trunk(s, view, season);
             return;
         }
         let edge = s.b - s.a;
@@ -34,7 +30,7 @@ impl Renderer {
             region: self.scenery.atlas.terrain[2],
             origin: s.a,
             tangent: edge,
-            tint: [1.; 4],
+            tint: crate::scenery::outdoor_light(season).array(),
             fade_depth: None,
         };
         // Sparse offshoots sit behind the load-bearing limb, with tapered tips.
@@ -56,16 +52,21 @@ impl Renderer {
                 let tip = root + vec2(direction * reach, -s.depth * 0.55 - reach * 0.7);
                 let control = root + vec2(direction * reach * 0.65, -2.);
                 self.twig(root, control, tip, s.depth.min(28.) * 0.20, view);
+                if season == Season::Winter {
+                    continue;
+                }
                 leaf(
                     tip - vec2(direction * 3., 0.),
                     vec2(direction * 12., -5.),
                     seed,
+                    season,
                     view,
                 );
                 leaf(
                     tip - vec2(direction * 9., -2.),
                     vec2(-direction * 8., -10.),
                     1. - seed,
+                    season,
                     view,
                 );
             }
@@ -169,12 +170,17 @@ impl Renderer {
                 }
             }
         }
-        // A slender warm rim clearly marks where paws can land.
+        // Center the rim on the silhouette. An inset highlight exposes a
+        // fraction of a pixel of dark bark above it on shallow slopes.
         line(
-            s.a + vec2(0., 0.7),
-            s.b + vec2(0., 0.7),
-            1.2,
-            Color::new(0.77, 0.65, 0.39, 0.45),
+            s.a,
+            s.b,
+            1.6,
+            match season {
+                Season::Winter => Color::from_hex(0xe4dae1),
+                Season::Autumn => Color::new(0.77, 0.76, 0.68, 0.61),
+                Season::Meadow => Color::new(0.77, 0.65, 0.39, 0.45),
+            },
             view,
         );
         line(
@@ -186,14 +192,14 @@ impl Renderer {
         );
     }
 
-    fn trunk(&self, s: &Surface, view: View) {
+    fn trunk(&self, s: &Surface, view: View, season: Season) {
         self.material(
             &Polygon::from_surface(s).points,
             TextureMapping {
                 region: self.scenery.atlas.terrain[2],
                 origin: s.a,
                 tangent: Vec2::Y,
-                tint: [1.; 4],
+                tint: crate::scenery::outdoor_light(season).array(),
                 fade_depth: None,
             },
             view,
@@ -305,20 +311,29 @@ impl Renderer {
 fn line(a: Vec2, b: Vec2, width: f32, color: Color, view: View) {
     let a = view.screen(a);
     let b = view.screen(b);
-    draw_line(a.x, a.y, b.x, b.y, width * view.zoom, color);
+    draw_soft_line(a, b, width * view.zoom, color);
 }
 fn quad(points: [Vec2; 4], color: Color, view: View) {
     let p = points.map(|p| view.screen(p));
     draw_triangle(p[0], p[1], p[2], color);
     draw_triangle(p[0], p[2], p[3], color);
 }
-fn leaf(root: Vec2, axis: Vec2, variation: f32, view: View) {
+fn leaf(root: Vec2, axis: Vec2, variation: f32, season: Season, view: View) {
     let normal = axis.normalize_or_zero().perp();
     let mid = root + axis * 0.48;
     let tip = root + axis;
-    let green = Color::new(0.30 + variation * 0.09, 0.37 + variation * 0.10, 0.14, 0.95);
-    let light = Color::new(0.51 + variation * 0.08, 0.55 + variation * 0.09, 0.22, 0.95);
-    quad([root, mid + normal * 3.4, tip, mid], green, view);
+    let (dark, light) = if season == Season::Autumn {
+        (
+            Color::new(0.54 + variation * 0.13, 0.26, 0.09, 0.95),
+            Color::new(0.77 + variation * 0.08, 0.42 + variation * 0.11, 0.12, 0.95),
+        )
+    } else {
+        (
+            Color::new(0.30 + variation * 0.09, 0.37 + variation * 0.10, 0.14, 0.95),
+            Color::new(0.51 + variation * 0.08, 0.55 + variation * 0.09, 0.22, 0.95),
+        )
+    };
+    quad([root, mid + normal * 3.4, tip, mid], dark, view);
     quad([root, mid, tip, mid - normal * 3.4], light, view);
     line(root, tip, 0.6, Color::new(0.24, 0.29, 0.11, 0.75), view);
 }

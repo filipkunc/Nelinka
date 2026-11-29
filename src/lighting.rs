@@ -137,6 +137,8 @@ pub fn object(o: &Object, position: Vec2, activated: bool, playing: bool) -> Vec
             | HangingVines
             | LooseRock
             | GrassTuft
+            | DuckTrack
+            | LeafShelter
             | MineLamp
             | Water
             | Waterfall

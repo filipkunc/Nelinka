@@ -1,5 +1,15 @@
 # Assets
 
+- The autumn slicker, moonlit marsh, bank, stepping stone, reeds and curled oak leaf
+  were generated for *Podzimní přeháňka*. The coat follows the owner's October
+  raincoat photos. See the [autumn artwork provenance](AUTUMN-PROVENANCE.txt)
+  for the production prompts, references and sprite preparation.
+
+- The winter field, snowbank, coat, tracks and snow-dusted scenery were generated for
+  *Stopy ve sněhu* using the built-in ImageGen tool. The pink coat draws on
+  the owner's November snow-walk footage. See [winter artwork provenance](WINTER-PROVENANCE.txt)
+  for the source outputs, production prompts and sprite preparation.
+
 - `nelinka-actions.png` and `nelinka-walk.png` were copied without modification
   from `FilipKuncCom/games/nelinka/public/assets` at website commit
   `4f50ce135bb2123d7bd65d24a76ebad19e0b72e6`. They depict the owner's custom Neli

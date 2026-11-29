@@ -1,11 +1,11 @@
 use crate::{
-    document::{Level, Material, TILE},
+    document::{Level, Material, Season, TILE},
     geometry::Polygon,
     objects::{ObjectKind, ObjectState, SINK_CYCLE},
     presentation::RenderPose,
 };
 use glam::{Vec2, vec2};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 pub const DT: f32 = 1. / 120.;
 pub const HALF: Vec2 = Vec2::new(16., 22.);
@@ -104,6 +104,8 @@ pub struct Game {
     pub facing: f32,
     /// Grounded travel only: the walk phase pauses in the air and against walls.
     pub distance: f32,
+    /// Recent cosmetic impressions in powder, recorded at fixed-step foot contacts.
+    pub snow_pawprints: VecDeque<(Vec2, f32)>,
     pub collected: Vec<bool>,
     pub objects: Vec<ObjectState>,
     pub bark: f32,
@@ -141,6 +143,7 @@ impl Game {
             ground_visual_y: spawn.y + HALF.y,
             facing: 1.,
             distance: 0.,
+            snow_pawprints: VecDeque::new(),
             collected: vec![false; level.treats.len()],
             objects: level.objects.iter().map(ObjectState::new).collect(),
             bark: 0.,
@@ -460,8 +463,22 @@ impl Game {
                             .unwrap()
                     });
                     let from_above = before.y + HALF.y <= old_y + 0.05;
+                    // Overlapping one-way ends can have a small lip. A grounded
+                    // walker can step onto it as the leading foot enters the end.
+                    // Keep the strict landing test in midair and under the span.
+                    let dx = self.position.x - before.x;
+                    let entry_x = if dx > 0. {
+                        poly.points[0].x
+                    } else {
+                        poly.points[1].x
+                    };
+                    let step_onto_end = supported
+                        && poly.one_way
+                        && dx != 0.
+                        && (self.position.x - entry_x).abs() <= HALF.x
+                        && before.y + HALF.y <= old_y + 4.;
                     let reach = if supported { 9. } else { 0. };
-                    if from_above
+                    if (from_above || step_onto_end)
                         && self.feet().y + reach >= y
                         && floor.is_none_or(|(best, _)| y < best)
                     {
@@ -601,7 +618,21 @@ impl Game {
             self.landing_age = 0.;
         }
         if previously_grounded && self.grounded && !jumped {
+            let stride = crate::animation::WALK_STRIDE / 4.;
+            let previous_step = (self.distance / stride) as u32;
             self.distance += (self.position.x - old_position.x).abs();
+            let step = (self.distance / stride) as u32;
+            if self.level.season == Season::Winter
+                && step != previous_step
+                && ground_index.is_some_and(|i| self.level.surfaces[i].material == Material::Grass)
+            {
+                if self.snow_pawprints.len() == 96 {
+                    self.snow_pawprints.pop_front();
+                }
+                let y = self.ground_visual_y + if step.is_multiple_of(2) { 5. } else { 10. };
+                self.snow_pawprints
+                    .push_back((vec2(self.position.x, y), self.facing));
+            }
         }
         for (i, treat) in self.level.treats.iter().enumerate() {
             if self.position.distance(treat.position) < 38. {

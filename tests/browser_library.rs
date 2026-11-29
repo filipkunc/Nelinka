@@ -27,7 +27,10 @@ fn old_library_format_migrates_levels_and_rejects_invalid_documents() {
     value["levels"][0]["id"] = "previous-uuid".into();
     value["levels"][0]["level"]["version"] = 7.into();
     let migrated = BrowserLibrary::from_json(&value.to_string()).unwrap();
-    assert_eq!(migrated.level("library:previous-uuid").unwrap().version, 8);
+    assert_eq!(
+        migrated.level("library:previous-uuid").unwrap().version,
+        nelinka::document::VERSION
+    );
     value["levels"][0]["level"]["version"] = 999.into();
     assert!(BrowserLibrary::from_json(&value.to_string()).is_err());
     for malformed in ["null", "[]", "42", "{}"] {

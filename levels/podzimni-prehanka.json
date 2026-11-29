@@ -1,0 +1,39 @@
+{
+  "version": 10,
+  "season": "autumn",
+  "name": "Podzimní přeháňka",
+  "spawn": [140, 448],
+  "exit": [34, 448],
+  "surfaces": [
+    {"id": 0, "a": [-600, 448], "b": [288, 448], "depth": 600, "material": "grass", "one_way": false},
+    {"id": 1, "a": [288, 448], "b": [430, 492], "depth": 600, "material": "grass", "one_way": false},
+    {"id": 2, "a": [430, 492], "b": [512, 544], "depth": 600, "material": "grass", "one_way": false},
+    {"id": 3, "a": [512, 544], "b": [1056, 548], "depth": 600, "material": "soil", "one_way": false},
+    {"id": 4, "a": [1056, 548], "b": [1134, 497], "depth": 600, "material": "grass", "one_way": false},
+    {"id": 5, "a": [1134, 497], "b": [1258, 462], "depth": 600, "material": "grass", "one_way": false},
+    {"id": 6, "a": [1258, 462], "b": [1696, 462], "depth": 600, "material": "grass", "one_way": false},
+    {"id": 7, "a": [1696, 462], "b": [1992, 416], "depth": 600, "material": "grass", "one_way": false},
+    {"id": 12, "a": [316, 329], "b": [353, 329], "depth": 147, "material": "wood", "one_way": true},
+    {"id": 13, "a": [318, 327], "b": [673, 294], "depth": 32, "material": "wood", "one_way": true},
+    {"id": 14, "a": [669, 294], "b": [980, 313], "depth": 25, "material": "wood", "one_way": true},
+    {"id": 15, "a": [977, 313], "b": [1214, 392], "depth": 17, "material": "wood", "one_way": true}
+  ],
+  "treats": [
+    {"id": 21, "position": [721, 273]}
+  ],
+  "objects": [
+    {"id": 30, "kind": "water", "position": [784, 517], "size": [680, 48], "travel": [0, 0], "period": 6.5, "speed": 0, "text": ""},
+    {"id": 31, "kind": "stone", "position": [574, 487], "size": [122, 59], "travel": [0, 0], "period": 6.5, "speed": 0, "text": ""},
+    {"id": 32, "kind": "stone", "position": [785, 478], "size": [111, 72], "travel": [0, 0], "period": 6.5, "speed": 0, "text": "", "flip_x": true},
+    {"id": 33, "kind": "stone", "position": [990, 489], "size": [126, 60], "travel": [0, 0], "period": 6.5, "speed": 0, "text": ""},
+    {"id": 34, "kind": "leaf_shelter", "position": [1392, 384], "size": [166, 79], "travel": [0, 0], "period": 6.5, "speed": 0, "text": ""},
+    {"id": 35, "kind": "duckling", "position": [1372, 443], "size": [30, 30], "travel": [0, 0], "period": 6.5, "speed": 0, "text": ""},
+    {"id": 40, "kind": "grass_tuft", "position": [-102, 401], "size": [99, 48], "travel": [0, 0], "period": 6.5, "speed": 0, "text": ""},
+    {"id": 41, "kind": "grass_tuft", "position": [251, 428], "size": [62, 22], "travel": [0, 0], "period": 6.5, "speed": 0, "text": "", "flip_x": true},
+    {"id": 42, "kind": "grass_tuft", "position": [427, 444], "size": [103, 55], "travel": [0, 0], "period": 6.5, "speed": 0, "text": ""},
+    {"id": 43, "kind": "grass_tuft", "position": [1135, 467], "size": [74, 32], "travel": [0, 0], "period": 6.5, "speed": 0, "text": "", "flip_x": true},
+    {"id": 44, "kind": "grass_tuft", "position": [1491, 413], "size": [120, 51], "travel": [0, 0], "period": 6.5, "speed": 0, "text": ""},
+    {"id": 45, "kind": "grass_tuft", "position": [1632, 440], "size": [52, 23], "travel": [0, 0], "period": 6.5, "speed": 0, "text": "", "flip_x": true}
+  ],
+  "layers": {"12": -1, "30": -2, "31": -2, "32": -2, "33": -2}
+}

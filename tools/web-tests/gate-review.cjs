@@ -12,7 +12,7 @@ const path=require('node:path');
   page.on('console',m=>{if(m.type()==='error'||/PanicHookInfo|CONTEXT_LOST_WEBGL/.test(m.text()))errors.push(m.text());});
   const key='nelinka-workshop-level-v2';
   const object=(id,kind,position,size)=>({id,kind,position,size,travel:[0,0],period:6.5,speed:0,text:''});
-  const fixture={version:8,name:'Gate artwork review',spawn:[150,448],exit:[1800,448],treats:[],objects:[
+  const fixture={version:10,name:'Gate artwork review',spawn:[150,448],exit:[1800,448],treats:[],objects:[
    object(1,'gate',[300,268],[42,180]),
    object(2,'gate',[520,268],[96,180]),
    object(3,'gate',[700,348],[80,100]),

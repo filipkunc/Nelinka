@@ -19,7 +19,7 @@ const key='nelinka-workshop-level-v2';
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if((m.type()==='error'||/invalid.*(shader|pipeline|command)|error while parsing wgsl/i.test(m.text()))&&!errors.includes(m.text())&&errors.length<16)errors.push(m.text());});
   const object=(id,kind,position,size)=>({id,kind,position,size,travel:[0,0],period:6.5,speed:0,text:''});
-  const fixture={version:8,name:'Waterfall interaction',spawn:[280,500],exit:[1800,500],treats:[],
+  const fixture={version:10,name:'Waterfall interaction',spawn:[280,500],exit:[1800,500],treats:[],
    surfaces:[{id:0,a:[-300,500],b:[2000,500],depth:400,material:'grass',one_way:false}],
    objects:[object(1,'waterfall',[440,210],[140,290]),object(2,'water',[440,510],[420,130])]};
   await page.addInitScript(({key,fixture})=>{

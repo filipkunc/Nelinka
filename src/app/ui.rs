@@ -11,7 +11,8 @@ pub(super) struct EditorUi {
     category: &'static str,
     inspector: bool,
     toolbar_menu: bool,
-    thumbnails: Vec<egui::TextureId>,
+    thumbnails: Vec<RenderTarget>,
+    thumbnail_season: Option<Season>,
     pub palette_drag: Option<Tool>,
     pub(super) sign: Option<(u32, String)>,
     pub(super) property_edit: bool,
@@ -32,10 +33,19 @@ impl Default for EditorUi {
             inspector: false,
             toolbar_menu: false,
             thumbnails: Vec::new(),
+            thumbnail_season: None,
             palette_drag: None,
             sign: None,
             property_edit: false,
         }
+    }
+}
+
+fn tileset_name(season: Season) -> &'static str {
+    match season {
+        Season::Meadow => "Meadow",
+        Season::Autumn => "Autumn night",
+        Season::Winter => "Winter snow",
     }
 }
 
@@ -64,6 +74,8 @@ pub(super) fn palette() -> Vec<(&'static str, &'static str, Tool)> {
                     | ObjectKind::Waterfall
                     | ObjectKind::CaveBackdrop
                     | ObjectKind::MineLamp
+                    | ObjectKind::DuckTrack
+                    | ObjectKind::LeafShelter
             )
         {
             "Terrain"
@@ -109,11 +121,6 @@ impl App {
                 style.spacing.button_padding = egui::vec2(10., 6.);
                 style.spacing.item_spacing = egui::vec2(8., 8.);
                 ctx.set_global_style(style);
-                for (name, _, tool) in palette() {
-                    let image = self.renderer.thumbnail(tool);
-                    let _ = name;
-                    self.ui.thumbnails.push(image.egui_id());
-                }
             }
             #[cfg(not(target_arch = "wasm32"))]
             let workspace_modal = self.workspace_ui.dialog.is_some();
@@ -124,6 +131,18 @@ impl App {
             egui::Panel::top("level-tabs-panel")
                 .exact_size(38.)
                 .show_inside(root, |ui| self.tab_bar(ui));
+            let season = self.editor.level.season;
+            if self.ui.thumbnail_season != Some(season) {
+                let entries = palette();
+                if self.ui.thumbnails.is_empty() {
+                    self.ui.thumbnails = entries.iter().map(|_| render_target(152, 120)).collect();
+                }
+                scene_time(0.);
+                for ((_, _, tool), target) in entries.into_iter().zip(&self.ui.thumbnails) {
+                    self.renderer.paint_thumbnail(target, tool, season);
+                }
+                self.ui.thumbnail_season = Some(season);
+            }
             egui::Panel::bottom("status")
                 .exact_size(36.)
                 .show_inside(root, |ui| {
@@ -245,12 +264,31 @@ impl App {
                         egui::Id::new("drag-preview"),
                     ));
                     painter.image(
-                        self.ui.thumbnails[index],
+                        self.ui.thumbnails[index].texture.egui_id(),
                         egui::Rect::from_center_size(p, egui::vec2(90., 64.)),
                         egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
                         Color32::WHITE,
                     );
                 }
+            }
+        }
+    }
+
+    fn tileset_choices(&mut self, ui: &mut egui::Ui) {
+        self.ui.toolbar_menu = true;
+        for season in [Season::Meadow, Season::Autumn, Season::Winter] {
+            let selected = self.editor.level.season == season;
+            if ui
+                .selectable_label(selected, tileset_name(season))
+                .clicked()
+            {
+                if !selected {
+                    self.finish_drag();
+                    self.editor.begin();
+                    self.editor.level.season = season;
+                    let _ = self.editor.commit();
+                }
+                ui.close();
             }
         }
     }
@@ -324,6 +362,14 @@ impl App {
                                     include_str!("../../levels/objects-tour.json"),
                                 ),
                                 ("Burrow adventure", include_str!("../../levels/burrow.json")),
+                                (
+                                    "Stopy ve sněhu",
+                                    include_str!("../../levels/stopy-ve-snehu.json"),
+                                ),
+                                (
+                                    "Podzimní přeháňka",
+                                    include_str!("../../levels/podzimni-prehanka.json"),
+                                ),
                             ] {
                                 if ui.button(title).clicked() {
                                     self.finish_drag();
@@ -344,7 +390,21 @@ impl App {
                                     ui.close();
                                 }
                             }
+                            ui.separator();
+                            ui.menu_button("Season", |ui| self.tileset_choices(ui));
                         });
+                        let label = if ui.available_width() > 365. {
+                            format!("Tileset · {}", tileset_name(self.editor.level.season))
+                        } else {
+                            "Tileset".to_owned()
+                        };
+                        egui::ComboBox::from_id_salt("level-tileset")
+                            .selected_text(label)
+                            .show_ui(ui, |ui| self.tileset_choices(ui))
+                            .response
+                            .on_hover_text(
+                                "Change this level’s terrain artwork, scenery, weather and coat.",
+                            );
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
@@ -492,7 +552,7 @@ impl App {
                         egui::vec2(76., 60.),
                     );
                     ui.painter().image(
-                        self.ui.thumbnails[index],
+                        self.ui.thumbnails[index].texture.egui_id(),
                         image,
                         egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
                         Color32::WHITE,
@@ -724,6 +784,7 @@ impl App {
                             | ObjectKind::Water
                             | ObjectKind::Waterfall
                             | ObjectKind::CaveBackdrop
+                            | ObjectKind::LeafShelter
                     )
                 {
                     number(ui, "Width", &mut edited.size.x, 8. ..=2048., 1.);
@@ -739,8 +800,22 @@ impl App {
                         number(ui, "Period", &mut edited.period, 1. ..=60., 0.1);
                     }
                 }
-                if edited.kind.cave_detail() {
+                if edited.kind.cave_detail()
+                    || matches!(edited.kind, ObjectKind::DuckTrack | ObjectKind::LeafShelter)
+                    || matches!(
+                        (self.editor.level.season, edited.kind),
+                        (Season::Autumn, ObjectKind::Stone)
+                            | (
+                                Season::Winter,
+                                ObjectKind::Stone
+                                    | ObjectKind::SinkingStone
+                                    | ObjectKind::MovingLog
+                            )
+                    )
+                {
                     ui.checkbox(&mut edited.flip_x, "Flip horizontally");
+                }
+                if edited.kind.cave_detail() {
                     ui.label("Decorative only. Build solid ground and roofs with terrain.");
                 }
                 if edited.kind == ObjectKind::Sign {

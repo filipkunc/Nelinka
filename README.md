@@ -166,6 +166,13 @@ be dragged or typed, and a drag is one undo transaction. Search and text fields
 capture keyboard input so typing does not activate editing shortcuts. Sign text
 is staged until Apply/Enter; Cancel/Esc leaves the document unchanged.
 
+Choose **Tileset** beside **Level** in the top toolbar to switch the open level
+between **Meadow**, **Autumn night** and **Winter snow**. The terrain palette
+shows the current artwork. Drag a shape from the palette to place it, or select
+existing terrain and choose **Inspector → Material** to change its material.
+The tileset applies to the whole level, including its scenery, weather and
+Nelinka's outfit. A tileset change supports undo and saves with the level.
+
 The editor starts at 140% near the spawn, and play at 150%. Wheel zoom is
 independent in each mode; returning from play preserves the editor camera.
 The play camera keeps its look-ahead proportional to the available canvas width.

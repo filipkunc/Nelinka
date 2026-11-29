@@ -816,11 +816,8 @@ impl App {
             self.editor.snapped(view.world(mouse))
         };
         if let Some(Drag::NewWater { start, kind }) = self.drag {
-            self.renderer.object_preview(
-                &water_shape(0, kind, start, p),
-                view,
-                &self.editor.level.surfaces,
-            );
+            self.renderer
+                .object_preview(&water_shape(0, kind, start, p), view, &self.editor.level);
             return;
         }
         let (start, tool) = if let Some(Drag::NewSurface { start, tool }) = self.drag {
@@ -830,20 +827,20 @@ impl App {
         };
         if tool == Tool::Tree {
             for shape in tree_surfaces(p) {
-                self.renderer.branch_preview(&shape, view);
+                self.renderer
+                    .surface_preview(&shape, view, self.editor.level.season);
             }
         }
         if let Tool::Object(kind) = tool {
             self.renderer.object_preview(
                 &Object::new(self.editor.level.next_id(), kind, p),
                 view,
-                &self.editor.level.surfaces,
+                &self.editor.level,
             );
         }
         if let Some(shape) = make_surface(tool, self.editor.level.next_id(), start, p) {
-            if shape.material == Material::Wood {
-                self.renderer.branch_preview(&shape, view);
-            }
+            self.renderer
+                .surface_preview(&shape, view, self.editor.level.season);
             let polygon = nelinka::geometry::Polygon::from_surface(&shape);
             for (a, b) in polygon
                 .points

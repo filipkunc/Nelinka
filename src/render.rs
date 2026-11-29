@@ -1,6 +1,7 @@
 use crate::scenery::Scenery;
 mod branch;
 mod lighting;
+mod season;
 use crate::platform::*;
 use nelinka::animation::walk_pose;
 use nelinka::document::Material;
@@ -111,14 +112,17 @@ impl Renderer {
             shadow_textures: Vec::new(),
         }
     }
-    /// Cache actual game artwork once for the object library. No authored state is used.
-    pub fn thumbnail(&self, tool: nelinka::editor::Tool) -> Texture2D {
+    /// The palette reuses its render targets when a tab changes tileset.
+    pub fn paint_thumbnail(
+        &self,
+        target: &RenderTarget,
+        tool: nelinka::editor::Tool,
+        season: Season,
+    ) {
         use nelinka::{
             editor::{Tool, make_surface},
             objects::{Object, ObjectKind},
         };
-        let target = render_target(152, 120);
-        target.texture.set_filter(FilterMode::Linear);
         let mut camera = Camera2D::from_display_rect(Rect::new(0., 0., 152., 120.));
         camera.render_target = Some(target.clone());
         camera.zoom.y = -camera.zoom.y;
@@ -154,48 +158,12 @@ impl Renderer {
             canvas: Some(Rect::new(0., 0., 152., 120.)),
         };
         if let Some(surface) = make_surface(tool, 0, Vec2::ZERO, Vec2::ZERO) {
-            let polygon = Polygon::from_surface(&surface);
-            let wood = surface.material == Material::Wood;
-            if wood {
-                self.branch(&surface, view);
-            } else {
-                self.material(
-                    &polygon.points,
-                    TextureMapping {
-                        region: self.scenery.atlas.terrain[1],
-                        origin: Vec2::ZERO,
-                        tangent: surface.b - surface.a,
-                        tint: surface.material.tint(),
-                        fade_depth: None,
-                    },
-                    view,
-                );
-            }
-            if surface.material == Material::Grass {
-                let depth = 28.;
-                self.material(
-                    &[
-                        surface.a,
-                        surface.b,
-                        surface.b + vec2(0., depth),
-                        surface.a + vec2(0., depth),
-                    ],
-                    TextureMapping {
-                        region: [0., 160., 512., 96.],
-                        origin: surface.a,
-                        tangent: surface.b - surface.a,
-                        tint: [1.; 4],
-                        fade_depth: Some(depth),
-                    },
-                    view,
-                );
-                self.scenery.edge(surface.a, surface.b, view, 0.);
-            }
+            self.surface_preview(&surface, view, season);
         } else {
             match tool {
                 Tool::Tree => {
                     for surface in nelinka::editor::tree_surfaces(Vec2::ZERO) {
-                        self.branch(&surface, view);
+                        self.surface_preview(&surface, view, season);
                     }
                 }
                 Tool::Object(kind) => {
@@ -207,22 +175,32 @@ impl Renderer {
                         self.water.draw(&object, view, 0., &[], None);
                     } else {
                         self.object_art
-                            .draw(&object, None, view, 0., &self.scenery, 0.);
+                            .draw(&object, None, view, 0., (&self.scenery, season), 0.);
                     }
                 }
                 Tool::Treat => self.object_art.treat(Vec2::ZERO, view, 0.),
                 Tool::Spawn => {
-                    self.puppy(Vec2::ZERO, view, None);
+                    self.puppy(Vec2::ZERO, view, None, season);
                 }
-                Tool::Exit => self.object_art.home(Vec2::ZERO, view),
+                Tool::Exit => self
+                    .object_art
+                    .home(Vec2::ZERO, view, (&self.scenery, season)),
                 _ => {}
             }
         }
         // Flush the offscreen pass before reading; changing camera also restores drawing state.
         set_default_camera();
-        target.texture
     }
     fn material(&self, points: &[Vec2], mapping: TextureMapping, view: View) {
+        Self::textured_material(&self.scenery.terrain, points, mapping, view);
+    }
+
+    fn textured_material(
+        texture: &Texture2D,
+        points: &[Vec2],
+        mapping: TextureMapping,
+        view: View,
+    ) {
         let TextureMapping {
             region: [sx, sy, sw, sh],
             origin,
@@ -253,8 +231,8 @@ impl Renderer {
                         p.x,
                         p.y,
                         0.,
-                        (sx + 0.5 + uv.x * (sw - 1.)) / self.scenery.terrain.width(),
-                        (sy + 0.5 + uv.y * (sh - 1.)) / self.scenery.terrain.height(),
+                        (sx + 0.5 + uv.x * (sw - 1.)) / texture.width(),
+                        (sy + 0.5 + uv.y * (sh - 1.)) / texture.height(),
                         Color::new(tint[0], tint[1], tint[2], alpha * tint[3]),
                     )
                 })
@@ -265,8 +243,105 @@ impl Renderer {
             draw_mesh(&Mesh {
                 vertices,
                 indices,
-                texture: Some(self.scenery.terrain.clone()),
+                texture: Some(texture.clone()),
             });
+        }
+    }
+
+    pub fn surface_preview(&self, surface: &Surface, view: View, season: Season) {
+        self.surface_body(surface, &Polygon::from_surface(surface), view, season);
+        if surface.material == Material::Grass {
+            self.grass_edge(surface.a, surface.b, surface.depth, view, season);
+        } else if season == Season::Winter
+            && matches!(surface.material, Material::Rock | Material::Wood)
+        {
+            self.snow_ledge(surface.a, surface.b, surface.depth, view);
+        }
+    }
+
+    fn snow_ledge(&self, a: Vec2, b: Vec2, depth: f32, view: View) {
+        // Let the powder straddle the walking edge. The painted gaps reveal the bark or stone.
+        let rise = vec2(0., 2.);
+        season::bank_edge(
+            a - rise,
+            b - rise,
+            depth + rise.y,
+            &self.scenery.winter().ledge,
+            view,
+            WHITE,
+        );
+    }
+
+    fn surface_body(&self, surface: &Surface, polygon: &Polygon, view: View, season: Season) {
+        if surface.material == Material::Wood {
+            self.branch(surface, view, season);
+            return;
+        }
+        let light = crate::scenery::outdoor_light(season);
+        let (texture, region) = match self.scenery.seasonal(season) {
+            Some(art) if surface.material != Material::Rock => {
+                let bank = &art.bank;
+                let top = if season == Season::Autumn { 0.42 } else { 0.78 };
+                (
+                    bank,
+                    [
+                        0.,
+                        bank.height() * top,
+                        bank.width(),
+                        bank.height() * (1. - top),
+                    ],
+                )
+            }
+            _ => (&self.scenery.terrain, self.scenery.atlas.terrain[1]),
+        };
+        let [r, g, b, a] = surface.material.tint();
+        Self::textured_material(
+            texture,
+            &polygon.points,
+            TextureMapping {
+                region,
+                origin: Vec2::ZERO,
+                tangent: Vec2::X,
+                tint: [r * light.r, g * light.g, b * light.b, a],
+                fade_depth: None,
+            },
+            view,
+        );
+    }
+
+    fn grass_edge(&self, a: Vec2, b: Vec2, depth: f32, view: View, season: Season) {
+        if let Some(art) = self.scenery.seasonal(season) {
+            season::bank_edge(
+                a,
+                b,
+                depth,
+                &art.bank,
+                view,
+                crate::scenery::outdoor_light(season),
+            );
+            if season == Season::Winter {
+                season::winter_stems(a, b, &self.scenery, view);
+            }
+            return;
+        }
+        let cap = depth.min(28.);
+        self.material(
+            &[a, b, b + vec2(0., cap), a + vec2(0., cap)],
+            TextureMapping {
+                region: [0., 160., 512., 96.],
+                origin: a,
+                tangent: b - a,
+                tint: [1.; 4],
+                fade_depth: Some(cap),
+            },
+            view,
+        );
+        self.scenery.edge(a, b, view, 0.);
+        let len = b.x - a.x;
+        for cell in (a.x / 64.).ceil() as i32..(b.x / 64.).floor() as i32 {
+            let p = a.lerp(b, (cell as f32 * 64. - a.x) / len);
+            let q = a.lerp(b, ((cell + 1) as f32 * 64. - a.x) / len);
+            self.scenery.flowers(p, q, view, 0.);
         }
     }
 
@@ -284,9 +359,6 @@ impl Renderer {
             zoom: 1.,
             canvas: Some(Rect::new(-1_000_000., -1_000_000., 2_000_000., 2_000_000.)),
         };
-        let lo = vec2(-1_000_000., -1_000_000.);
-        let hi = -lo;
-        let time = 0.;
         let mut cached = std::collections::HashMap::new();
         for item in nelinka::draw_order::draw_order(level) {
             let vine = matches!(item, DrawItem::Object(i) if level.objects[i].kind == nelinka::objects::ObjectKind::HangingVines);
@@ -296,21 +368,15 @@ impl Renderer {
             let commands = capture(|| match item {
                 DrawItem::Surface(i) => {
                     let surface = &level.surfaces[i];
-                    let wood = surface.material == Material::Wood;
-                    if wood {
-                        self.branch(surface, view);
-                    } else {
-                        self.material(
-                            &polygons[i].points,
-                            TextureMapping {
-                                region: self.scenery.atlas.terrain[1],
-                                origin: Vec2::ZERO,
-                                tangent: Vec2::X,
-                                tint: surface.material.tint(),
-                                fade_depth: None,
-                            },
-                            view,
-                        );
+                    self.surface_body(surface, &polygons[i], view, level.season);
+                    if level.season == Season::Winter
+                        && matches!(surface.material, Material::Rock | Material::Wood)
+                    {
+                        for (a, b) in exposed_top_by(i, &polygons, |j| {
+                            level.layer(level.surfaces[j].id) >= level.layer(surface.id)
+                        }) {
+                            self.snow_ledge(a, b, surface.depth, view);
+                        }
                     }
                 }
                 DrawItem::Grass(surface_index) => {
@@ -319,32 +385,7 @@ impl Renderer {
                     for (a, b) in exposed_top_by(i, &earth_polygons, |j| {
                         level.layer(earth[j].id) >= level.layer(surface.id)
                     }) {
-                        if b.x < lo.x || a.x > hi.x || a.y.min(b.y) > hi.y || a.y.max(b.y) < lo.y {
-                            continue;
-                        }
-                        // A narrow grass-edge region, sampled at the same pixel density.
-                        let cap_depth = surface.depth.min(28.);
-                        self.material(
-                            &[a, b, b + vec2(0., cap_depth), a + vec2(0., cap_depth)],
-                            TextureMapping {
-                                region: [0., 160., 512., 96.],
-                                origin: a,
-                                tangent: b - a,
-                                tint: [1.; 4],
-                                fade_depth: Some(cap_depth),
-                            },
-                            view,
-                        );
-                        // Limit decoration work to the visible part of a long ground shape.
-                        let len = b.x - a.x;
-                        let left = a.lerp(b, ((lo.x - a.x) / len).clamp(0., 1.));
-                        let right = a.lerp(b, ((hi.x - a.x) / len).clamp(0., 1.));
-                        self.scenery.edge(a, b, view, time);
-                        for x in (left.x / 64.).ceil() as i32..(right.x / 64.).floor() as i32 {
-                            let p = a.lerp(b, (x as f32 * 64. - a.x) / len);
-                            let q = a.lerp(b, ((x + 1) as f32 * 64. - a.x) / len);
-                            self.scenery.flowers(p, q, view, time);
-                        }
+                        self.grass_edge(a, b, surface.depth, view, level.season);
                     }
                 }
                 DrawItem::Object(i) => self.scenery.cave_vines(&level.objects[i], view),
@@ -369,8 +410,11 @@ impl Renderer {
         grid: bool,
         collisions: bool,
     ) {
-        self.scenery.background(view);
+        self.scenery.background(view, level.season);
         let time = game.map_or(get_time() as f32, |(_, pose)| pose.time);
+        if level.season == Season::Autumn {
+            season::rain(view, time);
+        }
         scene_time(time);
         self.effects.update(game.map(|(g, _)| g));
         self.water
@@ -444,6 +488,11 @@ impl Renderer {
                             &self.effects.ripples,
                             game.map(|(_, pose)| pose),
                         );
+                        if level.season == Season::Autumn
+                            && object.kind == nelinka::objects::ObjectKind::Water
+                        {
+                            season::water_impacts(object, view, time);
+                        }
                         if collisions {
                             self.object_art.outline(object, object.position, view);
                         }
@@ -484,7 +533,7 @@ impl Renderer {
                             state.as_ref(),
                             view,
                             time,
-                            &self.scenery,
+                            (&self.scenery, level.season),
                             ground_angle,
                         );
                         if collisions {
@@ -507,12 +556,26 @@ impl Renderer {
                 }
             }
         }
-        self.object_art.home(level.exit, view);
+        if let Some((g, _)) = game {
+            for &(position, facing) in &g.snow_pawprints {
+                if view.contains(view.screen(position)) {
+                    self.scenery.winter_detail(
+                        crate::scenery::WinterDetail::Pawprint,
+                        position,
+                        vec2(10., 8.),
+                        facing < 0.,
+                        view,
+                    );
+                }
+            }
+        }
+        self.object_art
+            .home(level.exit, view, (&self.scenery, level.season));
         if let Some((g, pose)) = game {
             if g.bark > 0. {
                 crate::effects::bark(pose.position, pose.facing, g.bark, view);
             }
-            let bounds = self.puppy(pose.feet, view, Some(&pose));
+            let bounds = self.puppy(pose.feet, view, Some(&pose), level.season);
             for item in draw_order.iter().copied() {
                 if let nelinka::draw_order::DrawItem::Object(i) = item {
                     self.water
@@ -522,7 +585,7 @@ impl Renderer {
             self.water.foreground(&level.objects, pose, view);
         } else {
             self.flag(level.spawn, view, Color::from_hex(0x467f75), "START");
-            self.puppy(level.spawn, view, None);
+            self.puppy(level.spawn, view, None, level.season);
         }
         if !lamps.is_empty() {
             let pose = game.map_or(
@@ -660,19 +723,14 @@ impl Renderer {
             }
         }
     }
-    pub fn object_preview(
-        &self,
-        object: &nelinka::objects::Object,
-        view: View,
-        surfaces: &[Surface],
-    ) {
+    pub fn object_preview(&self, object: &nelinka::objects::Object, view: View, level: &Level) {
         if matches!(
             object.kind,
             nelinka::objects::ObjectKind::Water | nelinka::objects::ObjectKind::Waterfall
         ) {
             self.water.draw(object, view, get_time() as f32, &[], None);
         } else {
-            let polygons: Vec<_> = surfaces.iter().map(Polygon::from_surface).collect();
+            let polygons: Vec<_> = level.surfaces.iter().map(Polygon::from_surface).collect();
             let mut grounded = nelinka::objects::ObjectState::new(object);
             grounded.place_on_terrain(object, &polygons);
             let mut preview = object.clone();
@@ -682,7 +740,7 @@ impl Renderer {
                 None,
                 view,
                 get_time() as f32,
-                &self.scenery,
+                (&self.scenery, level.season),
                 grounded.ground_angle,
             );
         }
@@ -699,7 +757,7 @@ impl Renderer {
         );
         draw_text(label, p.x - 15. * z, p.y + 20. * z, 14. * z, color);
     }
-    fn puppy(&self, feet: Vec2, view: View, game: Option<&RenderPose>) -> Rect {
+    fn puppy(&self, feet: Vec2, view: View, game: Option<&RenderPose>, season: Season) -> Rect {
         let pose = walk_pose(game.map_or(0., |g| g.distance));
         let grounded = game.is_none_or(|g| g.grounded);
         let (texture, crop, width, height) = if grounded {
@@ -755,6 +813,9 @@ impl Renderer {
             true,
         );
         let mut lo = origin;
+        if let Some(art) = self.scenery.seasonal(season) {
+            season::coat(&art.coat, origin, ax, ay, game);
+        }
         let mut hi = origin;
         for p in [origin + ax, origin + ay, origin + ax + ay] {
             lo = lo.min(p);

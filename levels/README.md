@@ -25,6 +25,38 @@ Browser storage uses `nelinka-campaign-v5`; native storage uses
 `campaign-progress-v5.json`. Loading falls back to earlier saves, which remain
 intact. Workshop storage is separate.
 
+## Stopy ve sněhu · Tracks in the Snow
+
+Choose **Level → Stopy ve sněhu** in the workshop and press **Tab** to play.
+Start beside the doghouse and walk right. Three-toed duckling tracks descend
+into the hollow. Nelinka leaves smaller, round pawprints in the powder as she
+walks. Jump onto the timber crossing for an optional biscuit. Bring the
+duckling back to the doghouse to finish.
+
+Choose **Tileset → Winter snow** for a winter field and
+Nelinka's warm coat. Grass holds deep snow, and exposed wood and rock ledges
+catch patches of powder. Loose rocks, stepping stones, moving logs and the
+doghouse roof also collect snow. Soil serves as a cleared path.
+Place **Duck track** from the terrain palette and
+use **Flip horizontally** to point it along the route. Version 9 stores the
+season and track objects. Older documents open in the meadow with their IDs
+and campaign progress preserved.
+
+## Podzimní přeháňka · Autumn Shower
+
+Choose **Level → Podzimní přeháňka** and press **Tab** to play. Walk right in
+the yellow slicker and jump across the three wet stones. The duckling is
+sheltering under a curled oak leaf on the far bank. On the way home, jump
+left onto the low end of the fallen branch to reach the optional biscuit.
+
+**Tileset → Autumn night** applies the moonlit marsh, driving rain, leaf-covered
+banks, wet stones and yellow jacket to the open level. The palette previews the
+current tileset. Select terrain and open **Inspector → Material** to change an
+individual shape to grass, soil, rock or wood. Add a **Leaf shelter**
+from the terrain palette and use its handles to fit it over a duckling.
+Version 10 adds the autumn season and shelter. Existing winter documents
+keep their scenery and object IDs when opened and saved.
+
 ## Campaign export update — 2026-11-01
 
 `Skoky` incorporates the latest `My-Nelinka-campaign (1).json` export from the
