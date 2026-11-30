@@ -7,11 +7,12 @@ const key='nelinka-workshop-level-v2';
 (async()=>{
  const webgpu=process.env.NELINKA_LIGHT_WEBGPU==='1'||process.argv.includes('--webgpu');
  const dpr=Number(process.env.NELINKA_DPR||1);
- const args=webgpu?['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=vulkan','--use-vulkan=swiftshader','--enable-features=Vulkan','--disable-vulkan-surface']:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'];
+ const args=webgpu?['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-vulkan=swiftshader','--enable-features=Vulkan,WebGPU']:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'];
  args.push(`--force-device-scale-factor=${dpr}`);
  const browser=await chromium.launch({...(webgpu?{channel:'chromium'}:{}),headless:true,args});
  try {
   const page=await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:dpr});
+  await page.route('**/favicon.ico',route=>route.fulfill({status:204}));
   await page.addInitScript(()=>{
    window.lightResolves=0;
    // Count actual 256x256 offscreen light passes, independently of F10 stats.

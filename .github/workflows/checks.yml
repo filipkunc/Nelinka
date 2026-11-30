@@ -36,6 +36,7 @@ jobs:
           cp -a dist/release/. dist/
           cp dist/index.html dist/player.html
           cp dist/workshop.html dist/index.html
+          sed -i 's/data-player="index.html"/data-player="player.html"/' dist/index.html
       - name: Test retained package
         env:
           TEST_GROUP: ${{ matrix.group }}
