@@ -5,8 +5,12 @@ permissions:
 jobs:
   rust:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -39,17 +43,33 @@ jobs:
             curl --fail --silent http://127.0.0.1:8765/ > /dev/null && break
             sleep 1
           done
+          npm run test:autumn --prefix tools/web-tests
+          npm run test:winter --prefix tools/web-tests
           npm test --prefix tools/web-tests
           npm run test:wgpu --prefix tools/web-tests
           python3 scripts/package-web.py
           NELINKA_CAMPAIGN_URL=http://127.0.0.1:8765/release/ node tools/web-tests/campaign.cjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nelinka-web
-          path: dist/
+      # Release packages have their own storage, independent of Actions artifacts.
+      # A draft is a downloadable package only; this never deploys the website.
+      - name: Save tested web release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="web-${GITHUB_SHA}"
+          archive="nelinka-web-${GITHUB_SHA}.tar.gz"
+          tar -czf "$archive" -C dist/release .
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --draft --title "Web package ${GITHUB_SHA:0:12}" \
+              --notes "Validated web package from $GITHUB_SHA. Website publication is a separate step."
+          fi
+          gh release upload "$tag" "$archive" --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v4
         if: failure()
+        continue-on-error: true
         with:
           name: browser-failure-screenshots
           path: screenshots/
+          retention-days: 3
           if-no-files-found: ignore
