@@ -9,7 +9,7 @@ const key='nelinka-workshop-level-v2';
  const dpr=Number(process.env.NELINKA_DPR||1);
  const args=webgpu?['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=vulkan','--use-vulkan=swiftshader','--enable-features=Vulkan','--disable-vulkan-surface']:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'];
  args.push(`--force-device-scale-factor=${dpr}`);
- const browser=await chromium.launch({headless:true,args});
+ const browser=await chromium.launch({...(webgpu?{channel:'chromium'}:{}),headless:true,args});
  try {
   const page=await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:dpr});
   await page.addInitScript(()=>{
