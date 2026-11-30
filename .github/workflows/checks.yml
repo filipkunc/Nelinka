@@ -3,7 +3,7 @@ on:
   push:
     branches: [agent/validate-seasonal-release]
 permissions:
-  contents: read
+  contents: write
 jobs:
   browser:
     runs-on: ubuntu-24.04
@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download web-a613784c649ceeb00f8be8dad3fccd4d75b09d19 --repo "$GITHUB_REPOSITORY" --pattern '*.tar.gz'
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/811574466" -H "Accept: application/octet-stream" > nelinka-web-a613784c649ceeb00f8be8dad3fccd4d75b09d19.tar.gz
           echo '7a597119740157be4bdca782568ba1a70a98fb2cf36bcbea366764faee121fe7  nelinka-web-a613784c649ceeb00f8be8dad3fccd4d75b09d19.tar.gz' | sha256sum --check
           mkdir -p dist/release screenshots
           tar -xzf nelinka-web-a613784c649ceeb00f8be8dad3fccd4d75b09d19.tar.gz -C dist/release
@@ -68,4 +68,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release edit web-a613784c649ceeb00f8be8dad3fccd4d75b09d19 --repo "$GITHUB_REPOSITORY" --notes "Validated compiled package from a613784c649ceeb00f8be8dad3fccd4d75b09d19. Runtime source identity and the complete seasonal, editor, campaign, audio, WebGL and WebGPU suites passed: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . Website publication is separate."
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/463022560" -f body="Validated compiled package from a613784c649ceeb00f8be8dad3fccd4d75b09d19. Runtime source identity and the complete seasonal, editor, campaign, audio, WebGL and WebGPU suites passed: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . Website publication is separate."
