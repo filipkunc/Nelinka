@@ -1,5 +1,6 @@
 {
-  "version": 5,
+  "version": 10,
+  "season": "winter",
   "name": "Untitled",
   "spawn": [
     150.0,

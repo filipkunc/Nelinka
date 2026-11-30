@@ -1,5 +1,6 @@
 {
-  "version": 8,
+  "version": 10,
+  "season": "autumn",
   "name": "Untitled",
   "spawn": [
     150.0,
@@ -456,7 +457,7 @@
     {
       "id": 104,
       "position": [
-        1904.0,
+        1936.0,
         32.0
       ]
     },
@@ -652,8 +653,8 @@
       "id": 11,
       "kind": "duckling",
       "position": [
-        848.0,
-        240.0
+        816.0,
+        256.0
       ],
       "size": [
         30.0,
@@ -1881,6 +1882,44 @@
       ],
       "period": 6.5,
       "speed": 130.0,
+      "text": ""
+    },
+    {
+      "id": 123,
+      "kind": "leaf_shelter",
+      "position": [
+        1816.0,
+        -32.0
+      ],
+      "size": [
+        168.0,
+        104.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
+      "text": ""
+    },
+    {
+      "id": 124,
+      "kind": "leaf_shelter",
+      "position": [
+        840.0,
+        176.0
+      ],
+      "size": [
+        168.0,
+        88.0
+      ],
+      "travel": [
+        0.0,
+        0.0
+      ],
+      "period": 6.5,
+      "speed": 0.0,
       "text": ""
     }
   ],
