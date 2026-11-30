@@ -44,21 +44,22 @@ const key='nelinka-workshop-level-v2';
   await page.goto(process.env.NELINKA_URL||'http://127.0.0.1:8765');
   await page.locator('canvas[data-ready=true]').waitFor({timeout:60000});
   if(webgpu) assert.equal(await page.evaluate(()=>window.lightingWebGPU),true,'Must exercise actual WebGPU');
+  const canvasTop=(await page.locator('canvas').boundingBox()).y;
   const settle=async()=>{const frame=await page.locator('canvas').getAttribute('data-frame');await page.waitForFunction(f=>Number(document.querySelector('canvas').dataset.frame)>=Number(f)+3,frame);};
-  const load=async fixture=>{await page.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});await page.mouse.click(177,59);await settle();};
+  const load=async fixture=>{await page.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});await page.mouse.click(177,canvasTop+15);await settle();};
   const dir=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(dir,{recursive:true});
   // Canvas center (832,476), editor center (400,420), zoom 1.4, HTML toolbar and tabs 78.
   // Sample inside the floor at world (300,530), behind the dog's silhouette.
   const sample=async name=>{
    const png=await page.screenshot({path:path.join(dir,name+'.png')});
-   return page.evaluate(async png=>{
+   return page.evaluate(async ({png,canvasTop})=>{
     const image=new Image();image.src='data:image/png;base64,'+png;await image.decode();
     const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
     const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
     const dpr=devicePixelRatio;
-    const pixels=ctx.getImageData(688*dpr,670*dpr,8*dpr,8*dpr).data;
+    const pixels=ctx.getImageData(688*dpr,(canvasTop+626)*dpr,8*dpr,8*dpr).data;
     let sum=0;for(let i=0;i<pixels.length;i+=4)sum+=pixels[i];return sum/(pixels.length/4);
-   },png.toString('base64'));
+   },{png:png.toString('base64'),canvasTop});
   };
   await settle();
   assert.equal(await page.locator('canvas').evaluate(c=>c.width),1440*dpr,'Canvas must use the requested physical pixel density');

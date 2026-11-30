@@ -11,6 +11,7 @@ const key = 'nelinka-workshop-level-v2';
     page.on('pageerror', e=>errors.push(e.message));
     await page.goto(process.env.NELINKA_URL || 'http://127.0.0.1:8765');
     await page.locator('canvas[data-ready=true]').waitFor({timeout:30000});
+    const canvasTop=(await page.locator('canvas').boundingBox()).y;
     const settle=async()=>{
       const frame=await page.locator('canvas').getAttribute('data-frame');
       await page.waitForFunction(before=>Number(document.querySelector('canvas').dataset.frame)>=Number(before)+2,frame);
@@ -70,9 +71,9 @@ const key = 'nelinka-workshop-level-v2';
       await press('Control+Shift+z');assert.deepEqual(await save(),flipped);
       const object=flipped.objects.at(-1);
       await page.mouse.click(720+(object.position[0]-burrow.spawn[0]-100)*1.4,
-        520+(object.position[1]+4-burrow.spawn[1]+80)*1.4);await settle();
+        (476+canvasTop)+(object.position[1]+4-burrow.spawn[1]+80)*1.4);await settle();
       const corner=[720+(object.position[0]+object.size[0]/2-burrow.spawn[0]-100)*1.4,
-        520+(object.position[1]+object.size[1]-burrow.spawn[1]+80)*1.4];
+        (476+canvasTop)+(object.position[1]+object.size[1]-burrow.spawn[1]+80)*1.4];
       await page.mouse.move(...corner);await page.mouse.down();await settle();
       await page.mouse.move(corner[0]+22.4,corner[1]+22.4,{steps:8});await settle();
       await page.mouse.up();await settle();
