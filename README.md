@@ -822,6 +822,13 @@ Copy that directory into a versioned website release and pin it there. The
 website needs no Rust compiler, sibling checkout or machine-specific symlink.
 Packaging never deploys; publication is a separate, explicitly requested step.
 
+On pushes to `main`, Check and build runs native Rust checks alongside the web
+build. It retains one web archive in the commit's draft GitHub release. Seven
+browser jobs verify that archive's SHA-256 and exercise it in parallel. If a
+browser job fails, choose **Re-run failed jobs** in GitHub Actions to retry that
+group against the same archive. The release notes record the validated digest
+after the Rust and browser jobs pass.
+
 With `dist/` served on port 8765, `node tools/web-tests/campaign.cjs` checks
 selection, keyboard/touch input, pause, persistence, completion and advancement.
 Set `NELINKA_CAMPAIGN_URL` to test a packaged or deployed player.

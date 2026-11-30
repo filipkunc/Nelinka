@@ -81,9 +81,10 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   const client=await mobile.context().newCDPSession(mobile);
   const rect=await mobile.locator('[data-bit="2"]').boundingBox();
   await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rect.x+rect.width/2,y:rect.y+rect.height/2,id:1}]});
-  assert.equal(await mobile.evaluate(()=>window.nelinkaCampaign.bits),2);
+  // Chromium can acknowledge the CDP command before dispatching the pointer event.
+  await mobile.waitForFunction(()=>window.nelinkaCampaign.bits===2, null, {timeout:2000});
   await client.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
-  assert.equal(await mobile.evaluate(()=>window.nelinkaCampaign.bits),0);
+  await mobile.waitForFunction(()=>window.nelinkaCampaign.bits===0, null, {timeout:2000});
   await mobile.screenshot({path:path.join(shots,'campaign-mobile.png')});
   assert.deepEqual(errors,[]);
   console.log('PASS: five chapters, keyboard controls, pause/resume, independent saves, checkpoint restore, completion/next level, reload, mobile layout and touch release');
