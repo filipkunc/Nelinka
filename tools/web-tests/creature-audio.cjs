@@ -19,7 +19,7 @@ const assert=require('node:assert/strict');
   const press=async key=>{await page.keyboard.down(key);await settle();await page.keyboard.up(key);await settle();};
   assert.equal(await page.evaluate(()=>audioPlays.length),0);
   await press('Tab');
-  await page.waitForTimeout(11000);
+  await page.waitForFunction(()=>[1.35,0.72,0.86,0.36].every(duration=>audioPlays.filter(s=>Math.abs(s.duration-duration)<0.01).length>=2),null,{timeout:30000});
   const plays=await page.evaluate(()=>audioPlays);
   for(const duration of [1.35,0.72,0.86,0.36]) {
    const calls=plays.filter(s=>Math.abs(s.duration-duration)<0.01);

@@ -4,9 +4,10 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 (async()=>{
- const browser=await chromium.launch({headless:true,args:['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=vulkan','--use-vulkan=swiftshader','--enable-features=Vulkan','--disable-vulkan-surface','--force-device-scale-factor=2']});
+ const browser=await chromium.launch({channel:'chromium',headless:true,args:['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-vulkan=swiftshader','--enable-features=Vulkan,WebGPU','--force-device-scale-factor=2']});
  try {
   const page=await browser.newPage({viewport:{width:1440,height:978},deviceScaleFactor:2});
+  await page.route('**/favicon.ico',route=>route.fulfill({status:204}));
   const errors=[];
   await page.addInitScript(()=>{
     window.webgpuDeviceCreated=false;
