@@ -3,7 +3,7 @@ on:
   push:
     branches: [validate/campaign-655f56c]
 permissions:
-  contents: read
+  contents: write
 jobs:
   browser:
     runs-on: ubuntu-24.04
