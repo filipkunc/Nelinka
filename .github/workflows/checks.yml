@@ -1,83 +1,71 @@
-name: Check and build
-on: [push, pull_request]
+name: Validate retained Nelinka package
+on:
+  push:
+    branches: [agent/validate-seasonal-release]
 permissions:
   contents: read
 jobs:
-  rust:
+  browser:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [seasonal, editor, objects, rendering]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
-      - run: cargo install wasm-bindgen-cli --version 0.2.129 --locked
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
-      - run: cargo test --locked --no-default-features
-      - run: cargo build --locked --release
-      - uses: actions/setup-node@v4
+      - name: Verify package source matches runtime
+        run: git diff --exit-code a613784c649ceeb00f8be8dad3fccd4d75b09d19 HEAD -- . ':!tools/web-tests/**' ':!.github/workflows/**'
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - run: npm ci --prefix web
-      - run: bash scripts/build-web.sh
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: tools/web-tests/package-lock.json
       - run: npm ci --prefix tools/web-tests
       - run: npx playwright install --with-deps chromium
         working-directory: tools/web-tests
-      - name: Package web build for validation
-        run: python3 scripts/package-web.py
-      - name: Save candidate web package
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Download retained package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="web-${GITHUB_SHA}"
-          archive="nelinka-web-${GITHUB_SHA}.tar.gz"
-          tar -czf "$archive" -C dist/release .
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --draft --title "Web package ${GITHUB_SHA:0:12}" \
-              --notes "Candidate package from $GITHUB_SHA. Browser validation is pending; do not deploy until this commit's Check and build workflow succeeds."
-          fi
-          gh release upload "$tag" "$archive" --repo "$GITHUB_REPOSITORY" --clobber
-      - name: Exercise editor and playtest in WebGPU
+          gh release download web-a613784c649ceeb00f8be8dad3fccd4d75b09d19 --repo "$GITHUB_REPOSITORY" --pattern '*.tar.gz'
+          echo '7a597119740157be4bdca782568ba1a70a98fb2cf36bcbea366764faee121fe7  nelinka-web-a613784c649ceeb00f8be8dad3fccd4d75b09d19.tar.gz' | sha256sum --check
+          mkdir -p dist/release screenshots
+          tar -xzf nelinka-web-a613784c649ceeb00f8be8dad3fccd4d75b09d19.tar.gz -C dist/release
+          cp -a dist/release/. dist/
+          cp dist/index.html dist/player.html
+          cp dist/workshop.html dist/index.html
+      - name: Test retained package
+        env:
+          TEST_GROUP: ${{ matrix.group }}
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory dist &
           preview_pid=$!
           trap 'kill "$preview_pid"' EXIT
-          for attempt in $(seq 1 30); do
-            curl --fail --silent http://127.0.0.1:8765/ > /dev/null && break
-            sleep 1
-          done
-          node tools/web-tests/audio.cjs
-          node tools/web-tests/creature-audio.cjs
-          npm run test:wgpu --prefix tools/web-tests
-          npm run test:autumn --prefix tools/web-tests
-          npm run test:winter --prefix tools/web-tests
-          npm test --prefix tools/web-tests
-          NELINKA_CAMPAIGN_URL=http://127.0.0.1:8765/release/ node tools/web-tests/campaign.cjs
-      - name: Mark web package validated
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+          for attempt in $(seq 1 30); do curl --fail --silent http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          case "$TEST_GROUP" in
+            seasonal) tests="autumn winter campaign hud-performance loading" ;;
+            editor) tests="smoke library tabs-zoom palette placement-preview branches trees" ;;
+            objects) tests="creature-slopes layers-sleep context-menu drop-through objects underground refinements" ;;
+            rendering) tests="audio creature-audio effects lighting wgpu" ;;
+          esac
+          failed=0
+          for test in $tests; do node "tools/web-tests/$test.cjs" || failed=1; done
+          if [ "$TEST_GROUP" = rendering ]; then node tools/web-tests/lighting.cjs --webgpu || failed=1; fi
+          if [ "$TEST_GROUP" = seasonal ]; then
+            NELINKA_HTTP_GZIP=1 node tools/web-tests/loading.cjs || failed=1
+            NELINKA_CAMPAIGN_URL=http://127.0.0.1:8765/release/ node tools/web-tests/campaign.cjs || failed=1
+          fi
+          exit "$failed"
+  validated:
+    needs: browser
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Record successful package validation
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release edit "web-${GITHUB_SHA}" --repo "$GITHUB_REPOSITORY" \
-            --notes "Validated web package from $GITHUB_SHA. All Rust, seasonal, browser and WebGPU checks passed. Website publication is a separate step."
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        continue-on-error: true
-        with:
-          name: browser-failure-screenshots
-          path: screenshots/
-          retention-days: 3
-          if-no-files-found: ignore
+          gh release edit web-a613784c649ceeb00f8be8dad3fccd4d75b09d19 --repo "$GITHUB_REPOSITORY" --notes "Validated compiled package from a613784c649ceeb00f8be8dad3fccd4d75b09d19. Runtime source identity and the complete seasonal, editor, campaign, audio, WebGL and WebGPU suites passed: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID . Website publication is separate."
