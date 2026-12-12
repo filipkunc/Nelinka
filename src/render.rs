@@ -67,8 +67,7 @@ pub struct Renderer {
     object_art: crate::object_render::ObjectArt,
     water: crate::water::WaterRenderer,
     effects: crate::effects::Effects,
-    actions: Texture2D,
-    walk: Texture2D,
+    puppy_parts: Texture2D,
     cached_level: Option<Level>,
     cached_terrain: std::collections::HashMap<nelinka::draw_order::DrawItem, Vec<Command>>,
     cached_polygons: Vec<Polygon>,
@@ -106,19 +105,15 @@ impl Renderer {
             font
         });
         let scenery = Scenery::new();
-        let (ground, air) = nelinka::animation::paint::textures();
-        let actions = Texture2D::from_rgba8(air.width(), air.height(), &air);
-        let walk = Texture2D::from_rgba8(ground.width(), ground.height(), &ground);
-        actions.set_filter(FilterMode::Linear);
-        walk.set_filter(FilterMode::Linear);
+        let puppy_parts =
+            Texture2D::from_file_with_format(animation::rig::PARTS, Some(ImageFormat::Png));
         let object_art = crate::object_render::ObjectArt::new(scenery.terrain.clone());
         Self {
             scenery,
             object_art,
             water: crate::water::WaterRenderer::new(),
             effects: crate::effects::Effects::default(),
-            actions,
-            walk,
+            puppy_parts,
             cached_level: None,
             cached_terrain: Default::default(),
             cached_polygons: Vec::new(),
@@ -188,8 +183,15 @@ impl Renderer {
                     if matches!(kind, ObjectKind::Water | ObjectKind::Waterfall) {
                         self.water.draw(&object, view, 0., &[], None);
                     } else {
-                        self.object_art
-                            .draw(&object, None, view, 0., (&self.scenery, season), 0.);
+                        self.object_art.draw(
+                            &object,
+                            None,
+                            view,
+                            0.,
+                            (&self.scenery, season),
+                            0.,
+                            None,
+                        );
                     }
                 }
                 Tool::Treat => self.object_art.treat(Vec2::ZERO, view, 0.),
@@ -534,14 +536,6 @@ impl Renderer {
                             preview.position = grounded.position;
                             grounded.ground_angle
                         };
-                        if !lamps.is_empty() {
-                            moving_occluders.extend(nelinka::lighting::object(
-                                &preview,
-                                state.as_ref().map_or(preview.position, |s| s.position),
-                                state.as_ref().is_some_and(|s| s.activated),
-                                game.is_some(),
-                            ));
-                        }
                         self.object_art.draw(
                             &preview,
                             state.as_ref(),
@@ -549,6 +543,7 @@ impl Renderer {
                             time,
                             (&self.scenery, level.season),
                             ground_angle,
+                            (!lamps.is_empty()).then_some(&mut moving_occluders),
                         );
                         if collisions {
                             self.object_art.outline(
@@ -756,6 +751,7 @@ impl Renderer {
                 get_time() as f32,
                 (&self.scenery, level.season),
                 grounded.ground_angle,
+                None,
             );
         }
     }
@@ -779,40 +775,26 @@ impl Renderer {
             landing_age: 1.,
             ..Default::default()
         });
-        let (_, sprite) = nelinka::drawing::sprites::puppy_instance(pose);
-        let texture = if pose.grounded {
-            &self.walk
-        } else {
-            &self.actions
-        };
+        let (index, sprite) = nelinka::drawing::sprites::puppy_instance(pose);
         let crop = sprite.region;
-        let rig = &animation::poses()[animation::pose_index(pose)];
-        let p = view.screen(feet);
-        draw_ellipse(
-            p.x,
-            p.y + 2.,
-            38. * view.zoom,
-            5. * view.zoom,
-            0.,
-            Color::new(0.1, 0.15, 0.1, 0.15),
-        );
+        let rig = &animation::poses()[index];
+        for shadow in nelinka::drawing::contacts::puppy(pose) {
+            contact_shadow(view, shadow);
+        }
         let ax = sprite.axis_x * view.zoom;
         let ay = sprite.axis_y * view.zoom;
         let origin = view.screen(sprite.origin);
         let bend = ay.normalize() * sprite.bend * view.zoom;
-        draw_instance(
-            texture,
+        draw_puppy(
+            &self.puppy_parts,
             Instance {
                 origin: origin.to_array(),
                 axis_x: ax.to_array(),
                 axis_y: ay.to_array(),
-                uv_origin: [crop[0] / texture.width(), crop[1] / texture.height()],
-                uv_x: [crop[2] / texture.width(), 0.],
-                uv_y: [0., crop[3] / texture.height()],
                 bend: [bend.x, bend.y, 0., 0.],
                 ..Default::default()
             },
-            true,
+            index,
         );
         let mut lo = origin;
         if let Some(art) = self.scenery.seasonal(season) {
@@ -821,10 +803,7 @@ impl Renderer {
         if self.object_art.show_bones {
             let map = |v: Vec2| {
                 let uv = v / vec2(crop[2], crop[3]);
-                origin
-                    + ax * uv.x
-                    + ay * uv.y
-                    + bend * (std::f32::consts::PI * uv.x).sin() * (1. - uv.y)
+                view.screen(nelinka::drawing::sprites::bent_point(&sprite, uv))
             };
             for (i, leg) in rig.legs.iter().enumerate().rev() {
                 let [a, b, c, d] = leg.joints.map(Vec2::from_array);
@@ -849,6 +828,19 @@ impl Renderer {
         hi += bend;
         Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)
     }
+}
+
+pub fn contact_shadow(view: View, shadow: nelinka::drawing::Instance) {
+    let center = view.screen(shadow.position(Vec2::splat(0.5)));
+    let [r, g, b, a] = shadow.tint;
+    draw_ellipse(
+        center.x,
+        center.y,
+        shadow.axis_x.length() * 0.5 * view.zoom,
+        shadow.axis_y.length() * 0.5 * view.zoom,
+        shadow.axis_x.to_angle().to_degrees(),
+        Color::new(r, g, b, a),
+    );
 }
 
 pub fn label(text: &str, x: f32, y: f32, size: f32, color: Color) {

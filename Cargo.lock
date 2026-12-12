@@ -1634,6 +1634,7 @@ dependencies = [
  "glam",
  "image 0.24.9",
  "js-sys",
+ "naga",
  "pollster",
  "rodio",
  "serde",

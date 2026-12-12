@@ -284,9 +284,9 @@ HTML menus and touch controls.
   Decoration is deterministic and cosmetic, including the distant stream;
   it does not add colliders or change the level document.
 - Hold **Shift** while moving to walk at a quarter of normal speed. Release
-  Shift to run with the classic paired hind-leg push. The game builds eight
-  walking poses, 24 running poses and two airborne poses once at startup
+  Shift to run with the classic paired hind-leg push. The GPU draws the current pose
   from [Blender joint samples](art/nelinka/README.md) and shared painted parts.
+  There are eight walking poses, 24 running poses and two airborne poses.
   Only re-exporting the poses requires Blender.
   Seasonal coats follow the shoulders. The animation
   follows actual grounded travel, pauses in the air and against walls, and
@@ -738,8 +738,7 @@ visitors. GC pauses did not overlap the periodic stalls in those captures.
 For measurements in VS Code, select **Nelinka: Performance (Release, VSync)**
 or **Nelinka: Performance (Release, Uncapped)** and use **Run Without Debugging**
 (Ctrl+F5). The existing Editor/Play configurations are explicitly labeled Debug;
-they compile the application without optimization. The tiny-skia rasterizer
-uses optimization in both modes to speed up sprite assembly. The frame
+they compile the application without optimization. The frame
 panel and CSV identify build mode and requested presentation mode. VSync targets
 the display cadence; uncapped mode requests no VSync but the compositor may still
 limit presentation.

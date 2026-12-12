@@ -1,37 +1,9 @@
-//! Rebuild the sprite cache once at load. Only shared premultiplied layers
-//! and evaluated bone transforms cross the network.
+//! CPU reference painter for the asset exporter and visual regression tests.
 use super::{CELL_WIDTH, Chain, GROUND_FRAMES, POSES, Pose, RUN_PIVOT};
 use glam::{Vec2, vec2};
 use tiny_skia::*;
 const WIDTH: usize = CELL_WIDTH as usize;
-// Painted UV bounds across the thigh, hock and paw in the first v3 cell.
-// Leave the old ink outside the samples. The animated contour supplies its own.
-const THIGH: &[(f32, f32, f32)] = &[
-    (308., 100., 136.),
-    (327., 91., 141.),
-    (342., 92., 145.),
-    (353., 97., 142.),
-    (366., 105., 134.),
-    (376., 105., 127.),
-    (385., 102., 129.),
-    (393., 114., 144.),
-    (402., 126., 153.),
-    (412., 134., 146.),
-    (416., 136., 145.),
-];
-const SHOULDER: &[(f32, f32, f32)] = &[
-    (320., 223., 239.),
-    (332., 219., 256.),
-    (344., 221., 269.),
-    (355., 227., 272.),
-    (367., 237., 277.),
-    (378., 255., 286.),
-    (389., 271., 294.),
-    (399., 284., 311.),
-    (410., 292., 305.),
-    (416., 296., 303.),
-];
-
+use super::rig::{SHOULDER, THIGH};
 fn fur(src: &Pixmap, front: bool, depth: f32, u: f32, far: bool) -> PremultipliedColorU8 {
     let strip = if front { SHOULDER } else { THIGH };
     let v = strip[0].0 + depth.clamp(0., 1.) * (416. - strip[0].0);
@@ -69,7 +41,7 @@ fn join(a: f32, b: f32) -> f32 {
 fn leg(dst: &mut Pixmap, src: &Pixmap, chain: &Chain, front: bool, far: bool) {
     let [a, b, c, d] = chain.joints.map(Vec2::from_array);
     let toe = Vec2::from_angle(chain.toe.to_radians());
-    let tip = d + toe * 13.;
+    let tip = chain.toe_tip();
     let lo = (a.min(b).min(c).min(d) - 38.).max(Vec2::ZERO);
     let hi = (a.max(b).max(c).max(d) + 38.).min(vec2(CELL_WIDTH as f32, 228.));
     let (r, s) = if front { (22., 16.) } else { (31., 19.) };
@@ -124,38 +96,46 @@ fn leg(dst: &mut Pixmap, src: &Pixmap, chain: &Chain, front: bool, far: bool) {
 }
 
 pub fn textures() -> (image::RgbaImage, image::RgbaImage) {
-    let parts = image::load_from_memory(include_bytes!("../../assets/nelinka-parts.png"))
+    let parts = image::load_from_memory(super::rig::PARTS)
         .expect("Neli parts")
         .into_rgba8();
     assemble(&parts, super::poses())
 }
 
-pub fn assemble(
-    parts: &image::RgbaImage,
-    poses: &[Pose; POSES],
-) -> (image::RgbaImage, image::RgbaImage) {
-    let layer = |x, y, w, h| {
-        Pixmap::from_vec(
-            image::imageops::crop_imm(parts, x, y, w, h)
-                .to_image()
-                .into_raw(),
-            IntSize::from_wh(w, h).unwrap(),
-        )
-        .unwrap()
-    };
-    let body = layer(0, 0, CELL_WIDTH, 228);
-    let flap = layer(0, 228, CELL_WIDTH, 228);
-    let fur_map = layer(0, 456, 384, 428);
-    let mut ground = image::RgbaImage::new(CELL_WIDTH * 4, 2048);
-    let mut air = image::RgbaImage::new(CELL_WIDTH * 2, 228);
-    for (frame, pose) in poses.iter().enumerate() {
-        let [x, y, pitch] = pose.root;
-        let atlas = if frame < GROUND_FRAMES {
-            &mut ground
-        } else {
-            &mut air
+pub struct Painter {
+    body: Pixmap,
+    flap: Pixmap,
+    fur_map: Pixmap,
+}
+
+impl Painter {
+    pub fn new(parts: &image::RgbaImage) -> Self {
+        let layer = |x, y, w, h| {
+            Pixmap::from_vec(
+                image::imageops::crop_imm(parts, x, y, w, h)
+                    .to_image()
+                    .into_raw(),
+                IntSize::from_wh(w, h).unwrap(),
+            )
+            .unwrap()
         };
-        let [left, top, _, _] = super::crop(frame);
+        let body = layer(0, 0, CELL_WIDTH, 228);
+        let flap = layer(0, 228, CELL_WIDTH, 228);
+        let fur_map = layer(0, 456, 384, 428);
+        Self {
+            body,
+            flap,
+            fur_map,
+        }
+    }
+
+    pub fn draw(&self, pose: &Pose) -> Pixmap {
+        let Self {
+            body,
+            flap,
+            fur_map,
+        } = self;
+        let [x, y, pitch] = pose.root;
         let mut dst = Pixmap::new(CELL_WIDTH, 228).unwrap();
         for far in [true, false] {
             if !far {
@@ -187,9 +167,28 @@ pub fn assemble(
             }
             for front in [false, true] {
                 let chain = &pose.legs[usize::from(far) * 2 + usize::from(front)];
-                leg(&mut dst, &fur_map, chain, front, far);
+                leg(&mut dst, fur_map, chain, front, far);
             }
         }
+        dst
+    }
+}
+
+pub fn assemble(
+    parts: &image::RgbaImage,
+    poses: &[Pose; POSES],
+) -> (image::RgbaImage, image::RgbaImage) {
+    let painter = Painter::new(parts);
+    let mut ground = image::RgbaImage::new(CELL_WIDTH * 4, 2048);
+    let mut air = image::RgbaImage::new(CELL_WIDTH * 2, 228);
+    for (frame, pose) in poses.iter().enumerate() {
+        let dst = painter.draw(pose);
+        let atlas = if frame < GROUND_FRAMES {
+            &mut ground
+        } else {
+            &mut air
+        };
+        let [left, top, _, _] = super::crop(frame);
         for (i, pixel) in dst.pixels().iter().enumerate() {
             let p = pixel.demultiply();
             atlas.put_pixel(

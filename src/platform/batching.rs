@@ -10,7 +10,7 @@ pub(super) struct MeshStream {
 }
 impl MeshStream {
     pub fn push(&mut self, command: &Command) {
-        if command.geometry.shared || command.water.is_some() || command.light {
+        if command.geometry.shared || command.water.is_some() || command.shader != Shader::Art {
             self.ranges.push(None);
             return;
         }
@@ -47,7 +47,7 @@ pub(super) fn batch_end(
     while cursor < end {
         let next = &commands[cursor];
         if next.water.is_some()
-            || first.light != next.light
+            || first.shader != next.shader
             || first.texture != next.texture
             || streamed != streams.ranges[cursor].is_some()
             || if streamed {

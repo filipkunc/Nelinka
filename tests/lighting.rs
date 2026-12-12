@@ -179,3 +179,107 @@ fn projected_terrain_matches_segment_intersections() {
         }
     }
 }
+
+fn check_outline(caster: &Occluder) {
+    let p = &caster.points;
+    assert!((3..=16).contains(&p.len()));
+    let mut winding = 0.;
+    for i in 0..p.len() {
+        let a = p[i];
+        let b = p[(i + 1) % p.len()];
+        let c = p[(i + 2) % p.len()];
+        let turn = (b - a).perp_dot(c - b);
+        assert!(turn.is_finite() && turn.abs() > 0.00001);
+        if i == 0 {
+            winding = turn.signum();
+        }
+        assert!(turn * winding > 0.);
+    }
+}
+
+#[test]
+fn shadow_tracks_the_painted_stride_and_airborne_frames() {
+    use nelinka::animation::*;
+    for index in 0..POSES {
+        let running = index >= WALK_FRAMES;
+        let (frame, stride, count) = if running {
+            (index - WALK_FRAMES, RUN_STRIDE, RUN_FRAMES)
+        } else {
+            (index, WALK_STRIDE, WALK_FRAMES)
+        };
+        let pose = RenderPose {
+            feet: vec2(210., 305.),
+            grounded: index < GROUND_FRAMES,
+            facing: 1.,
+            landing_age: 1.,
+            distance: (frame as f32 + 0.5) * stride / count as f32,
+            velocity: vec2(
+                if running { 285. } else { 60. },
+                if index == GROUND_FRAMES { -100. } else { 0. },
+            ),
+            ..Default::default()
+        };
+        assert_eq!(pose_index(pose), index);
+        let caster = lighting::puppy(pose);
+        check_outline(&caster);
+        let mirrored = lighting::puppy(RenderPose {
+            facing: -1.,
+            ..pose
+        });
+        check_outline(&mirrored);
+        for (&a, &b) in caster.points.iter().zip(&mirrored.points) {
+            assert!((a.x + b.x - 2. * pose.feet.x).abs() < 0.001 && (a.y - b.y).abs() < 0.001);
+        }
+        // In the extended bound all four paws leave the ground.
+        if index == WALK_FRAMES + 10 {
+            assert!(caster.hi.y < pose.feet.y - 4.);
+        }
+        if index == 0 {
+            assert!((caster.hi.y - pose.feet.y).abs() < 1.);
+        }
+    }
+}
+
+#[test]
+fn animal_outlines_follow_registered_feet_and_flips() {
+    use nelinka::creature_animation::{CreatureAtlas, CreaturePose};
+    let atlas: CreatureAtlas =
+        serde_json::from_str(include_str!("../assets/meadow-creature-walks.json")).unwrap();
+    for (kind, sheet) in [
+        (ObjectKind::Hedgehog, &atlas.hedgehog),
+        (ObjectKind::Duckling, &atlas.duckling),
+    ] {
+        for frame in 0..8 {
+            for flip in [false, true] {
+                let pose = CreaturePose {
+                    frame,
+                    flip,
+                    offset: Vec2::ZERO,
+                    stretch: Vec2::ONE,
+                };
+                let a = lighting::creature(kind, pose, sheet, Vec2::ZERO, 0.3);
+                let b = lighting::creature(
+                    kind,
+                    CreaturePose {
+                        offset: vec2(10., 0.),
+                        ..pose
+                    },
+                    sheet,
+                    Vec2::ZERO,
+                    0.3,
+                );
+                check_outline(&a);
+                assert!((b.lo - a.lo - Vec2::from_angle(0.3) * 10.).length() < 0.001);
+            }
+        }
+    }
+    for frame in 0..4 {
+        check_outline(&lighting::painted(
+            frame,
+            Vec2::ZERO,
+            vec2(55., 40.),
+            true,
+            0.2,
+        ));
+    }
+}

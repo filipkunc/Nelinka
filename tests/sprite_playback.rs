@@ -39,7 +39,7 @@ fn view(time: f32) -> View {
 }
 fn sizes() -> [Vec2; Texture::COUNT] {
     let mut sizes = [vec2(1536., 1024.); Texture::COUNT];
-    sizes[Texture::Walk as usize] = vec2(nelinka::animation::CELL_WIDTH as f32 * 4., 2048.);
+    sizes[Texture::PuppyParts as usize] = vec2(nelinka::animation::CELL_WIDTH as f32, 884.);
     sizes
 }
 
@@ -55,8 +55,8 @@ fn puppy_keeps_feet_registration_when_flipped_sloped_and_squashed() {
                 landing_age: 0.11,
                 ..Default::default()
             };
-            let (texture, instance) = puppy_instance(pose);
-            assert_eq!(texture, Texture::Walk);
+            let (index, instance) = puppy_instance(pose);
+            assert_eq!(index, 0);
             assert!(instance.position(vec2(0.5, 1.)).distance(pose.feet) < 0.001);
             assert!((instance.axis_x.length() - 114. * 1.2).abs() < 0.001);
             assert!((instance.axis_y.length() - 57. * 0.8).abs() < 0.001);
@@ -64,21 +64,22 @@ fn puppy_keeps_feet_registration_when_flipped_sloped_and_squashed() {
             assert_eq!(instance.region, [0., 0., 456., 228.]);
         }
     }
-    let (texture, up) = puppy_instance(RenderPose {
+    let (rise, up) = puppy_instance(RenderPose {
         velocity: vec2(0., -100.),
         facing: 1.,
         landing_age: 1.,
         ..Default::default()
     });
-    let (_, down) = puppy_instance(RenderPose {
+    let (fall, down) = puppy_instance(RenderPose {
         velocity: vec2(0., 100.),
         facing: -1.,
         landing_age: 1.,
         ..Default::default()
     });
-    assert_eq!(texture, Texture::Actions);
+    assert_eq!(rise, nelinka::animation::GROUND_FRAMES);
+    assert_eq!(fall, rise + 1);
     assert_eq!(up.region, [0., 0., 456., 228.]);
-    assert_eq!(down.region, [456., 0., 456., 228.]);
+    assert_eq!(down.region, up.region);
     assert_eq!(up.bend, 0.);
 }
 

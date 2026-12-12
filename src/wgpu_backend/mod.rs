@@ -44,14 +44,12 @@ pub struct Artwork {
 }
 impl Artwork {
     pub fn load() -> Result<Self, image::ImageError> {
-        let (walk, actions) = nelinka::animation::paint::textures();
         let decode = |bytes: &[u8]| image::load_from_memory(bytes).map(|i| i.to_rgba8());
         Ok(Self {
             images: [
                 decode(include_bytes!("../../assets/meadow-terrain.png"))?,
                 decode(include_bytes!("../../assets/meadow-plants.png"))?,
-                walk,
-                actions,
+                decode(nelinka::animation::rig::PARTS)?,
                 decode(include_bytes!("../../assets/meadow-treat.png"))?,
                 decode(include_bytes!("../../assets/meadow-home.png"))?,
                 decode(include_bytes!("../../assets/meadow-background.png"))?,
@@ -77,6 +75,8 @@ pub struct Renderer {
     bundles: Vec<(Order, wgpu::RenderBundle)>,
     pipeline: wgpu::RenderPipeline,
     camera_bind: wgpu::BindGroup,
+    pose_bind: wgpu::BindGroup,
+    pose_pipeline: wgpu::RenderPipeline,
     textures: Vec<wgpu::BindGroup>,
     vertex: wgpu::Buffer,
     index: wgpu::Buffer,
@@ -105,7 +105,12 @@ impl Renderer {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Nelinka instanced terrain and foliage"),
             source: wgpu::ShaderSource::Wgsl(
-                include_str!("../../assets/shaders/scene.wgsl").into(),
+                format!(
+                    "{}\n{}",
+                    include_str!("../../assets/shaders/scene.wgsl"),
+                    nelinka::animation::rig::SHADER
+                )
+                .into(),
             ),
         });
         let camera_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -142,12 +147,18 @@ impl Renderer {
                 },
             ],
         });
+        let (pose_layout, pose_bind) = crate::pose_gpu::palette(&device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Scene pipeline layout"),
-            bind_group_layouts: &[Some(&camera_layout), Some(&texture_layout)],
+            bind_group_layouts: &[
+                Some(&camera_layout),
+                Some(&texture_layout),
+                Some(&pose_layout),
+            ],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let make_pipeline = |entry| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Instanced artwork pipeline"), layout: Some(&layout),
             vertex: wgpu::VertexState {
                 module: &shader, entry_point: Some("vs_main"), compilation_options: Default::default(),
@@ -158,11 +169,14 @@ impl Renderer {
                         attributes: &wgpu::vertex_attr_array![2 => Float32x2, 3 => Float32x2, 4 => Float32x2, 5 => Float32x2, 6 => Float32x2, 7 => Float32x2, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4] },
                 ],
             },
-            fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs_main"), compilation_options: Default::default(),
+            fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some(entry), compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState { format, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL })] }),
             primitive: wgpu::PrimitiveState::default(), depth_stencil: None,
             multisample: wgpu::MultisampleState::default(), multiview_mask: None, cache: None,
-        });
+        })
+        };
+        let pipeline = make_pipeline("fs_main");
+        let pose_pipeline = make_pipeline("fs_pose");
         let camera = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Camera and time (32 bytes per frame)"),
             size: 32,
@@ -180,8 +194,7 @@ impl Renderer {
         let labels = [
             "Terrain atlas",
             "Plant atlas",
-            "Original puppy walk",
-            "Original puppy actions",
+            "Puppy parts",
             "Treat",
             "Home",
             "Meadow background",
@@ -191,7 +204,17 @@ impl Renderer {
             .images
             .iter()
             .zip(labels)
-            .map(|(image, label)| upload_texture(&device, &queue, &texture_layout, label, image))
+            .enumerate()
+            .map(|(slot, (image, label))| {
+                upload_texture(
+                    &device,
+                    &queue,
+                    &texture_layout,
+                    label,
+                    image,
+                    slot == Texture::PuppyParts as usize,
+                )
+            })
             .collect();
         let (vertices, indices, ranges) = unit_meshes();
         let vertex = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -226,6 +249,7 @@ impl Renderer {
                     multiview: None,
                 });
             encoder.set_pipeline(&pipeline);
+            encoder.set_bind_group(2, &pose_bind, &[]);
             encoder.set_bind_group(0, &camera_bind, &[]);
             encoder.set_vertex_buffer(0, vertex.slice(..));
             encoder.set_vertex_buffer(1, instance.slice(..));
@@ -255,6 +279,8 @@ impl Renderer {
             bundles,
             pipeline,
             camera_bind,
+            pose_bind,
+            pose_pipeline,
             textures,
             vertex,
             index,
@@ -360,7 +386,12 @@ impl Renderer {
                     static_index += 1;
                 }
                 // Executing a bundle resets pass state. Restore all bindings for sprites.
-                pass.set_pipeline(&self.pipeline);
+                pass.set_pipeline(if batch.quad == Quad::Puppy {
+                    &self.pose_pipeline
+                } else {
+                    &self.pipeline
+                });
+                pass.set_bind_group(2, &self.pose_bind, &[]);
                 pass.set_bind_group(0, &self.camera_bind, &[]);
                 pass.set_bind_group(1, &self.textures[batch.texture as usize], &[]);
                 pass.set_vertex_buffer(0, self.vertex.slice(..));
@@ -391,6 +422,7 @@ fn upload_texture(
     layout: &wgpu::BindGroupLayout,
     label: &str,
     image: &image::RgbaImage,
+    raw_parts: bool,
 ) -> wgpu::BindGroup {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some(label),
@@ -402,7 +434,11 @@ fn upload_texture(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        format: if raw_parts {
+            wgpu::TextureFormat::Rgba8Unorm
+        } else {
+            wgpu::TextureFormat::Rgba8UnormSrgb
+        },
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
@@ -468,17 +504,10 @@ fn unit_meshes() -> (Vec<[f32; 3]>, Vec<u16>, [Range<u32>; 4]) {
         [0., 1., 0.],
     ];
     let mut indices = vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
-    for y in 0..=3 {
-        for x in 0..=8 {
-            vertices.push([x as f32 / 8., y as f32 / 3., 1.]);
-        }
-    }
-    for y in 0..3 {
-        for x in 0..8 {
-            let i = 8 + y * 9 + x;
-            indices.extend([i, i + 1, i + 10, i, i + 10, i + 9]);
-        }
-    }
+    let base = vertices.len() as u16;
+    let (grid, triangles) = nelinka::drawing::sprites::deform_grid();
+    vertices.extend(grid.into_iter().map(|uv| [uv.x, uv.y, 1.]));
+    indices.extend(triangles.into_iter().map(|i| base + i));
     let puppy_end = indices.len() as u32;
     let base = vertices.len() as u16;
     vertices.push([0.5, 0.5, 1.]);

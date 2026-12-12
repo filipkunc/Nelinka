@@ -2,6 +2,7 @@
 //!
 //! Lists retain allocation on clear and only merge adjacent compatible draws:
 //! translucent artwork must keep its authored painter's order.
+pub mod contacts;
 pub mod playback;
 pub mod sprites;
 pub mod terrain;
@@ -14,8 +15,7 @@ use std::ops::Range;
 pub enum Texture {
     Terrain,
     Plants,
-    Walk,
-    Actions,
+    PuppyParts,
     Treat,
     Home,
     Background,
@@ -23,7 +23,7 @@ pub enum Texture {
 }
 
 impl Texture {
-    pub const COUNT: usize = 8;
+    pub const COUNT: usize = 7;
 }
 
 /// Scene order shared by retained and changing draws. The i64 sentinels stay

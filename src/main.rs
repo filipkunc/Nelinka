@@ -4,6 +4,7 @@ mod object_render;
 mod performance;
 mod platform;
 mod player;
+mod pose_gpu;
 mod render;
 mod scenery;
 mod sound;

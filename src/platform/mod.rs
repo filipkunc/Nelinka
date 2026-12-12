@@ -218,7 +218,13 @@ impl Default for Instance {
         }
     }
 }
-thread_local! {static QUAD:Arc<Geometry>=Geometry::new(vec![Vertex::new(0.,0.,0.,0.,0.,WHITE),Vertex::new(1.,0.,0.,1.,0.,WHITE),Vertex::new(1.,1.,0.,1.,1.,WHITE),Vertex::new(0.,1.,0.,0.,1.,WHITE)],vec![0,1,2,0,2,3]);static GRID:Arc<Geometry>={let vertices=(0..=4).flat_map(|y|(0..=8).map(move|x|Vertex::new(x as f32/8.,y as f32/4.,0.,x as f32/8.,y as f32/4.,WHITE))).collect();let indices=(0..4).flat_map(|y|(0..8).flat_map(move|x|{let i=y*9+x;[i,i+1,i+10,i,i+10,i+9]})).collect();Geometry::new(vertices,indices)};}
+thread_local! {static QUAD:Arc<Geometry>=Geometry::new(vec![Vertex::new(0.,0.,0.,0.,0.,WHITE),Vertex::new(1.,0.,0.,1.,0.,WHITE),Vertex::new(1.,1.,0.,1.,1.,WHITE),Vertex::new(0.,1.,0.,0.,1.,WHITE)],vec![0,1,2,0,2,3]);
+    static GRID:Arc<Geometry> = {
+        let (points,indices) = nelinka::drawing::sprites::deform_grid();
+        let vertices = points.into_iter().map(|p| Vertex::new(p.x,p.y,0.,p.x,p.y,WHITE)).collect();
+        Geometry::new(vertices,indices)
+    };
+}
 thread_local! {
     static TRIANGLE: Arc<Geometry> = Geometry::new(
         vec![Vertex::new(0., 0., 0., 0., 0., WHITE),
@@ -254,6 +260,16 @@ thread_local! {
 }
 
 pub fn draw_instance(texture: &Texture2D, instance: Instance, deform: bool) {
+    record_instance(texture, instance, deform, Shader::Art);
+}
+
+pub fn draw_puppy(texture: &Texture2D, mut instance: Instance, pose: usize) {
+    // The puppy fragment entry uses this per-instance channel for the pose index.
+    instance.tint[0] = pose as f32;
+    record_instance(texture, instance, true, Shader::Puppy);
+}
+
+fn record_instance(texture: &Texture2D, instance: Instance, deform: bool, shader: Shader) {
     let geometry = if deform {
         GRID.with(Clone::clone)
     } else {
@@ -265,7 +281,7 @@ pub fn draw_instance(texture: &Texture2D, instance: Instance, deform: bool) {
             texture: texture.id,
             instance,
             water: None,
-            light: false,
+            shader,
         })
     });
 }
@@ -292,13 +308,20 @@ pub fn replay(commands: &[Command], zoom: f32, offset: Vec2) {
     });
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Shader {
+    Art,
+    Light,
+    Puppy,
+}
+
 #[derive(Clone)]
 pub struct Command {
     pub geometry: Arc<Geometry>,
     pub texture: usize,
     pub instance: Instance,
     pub water: Option<[f32; 32]>,
-    pub light: bool,
+    pub shader: Shader,
 }
 pub struct State {
     pub ctx: egui::Context,
@@ -442,7 +465,7 @@ fn mesh_command(mesh: &Mesh) -> Command {
         texture: mesh.texture.as_ref().map_or(0, |t| t.id),
         instance,
         water: None,
-        light: false,
+        shader: Shader::Art,
     }
 }
 
@@ -539,7 +562,7 @@ fn stroke(geometry: Arc<Geometry>, a: Vec2, b: Vec2, width: f32, color: Color) {
                 ..Default::default()
             },
             water: None,
-            light: false,
+            shader: Shader::Art,
         })
     });
 }
@@ -566,7 +589,7 @@ pub fn draw_ellipse(x: f32, y: f32, rx: f32, ry: f32, rotation: f32, c: Color) {
             texture: 0,
             instance,
             water: None,
-            light: false,
+            shader: Shader::Art,
         })
     });
 }
@@ -872,7 +895,7 @@ pub fn resolve_light(mask: &Texture2D, target: &Texture2D, shadows: &[Command]) 
             ..Default::default()
         },
         water: None,
-        light: true,
+        shader: Shader::Light,
     };
     with(|s| {
         s.gpu

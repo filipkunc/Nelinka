@@ -12,8 +12,13 @@ pub const WALK_FRAMES: usize = 8;
 pub const RUN_FRAMES: usize = 24;
 /// Shoulder pivot shared by the painted body, ear, bones and seasonal coat.
 pub const RUN_PIVOT: glam::Vec2 = glam::vec2(249., 130.);
-#[cfg(any(feature = "desktop", feature = "wgpu-preview"))]
+#[cfg(any(
+    feature = "desktop",
+    feature = "wgpu-preview",
+    feature = "pose-preview"
+))]
 pub mod paint;
+pub mod rig;
 
 #[derive(serde::Deserialize)]
 pub struct Pose {
@@ -27,6 +32,12 @@ pub struct Pose {
 pub struct Chain {
     pub joints: [[f32; 2]; 4],
     pub toe: f32,
+}
+
+impl Chain {
+    pub fn toe_tip(&self) -> glam::Vec2 {
+        glam::Vec2::from_array(self.joints[3]) + glam::Vec2::from_angle(self.toe.to_radians()) * 13.
+    }
 }
 
 pub const GROUND_FRAMES: usize = WALK_FRAMES + RUN_FRAMES;

@@ -6,6 +6,8 @@ const WIDTH: usize = CELL_WIDTH as usize;
 mod bound;
 #[path = "walk_cycle/creatures.rs"]
 mod creatures;
+#[path = "walk_cycle/shadows.rs"]
+mod shadows;
 fn ink(dst: &mut Pixmap, path: &Path, width: f32) {
     let mut paint = Paint::default();
     paint.set_color_rgba8(25, 11, 6, 255);
@@ -55,6 +57,10 @@ fn sample_blender(folder: &str, name: &str, script: &str) -> Vec<serde_json::Val
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--shadows-only") {
+        let (ground, air) = paint::textures();
+        return shadows::bake(&ground, &air);
+    }
     creatures::cutouts();
     for animal in ["Hedgehog", "Duckling"] {
         let clip = sample_blender("creatures", animal, "creatures");
@@ -82,6 +88,7 @@ fn main() {
     std::fs::write("src/animation/poses.json", json).unwrap();
     parts.save("assets/nelinka-parts.png").unwrap();
     ground.save("assets/nelinka-walk-v4.png").unwrap();
+    shadows::bake(&ground, &air);
     image::open("assets/nelinka-actions.png")
         .unwrap()
         .crop_imm(661, 168, 553, 372)

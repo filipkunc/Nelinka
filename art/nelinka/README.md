@@ -54,21 +54,30 @@ Blender files with their generated JSON under `src/animation/` and the
 `assets/*-parts.png` files. The painter also writes the offline ground
 review sheet `assets/nelinka-walk-v4.png`, airborne preview
 `target/air-review.png` and campaign thumbnail `assets/nelinka-menu.png`.
-The game uses the JSON for the bones, coat and artwork. It assembles
-Neli’s textures once at load and draws the other animals as rigid layers.
+The game uses the JSON for the bones, coat and artwork. It uploads one
+parts texture and a 7,952-byte uniform buffer. For the selected pose,
+`assets/shaders/puppy.wgsl` rotates the painted body and ear and draws
+tapered segments around the joints. The Blender preview triangles stay in
+the authoring tool. The separate 8 × 4 grid bends on landing. Ducklings
+and hedgehogs use rigid layers.
+
+`bash scripts/build-lamp.sh` exports the same shader (including a WebGL 2
+translation), palette and parts for the article. Its optional CPU fallback
+uses the reference painter to draw one pose at a time.
 Use **F8** to inspect the skeletons in the editor and game.
 
-The game advances through the baked sheet by distance. Its top speed of
+The game advances through the poses by distance. Its top speed of
 285 units/s and stride of 132 units give a 0.463 s cycle. Normal builds
 and players need neither Blender nor Python.
 
 For a frame-by-frame overlay, pass a destination after `--` to export
 the evaluated body, ear, four leg chains including toes, and four IK
-controls in sprite coordinates.
+controls in sprite coordinates. The optional second path exports the Blender
+triangles in bone-local coordinates and checks rigidity across the clip.
 
 ```sh
 blender -b art/nelinka/Bound.blend --python-exit-code 1 \
-  -P tools/animation/export.py -- /tmp/bound-joints.json
+  -P tools/animation/export.py -- /tmp/bound-joints.json /tmp/bound-mesh.json
 ```
 
 Check frames 19–22 for front support before the first hind paw reaches

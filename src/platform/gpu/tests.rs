@@ -96,7 +96,7 @@ fn native_staging_preserves_queued_inputs_and_released_targets() {
             ..Default::default()
         },
         water: None,
-        light: false,
+        shader: Shader::Art,
     };
     for frame in 0..3 {
         gpu.begin_frame();

@@ -24,6 +24,8 @@ pub struct Gpu {
     pub textures: Vec<GpuTexture>,
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
+    puppy_pipeline: wgpu::RenderPipeline,
+    pose_bind: wgpu::BindGroup,
     water_pipeline: wgpu::RenderPipeline,
     light_pipeline: wgpu::RenderPipeline,
     water_layout: wgpu::BindGroupLayout,
@@ -114,6 +116,21 @@ impl Gpu {
             &[Some(&frame_layout), Some(&layout)],
             include_str!("../../assets/shaders/draw.wgsl"),
             "Ordered drawing",
+            "fs",
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+        );
+        let (pose_layout, pose_bind) = crate::pose_gpu::palette(device);
+        let puppy_pipeline = make_pipeline(
+            device,
+            &[Some(&frame_layout), Some(&layout), Some(&pose_layout)],
+            &format!(
+                "{}\n{}\n{}",
+                include_str!("../../assets/shaders/draw.wgsl"),
+                nelinka::animation::rig::SHADER,
+                "@fragment fn fs_pose(i: Out) -> @location(0) vec4f { return puppy(i.uv,u32(round(i.color.r))); }"
+            ),
+            "Neli from Blender joints",
+            "fs_pose",
             Some(wgpu::BlendState::ALPHA_BLENDING),
         );
         let light_pipeline = make_pipeline(
@@ -121,6 +138,7 @@ impl Gpu {
             &[Some(&frame_layout), Some(&layout)],
             include_str!("../../assets/shaders/light.wgsl"),
             "Soft projected shadows",
+            "fs",
             Some(wgpu::BlendState::ALPHA_BLENDING),
         );
         let water_pipeline = make_pipeline(
@@ -128,6 +146,7 @@ impl Gpu {
             &[Some(&frame_layout), Some(&layout), Some(&water_layout)],
             include_str!("../../assets/shaders/water.wgsl"),
             "Water reflection and refraction",
+            "fs",
             Some(wgpu::BlendState::ALPHA_BLENDING),
         );
         let frame = uniform_buffer(device, 4096);
@@ -153,6 +172,8 @@ impl Gpu {
             textures: vec![],
             layout,
             pipeline,
+            puppy_pipeline,
+            pose_bind,
             water_pipeline,
             light_pipeline,
             water_layout,
@@ -613,17 +634,20 @@ impl Gpu {
                 let mut geometry = None;
                 while cursor < end && commands[cursor].water.is_none() {
                     let start = cursor;
-                    let light = commands[cursor].light;
+                    let shader = commands[cursor].shader;
                     let tex = commands[cursor].texture;
                     let key = commands[cursor].geometry.key;
                     cursor = batch_end(commands, &self.mesh_stream, start, end);
-                    if pipeline != Some(light) {
-                        pass.set_pipeline(if light {
-                            &self.light_pipeline
-                        } else {
-                            &self.pipeline
+                    if pipeline != Some(shader) {
+                        pass.set_pipeline(match shader {
+                            Shader::Art => &self.pipeline,
+                            Shader::Light => &self.light_pipeline,
+                            Shader::Puppy => &self.puppy_pipeline,
                         });
-                        pipeline = Some(light);
+                        if shader == Shader::Puppy {
+                            pass.set_bind_group(2, &self.pose_bind, &[]);
+                        }
+                        pipeline = Some(shader);
                     }
                     if texture != Some(tex) {
                         pass.set_bind_group(1, &self.textures[tex].bind, &[]);
@@ -754,6 +778,7 @@ fn make_pipeline(
     layouts: &[Option<&wgpu::BindGroupLayout>],
     source: &str,
     label: &str,
+    fragment: &str,
     blend: Option<wgpu::BlendState>,
 ) -> wgpu::RenderPipeline {
     let shader = d.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -765,7 +790,7 @@ fn make_pipeline(
         bind_group_layouts: layouts,
         immediate_size: 0,
     });
-    d.create_render_pipeline(&wgpu::RenderPipelineDescriptor{label:Some(label),layout:Some(&layout),vertex:wgpu::VertexState{module:&shader,entry_point:Some("vs"),compilation_options:Default::default(),buffers:&[wgpu::VertexBufferLayout{array_stride:32,step_mode:wgpu::VertexStepMode::Vertex,attributes:&wgpu::vertex_attr_array![0=>Float32x2,1=>Float32x2,2=>Float32x4]},wgpu::VertexBufferLayout{array_stride:80,step_mode:wgpu::VertexStepMode::Instance,attributes:&wgpu::vertex_attr_array![3=>Float32x2,4=>Float32x2,5=>Float32x2,6=>Float32x2,7=>Float32x2,8=>Float32x2,9=>Float32x4,10=>Float32x4]}]},fragment:Some(wgpu::FragmentState{module:&shader,entry_point:Some("fs"),compilation_options:Default::default(),targets:&[Some(wgpu::ColorTargetState{format:wgpu::TextureFormat::Rgba8Unorm,blend,write_mask:wgpu::ColorWrites::ALL})]}),primitive:Default::default(),depth_stencil:None,multisample:Default::default(),multiview_mask:None,cache:None})
+    d.create_render_pipeline(&wgpu::RenderPipelineDescriptor{label:Some(label),layout:Some(&layout),vertex:wgpu::VertexState{module:&shader,entry_point:Some("vs"),compilation_options:Default::default(),buffers:&[wgpu::VertexBufferLayout{array_stride:32,step_mode:wgpu::VertexStepMode::Vertex,attributes:&wgpu::vertex_attr_array![0=>Float32x2,1=>Float32x2,2=>Float32x4]},wgpu::VertexBufferLayout{array_stride:80,step_mode:wgpu::VertexStepMode::Instance,attributes:&wgpu::vertex_attr_array![3=>Float32x2,4=>Float32x2,5=>Float32x2,6=>Float32x2,7=>Float32x2,8=>Float32x2,9=>Float32x4,10=>Float32x4]}]},fragment:Some(wgpu::FragmentState{module:&shader,entry_point:Some(fragment),compilation_options:Default::default(),targets:&[Some(wgpu::ColorTargetState{format:wgpu::TextureFormat::Rgba8Unorm,blend,write_mask:wgpu::ColorWrites::ALL})]}),primitive:Default::default(),depth_stencil:None,multisample:Default::default(),multiview_mask:None,cache:None})
 }
 
 /// Browser writeBuffer copies immediately into the browser-managed upload queue.

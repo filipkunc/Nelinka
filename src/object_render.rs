@@ -120,7 +120,22 @@ impl ObjectArt {
             atlas,
         }
     }
-    fn creature(&self, animal: &Animal, pose: CreaturePose, feet: Vec2, view: View, angle: f32) {
+    fn creature(
+        &self,
+        animal: &Animal,
+        pose: CreaturePose,
+        feet: Vec2,
+        view: View,
+        angle: f32,
+        grounded: bool,
+    ) {
+        if grounded {
+            for shadow in
+                nelinka::drawing::contacts::creature(pose, &animal.sheet, &animal.clip, feet, angle)
+            {
+                crate::render::contact_shadow(view, shadow);
+            }
+        }
         let screen = |p| view.screen(feet + pose.map(p, &animal.sheet, angle));
         let texture = &animal.texture;
         let size = vec2(texture.width(), texture.height());
@@ -282,6 +297,7 @@ impl ObjectArt {
             before = p;
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         o: &Object,
@@ -290,8 +306,10 @@ impl ObjectArt {
         time: f32,
         (scenery, season): (&crate::scenery::Scenery, Season),
         ground_angle: f32,
+        mut shadows: Option<&mut Vec<nelinka::lighting::Occluder>>,
     ) {
         use ObjectKind::*;
+        use nelinka::lighting;
         let pos = state.map_or(o.position, |s| s.position);
         let p = view.screen(pos);
         let z = view.zoom;
@@ -299,6 +317,14 @@ impl ObjectArt {
         let sleeping = state.is_some_and(|s| s.asleep > 0.);
         let flip = state.is_some_and(|s| s.direction < 0.);
         let wind = (time * 1.7 + pos.x * 0.017).sin();
+        // Register animal shadows beside their draw calls to share the exact
+        // evaluated pose. Other objects use their level geometry.
+        if !o.kind.enemy()
+            && o.kind != Duckling
+            && let Some(out) = shadows.as_deref_mut()
+        {
+            out.extend(lighting::object(o, pos, activated, state.is_some()));
+        }
         match o.kind {
             LeafShelter => draw_prop(scenery.leaf_shelter(), o, pos, view, season),
             Stone if season == Season::Autumn => {
@@ -383,7 +409,23 @@ impl ObjectArt {
                     state.map_or(1., |s| s.direction),
                     time,
                 );
-                self.creature(&self.hedgehog, pose, pos, view, ground_angle);
+                self.creature(
+                    &self.hedgehog,
+                    pose,
+                    pos,
+                    view,
+                    ground_angle,
+                    state.is_none_or(|s| s.grounded),
+                );
+                if let Some(out) = shadows {
+                    out.push(lighting::creature(
+                        Hedgehog,
+                        pose,
+                        &self.hedgehog.sheet,
+                        pos,
+                        ground_angle,
+                    ));
+                }
             }
             Frog => {
                 let hopping = state.is_some_and(|s| s.phase == 2 && !sleeping);
@@ -393,8 +435,12 @@ impl ObjectArt {
                 } else {
                     vec2(53., if crouch { 33. } else { 45. })
                 };
+                let frame = usize::from(hopping);
+                if let Some(out) = shadows {
+                    out.push(lighting::painted(frame, pos, size, flip, ground_angle));
+                }
                 Self::sprite_on_slope(
-                    self.atlas_region(usize::from(hopping)),
+                    self.atlas_region(frame),
                     Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
                     view,
                     flip,
@@ -420,8 +466,12 @@ impl ObjectArt {
                 } else {
                     vec2(59., 61.)
                 };
+                let frame = if sleeping { 3 } else { 2 };
+                if let Some(out) = shadows {
+                    out.push(lighting::painted(frame, pos, size, flip, 0.));
+                }
                 self.sprite(
-                    if sleeping { 3 } else { 2 },
+                    frame,
                     Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
                     view,
                     flip,
@@ -443,13 +493,25 @@ impl ObjectArt {
                 }
             }
             Duckling if !activated => {
+                let pose = duckling_pose(time, o.id);
+                let feet = pos + vec2(0., 19.);
                 self.creature(
                     &self.duckling,
-                    duckling_pose(time, o.id),
-                    pos + vec2(0., 19.),
+                    pose,
+                    feet,
                     view,
                     ground_angle,
+                    state.is_none_or(|s| s.grounded),
                 );
+                if let Some(out) = shadows {
+                    out.push(lighting::creature(
+                        Duckling,
+                        pose,
+                        &self.duckling.sheet,
+                        feet,
+                        ground_angle,
+                    ));
+                }
             }
             Mushroom => {
                 let age = state.map_or(10., |s| time - s.spring_at);

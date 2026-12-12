@@ -130,20 +130,13 @@ impl Sprites {
             },
             |(_, p)| p,
         );
-        list.quad(
-            Texture::White,
-            Quad::Shadow,
-            Instance {
-                origin: pose.feet + vec2(-38., -3.),
-                axis_x: vec2(76., 0.),
-                axis_y: vec2(0., 10.),
-                tint: [0.1, 0.15, 0.1, 0.15],
-                ..Default::default()
-            },
-        );
-        let (texture, mut puppy) = puppy_instance(pose);
-        puppy.region = self.region(texture, puppy.region);
-        list.quad(texture, Quad::Puppy, puppy);
+        for shadow in super::contacts::puppy(pose) {
+            list.quad(Texture::White, Quad::Shadow, shadow);
+        }
+        let (index, mut puppy) = puppy_instance(pose);
+        // The preview shader reads the pose index instead of an atlas UV crop.
+        puppy.region = [index as f32, 0., 0., 0.];
+        list.quad(Texture::PuppyParts, Quad::Puppy, puppy);
     }
 
     fn region(&self, texture: Texture, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
@@ -152,14 +145,32 @@ impl Sprites {
     }
 }
 
-/// Region is in source pixels; `Sprites` normalizes it against decoded artwork.
-pub fn puppy_instance(pose: RenderPose) -> (Texture, Instance) {
-    let texture = if pose.grounded {
-        Texture::Walk
-    } else {
-        Texture::Actions
-    };
-    let crop = animation::crop(animation::pose_index(pose));
+/// Unit grid shared by deformable sprites in the game and the article diagram.
+pub fn deform_grid() -> (Vec<Vec2>, Vec<u16>) {
+    let vertices = (0..=4)
+        .flat_map(|y| (0..=8).map(move |x| vec2(x as f32 / 8., y as f32 / 4.)))
+        .collect();
+    let indices = (0..4)
+        .flat_map(|y| {
+            (0..8).flat_map(move |x| {
+                let i = y * 9 + x;
+                [i, i + 1, i + 10, i, i + 10, i + 9]
+            })
+        })
+        .collect();
+    (vertices, indices)
+}
+
+/// CPU counterpart of the vertex displacement in assets/shaders/draw.wgsl.
+pub fn bent_point(sprite: &Instance, uv: Vec2) -> Vec2 {
+    let offset = sprite.bend * (uv.x * std::f32::consts::PI).sin() * (1. - uv.y);
+    sprite.position(uv) + sprite.axis_y.normalize() * offset
+}
+
+/// Palette index and local pixel rectangle shared by drawing, overlays and shadows.
+pub fn puppy_instance(pose: RenderPose) -> (usize, Instance) {
+    let index = animation::pose_index(pose);
+    let crop = [0., 0., animation::CELL_WIDTH as f32, 228.];
     let size = vec2(crop[2], crop[3]) * animation::WALK_SCALE;
     let squash = if pose.landing_age < 0.22 {
         (pose.landing_age / 0.22 * std::f32::consts::PI).sin() * 0.20
@@ -172,7 +183,7 @@ pub fn puppy_instance(pose: RenderPose) -> (Texture, Instance) {
         * pose.facing;
     let y = vec2(-pose.ground_angle.sin(), pose.ground_angle.cos()) * size.y * (1. - squash);
     (
-        texture,
+        index,
         Instance {
             origin: pose.feet - x * 0.5 - y,
             axis_x: x,

@@ -1,5 +1,7 @@
 //! Native wgpu preview and isolated playtests; not yet the campaign/editor replacement.
 #[cfg(not(target_arch = "wasm32"))]
+mod pose_gpu;
+#[cfg(not(target_arch = "wasm32"))]
 #[path = "wgpu_backend/viewer.rs"]
 mod viewer;
 #[cfg(not(target_arch = "wasm32"))]

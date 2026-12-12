@@ -1,4 +1,4 @@
-//! Cosmetic shadow geometry: project coarse convex outlines away from a lamp.
+//! Cosmetic shadow geometry: project convex outlines away from a lamp.
 //! Rendering rasterizes their union and softens it; no ray maps or physics state.
 use crate::{
     geometry::clip_rect,
@@ -13,7 +13,7 @@ pub fn lamp_center(position: Vec2) -> Vec2 {
 }
 
 /// Convex caster in either winding order. Terrain uses its authored polygon;
-/// sprites use a deliberately coarse visual proxy.
+/// animated sprites use the convex outline of their painted frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Occluder {
     pub points: Vec<Vec2>,
@@ -89,41 +89,51 @@ pub fn project(center: Vec2, casters: &[Occluder]) -> Vec<[Vec2; 3]> {
     triangles
 }
 
-/// A stable convex silhouette registered to the painted puppy, independent of
-/// her physics box. Small leg/ear animation stays in the artwork.
-pub fn puppy(pose: RenderPose) -> Occluder {
-    let tangent = vec2(pose.ground_angle.cos(), pose.ground_angle.sin());
-    let normal = tangent.perp();
-    let squash = if pose.landing_age < 0.22 {
-        (pose.landing_age / 0.22 * std::f32::consts::PI).sin() * 0.20
-    } else {
-        0.
-    };
-    let height = if pose.grounded {
-        57.
-    } else if pose.velocity.y < -30. {
-        59.5
-    } else {
-        43.5
-    };
-    let points = [
-        (-0.53, -0.55),
-        (-0.20, -0.72),
-        (0.34, -0.98),
-        (0.51, -0.62),
-        (0.28, 0.),
-        (-0.32, 0.),
-    ];
+mod outlines;
+
+fn mapped(points: &[[i16; 2]], map: impl Fn(Vec2) -> Vec2) -> Occluder {
     Occluder::new(
         points
-            .into_iter()
-            .map(|(x, y)| {
-                pose.feet
-                    + tangent * x * 96. * pose.facing * (1. + squash)
-                    + normal * y * height * (1. - squash)
-            })
+            .iter()
+            .map(|&[x, y]| map(vec2(x as f32, y as f32)))
             .collect(),
     )
+}
+
+/// Use the sprite's frame and affine transform, including landing squash.
+/// The tiny non-linear bend stays cosmetic to keep the polygon convex.
+pub fn puppy(pose: RenderPose) -> Occluder {
+    let (_, sprite) = crate::drawing::sprites::puppy_instance(pose);
+    let frame = crate::animation::pose_index(pose);
+    mapped(outlines::PUPPY[frame], |p| {
+        sprite.origin
+            + sprite.axis_x * (p.x / sprite.region[2])
+            + sprite.axis_y * (p.y / sprite.region[3])
+    })
+}
+
+pub fn creature(
+    kind: ObjectKind,
+    pose: crate::creature_animation::CreaturePose,
+    sheet: &crate::creature_animation::CreatureSheet,
+    feet: Vec2,
+    angle: f32,
+) -> Occluder {
+    let frames = match kind {
+        ObjectKind::Duckling => outlines::DUCKLING,
+        ObjectKind::Hedgehog => outlines::HEDGEHOG,
+        _ => unreachable!("only rigged creatures have a creature sheet"),
+    };
+    mapped(frames[pose.frame], |p| feet + pose.map(p, sheet, angle))
+}
+
+/// Frog and bee atlas frames. Keep the small wing flutter out of the cached mask.
+pub fn painted(index: usize, feet: Vec2, size: Vec2, flip: bool, angle: f32) -> Occluder {
+    let axis = Vec2::from_angle(angle);
+    let scale = vec2(if flip { -size.x } else { size.x }, size.y);
+    mapped(outlines::SPRITES[index], |p| {
+        feet + axis.rotate((p / 1000. - vec2(0.5, 1.)) * scale)
+    })
 }
 
 /// Simple silhouettes for scenery and creatures, using their rendered position.

@@ -3,8 +3,8 @@ struct Camera {
     time_padding: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> camera: Camera;
-@group(1) @binding(0) var artwork: texture_2d<f32>;
-@group(1) @binding(1) var artwork_sampler: sampler;
+@group(1) @binding(0) var art: texture_2d<f32>;
+@group(1) @binding(1) var linear: sampler;
 
 struct VertexIn {
     @location(0) position: vec2<f32>,
@@ -48,5 +48,10 @@ struct VertexOut {
     // The atlas has no mipmaps; the half-pixel inset prevents neighboring regions bleeding.
     let mirrored_uv = 1.0 - abs(1.0 - (v.uv - 2.0 * floor(v.uv * 0.5)));
     let uv = select(v.uv, mirrored_uv, v.mirrored > 0.5);
-    return textureSample(artwork, artwork_sampler, v.region.xy + uv * v.region.zw) * v.tint;
+    return textureSample(art, linear, v.region.xy + uv * v.region.zw) * v.tint;
+}
+
+@fragment fn fs_pose(v: VertexOut) -> @location(0) vec4f {
+    let color = puppy(v.uv, u32(v.region.x));
+    return vec4f(pow(color.rgb,vec3f(2.2)),color.a);
 }
