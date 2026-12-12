@@ -81,6 +81,7 @@ pub struct Player {
     index: usize,
     mode: &'static str,
     accumulator: f32,
+    english: bool,
     published: String,
 }
 impl Player {
@@ -145,8 +146,10 @@ impl Player {
             index,
             mode: "menu",
             accumulator: 0.,
+            english: false,
             published: String::new(),
         };
+        p.localize_signs();
         p.reset_camera();
         p
     }
@@ -180,6 +183,7 @@ impl Player {
         }
         self.index = index;
         self.game = Game::new(&self.levels[index], None);
+        self.localize_signs();
         if resume {
             let _ = self.game.restore_progress(&self.progress.runs[index]);
         }
@@ -217,6 +221,29 @@ impl Player {
             }
         }
     }
+    fn localize_signs(&mut self) {
+        if self.custom.is_none() {
+            campaign::localize_signs(
+                &mut self.game.level,
+                &self.chapters[self.index].id,
+                self.english,
+            );
+        }
+    }
+    fn set_english(&mut self, english: bool) {
+        if self.english == english {
+            return;
+        }
+        self.english = english;
+        if self.custom.is_none() {
+            self.chapters = if english {
+                campaign::english_chapters()
+            } else {
+                campaign::chapters()
+            };
+        }
+        self.localize_signs();
+    }
     pub fn frame(&mut self, performance: &mut crate::performance::Performance) {
         #[cfg(target_arch = "wasm32")]
         // Scalar mailbox values, consumed once per frame.
@@ -224,6 +251,7 @@ impl Player {
         #[cfg(not(target_arch = "wasm32"))]
         let (action, bits) = (0, 0);
         if enabled() {
+            self.set_english(bits & 64 != 0);
             self.sounds.set_muted(bits & 16 != 0);
         } else if is_key_pressed(KeyCode::M) {
             self.sounds.set_muted(!self.sounds.muted());
@@ -315,11 +343,13 @@ impl Player {
         self.published = json;
     }
     fn native_ui(&mut self, performance: &mut crate::performance::Performance) {
+        let english = self.english;
+        let tr = |cs: &'static str, en: &'static str| if english { en } else { cs };
         if button(
             if self.sounds.muted() {
-                "Zvuk: vypnutý [M]"
+                tr("Zvuk: vypnutý [M]", "Sound off [M]")
             } else {
-                "Zvuk: zapnutý [M]"
+                tr("Zvuk: zapnutý [M]", "Sound on [M]")
             },
             Rect::new(screen_width() - 210., 12., 194., 36.),
             false,
@@ -328,11 +358,14 @@ impl Player {
         }
         label(
             &format!(
-                "{}   Kachňátka {}/{}   Pamlsky {}   Esc: pauza",
-                self.game.level.name,
+                "{}   {} {}/{}   {} {}   Esc: {}",
+                self.chapters[self.index].title,
+                tr("Kachňátka", "Ducklings"),
                 self.game.rescued().0,
                 self.game.rescued().1,
-                self.game.collected.iter().filter(|v| **v).count()
+                tr("Pamlsky", "Treats"),
+                self.game.collected.iter().filter(|v| **v).count(),
+                tr("pauza", "pause")
             ),
             24.,
             36.,
@@ -349,25 +382,45 @@ impl Player {
             screen_height() - 60.,
             Color::new(0.08, 0.15, 0.13, 0.9),
         );
-        label("NELINKA — pět lesních dobrodružství", 40., 110., 30., PAPER);
-        for (i, chapter) in campaign::chapters().iter().enumerate() {
+        label(
+            tr(
+                "NELINKA — pět lesních dobrodružství",
+                "NELINKA — five forest adventures",
+            ),
+            40.,
+            110.,
+            30.,
+            PAPER,
+        );
+        if button(
+            tr("English", "Čeština"),
+            Rect::new(420., 265., 220., 44.),
+            false,
+        ) {
+            self.set_english(!english);
+        }
+        for i in 0..self.chapters.len() {
             if button(
-                &chapter.title,
+                &self.chapters[i].title,
                 Rect::new(40., 145. + i as f32 * 52., 340., 44.),
                 false,
             ) {
                 self.action(10 + i as i32);
             }
         }
-        if button("Pokračovat", Rect::new(420., 145., 220., 44.), false) {
+        if button(
+            tr("Pokračovat", "Continue"),
+            Rect::new(420., 145., 220., 44.),
+            false,
+        ) {
             self.action(2);
         }
         if self.mode == "paused"
             && button(
                 if performance.is_open() {
-                    "Výkon (F10): zapnutý"
+                    tr("Výkon (F10): zapnutý", "Performance (F10): on")
                 } else {
-                    "Výkon (F10): vypnutý"
+                    tr("Výkon (F10): vypnutý", "Performance (F10): off")
                 },
                 Rect::new(420., 205., 300., 44.),
                 performance.is_open(),
@@ -376,7 +429,10 @@ impl Player {
             performance.toggle();
         }
         label(
-            "Šipky / A D: pohyb · mezerník: skok · E: štěknout",
+            tr(
+                "Šipky / A D: pohyb · mezerník: skok · E: štěknout",
+                "Arrows / A D: move · Space: jump · E: bark",
+            ),
             40.,
             490.,
             20.,

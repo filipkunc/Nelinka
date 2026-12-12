@@ -5,45 +5,46 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#283f32">
   <meta name="description" content="Vydej se s Nelinkou na pět lesních dobrodružství. Zachraň kachňátka, najdi klíč a vrať se domů.">
-  <title>Nelinka — lesní dobrodružství</title>
+  <title data-en="Nelinka — Forest Adventures">Nelinka — lesní dobrodružství</title>
   <link rel="stylesheet" href="player.css">
   <link rel="stylesheet" href="shared.css">
 </head>
 <body class="loading">
-  <canvas id="glcanvas" tabindex="0" aria-label="Hra Nelinka. Šipky nebo A D: pohyb. Mezerník: skok. Šipka dolů: propadnout plošinou. E: štěknout. Escape: pauza."></canvas>
+  <canvas id="glcanvas" tabindex="0" data-label="Nelinka. Arrows or A D to move. Space to jump. Down to drop through platforms. E to bark. Escape to pause." aria-label="Hra Nelinka. Šipky nebo A D: pohyb. Mezerník: skok. Šipka dolů: propadnout plošinou. E: štěknout. Escape: pauza."></canvas>
   <header id="hud" hidden>
     <div><strong id="chapter"></strong><span id="stats"></span><span id="stats-compact" aria-hidden="true"></span></div>
     <div class="hud-buttons"><button id="sound" aria-label="Vypnout zvuk" aria-pressed="false"><span id="sound-icon" aria-hidden="true">♪</span><span id="sound-text" class="hud-label"> Zvuk</span></button>
-    <button id="pause" data-action="5" aria-label="Pozastavit hru"><span aria-hidden="true">Ⅱ</span><span class="hud-label"> Pauza</span></button></div>
+    <button id="pause" data-action="5" data-label="Pause game" aria-label="Pozastavit hru"><span aria-hidden="true">Ⅱ</span><span class="hud-label" data-en=" Pause"> Pauza</span></button></div>
   </header>
   <main id="overlay">
     <section class="sheet" aria-labelledby="title">
       <a class="back" href="/">← Filip Kunc</a>
-      <p class="eyebrow">PĚT LESNÍCH DOBRODRUŽSTVÍ</p>
+      <button id="language" lang="en">English</button>
+      <p class="eyebrow" data-en="FIVE FOREST ADVENTURES">PĚT LESNÍCH DOBRODRUŽSTVÍ</p>
       <h1 id="title">Nelinka</h1>
       <p id="description">Načítám les…</p>
       <div id="loading" role="status" aria-live="polite">
-        <p id="loading-label">Načítám les…</p>
+        <p id="loading-label" data-en="Loading the forest…">Načítám les…</p>
         <progress id="loading-progress" aria-labelledby="loading-label"></progress>
-        <p id="loading-detail">První návštěva může chvíli trvat.</p>
-        <button id="loading-retry" hidden>Zkusit znovu</button>
+        <p id="loading-detail" data-en="Your first visit may take a moment.">První návštěva může chvíli trvat.</p>
+        <button id="loading-retry" hidden data-en="Try again">Zkusit znovu</button>
       </div>
       <div class="actions">
         <button id="continue" class="primary" data-action="2" hidden>Pokračovat</button>
-        <button id="next" class="primary" data-action="4" hidden>Další dobrodružství →</button>
-        <button id="restart" data-action="3" hidden>Zkusit znovu</button>
+        <button id="next" class="primary" data-action="4" hidden data-en="Next adventure →">Další dobrodružství →</button>
+        <button id="restart" data-action="3" hidden data-en="Try again">Zkusit znovu</button>
         <button id="performance" data-action="6" aria-pressed="false" hidden>Výkon (F10): vypnutý</button>
-        <button id="menu" data-action="1" hidden>Vybrat úroveň</button>
+        <button id="menu" data-action="1" hidden data-en="Choose a chapter">Vybrat úroveň</button>
       </div>
       <div id="chapters" class="chapters"></div>
-      <p class="controls">← → / A D &nbsp; pohyb <span>·</span> mezerník / ↑ &nbsp; skok <span>·</span> ↓ &nbsp; propadnout plošinou <span>·</span> E &nbsp; štěknout <span>·</span> Esc &nbsp; pauza</p>
-      <p class="hint">Pomoz kachňátkům, najdi klíč a doběhni k boudě. Štěknutí zažene zvířátka a rozkvete květinový most. Praporky ukládají cestu.</p>
-      <p class="fine">Postup se ukládá v tomto prohlížeči. <a href="index.html">Otevřít editor světa</a></p>
+      <p class="controls"><span lang="cs">← → / A D &nbsp; pohyb <span>·</span> mezerník / ↑ &nbsp; skok <span>·</span> ↓ &nbsp; propadnout plošinou <span>·</span> E &nbsp; štěknout <span>·</span> Esc &nbsp; pauza</span><span lang="en">← → / A D &nbsp; move · Space / ↑ &nbsp; jump · ↓ &nbsp; drop through · E &nbsp; bark · Esc &nbsp; pause</span></p>
+      <p class="hint" data-en="Rescue the ducklings, find the key and reach the doghouse. Bark to scare off animals and make the flower bridge bloom. Flags save your progress.">Pomoz kachňátkům, najdi klíč a doběhni k boudě. Štěknutí zažene zvířátka a rozkvete květinový most. Praporky ukládají cestu.</p>
+      <p class="fine"><span data-en="Progress is saved in this browser.">Postup se ukládá v tomto prohlížeči.</span> <a href="index.html" data-en="Open the world editor">Otevřít editor světa</a></p>
     </section>
   </main>
-  <nav id="touch" aria-label="Dotykové ovládání" hidden>
-    <div><button data-bit="1" aria-label="Doleva">←</button><button data-bit="2" aria-label="Doprava">→</button></div>
-    <div><button data-bit="8" aria-label="Štěknout">Haf!</button><button data-bit="4" aria-label="Skočit">↑</button><button data-bit="32" aria-label="Propadnout plošinou">↓</button></div>
+  <nav id="touch" data-label="Touch controls" aria-label="Dotykové ovládání" hidden>
+    <div><button data-bit="1" data-label="Left" aria-label="Doleva">←</button><button data-bit="2" data-label="Right" aria-label="Doprava">→</button></div>
+    <div><button data-bit="8" data-label="Bark" aria-label="Štěknout" data-en="Woof!">Haf!</button><button data-bit="4" data-label="Jump" aria-label="Skočit">↑</button><button data-bit="32" data-label="Drop through platform" aria-label="Propadnout plošinou">↓</button></div>
   </nav>
   <output id="notice" role="status" hidden></output>
   <script src="player.js"></script>

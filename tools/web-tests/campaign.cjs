@@ -21,6 +21,23 @@ const base=process.env.NELINKA_CAMPAIGN_URL || 'http://127.0.0.1:8765/player.htm
   assert.equal(await page.locator('.chapter.done').count(),0);
   const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});
   await page.screenshot({path:path.join(shots,'campaign-menu.png')});
+  assert.equal(await page.locator('html').getAttribute('lang'),'cs');
+  await page.locator('#language').click();
+  await page.locator('#chapters').getByText('First Pawprints',{exact:true}).waitFor();
+  await page.screenshot({path:path.join(shots,'campaign-english.png')});
+  await page.reload();
+  await page.locator('#chapters').getByText('First Pawprints',{exact:true}).waitFor({timeout:60000});
+  assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  await page.locator('#continue').click();
+  await page.getByRole('button',{name:'Pause game'}).click();
+  await page.getByText('Taking a break').waitFor();
+  assert.match(await page.locator('#description').textContent(),/secret path/);
+  assert.match(await page.locator('#stats').textContent(),/Ducklings/);
+  const saved=await page.evaluate(key=>localStorage.getItem(key),key);
+  await page.locator('#language').click();
+  await page.getByText(/Mírné stráně/).waitFor();
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),saved);
+  await page.locator('#menu').click();
   await page.evaluate(()=>localStorage.setItem('nelinka-workshop-level-v2','editor-save-must-stay'));
   for(let i=0;i<5;i++){
    console.log("Checking chapter",i+1);

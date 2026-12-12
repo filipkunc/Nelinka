@@ -1,0 +1,32 @@
+[
+  {
+    "id": "uvod",
+    "title": "First Pawprints",
+    "subtitle": "A familiar trail",
+    "description": "Explore gentle slopes, a secret path under the hill and your first route through the treetops."
+  },
+  {
+    "id": "voda",
+    "title": "Across the Water",
+    "subtitle": "Over the brook and up",
+    "description": "Find the key among the branches, wake the flowers and cross the stream."
+  },
+  {
+    "id": "skoky",
+    "title": "Leaps and Bounds",
+    "subtitle": "Higher and higher",
+    "description": "Jump across the water, bounce on mushrooms and ride the lifts to rescue a duckling."
+  },
+  {
+    "id": "zacatek",
+    "title": "The Beginning",
+    "subtitle": "The way home",
+    "description": "Find the key, rescue three ducklings and head back to the doghouse."
+  },
+  {
+    "id": "posledni",
+    "title": "The Last Journey",
+    "subtitle": "One more adventure",
+    "description": "Cross the water, climb past the obstacles and bring three ducklings home."
+  }
+]

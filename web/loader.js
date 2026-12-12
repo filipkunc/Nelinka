@@ -1,9 +1,15 @@
 // Keep download progress separate from renderer/audio setup: percentages only
 // describe bytes, never an invented estimate of compilation or GPU work.
 const $ = id => document.getElementById(id);
-const cs = document.documentElement.lang === 'cs';
-const say = (czech, english) => cs ? czech : english;
+const say = (czech, english) => document.documentElement.lang === 'cs' ? czech : english;
 const asset = name => new URL(name + new URL(import.meta.url).search, import.meta.url);
+// Keep the current download stage when the player switches languages.
+let label, detail;
+function renderStage() {
+  if (label) $('loading-label').textContent = say(...label);
+  if (detail) $('loading-detail').textContent = typeof detail === 'string' ? detail : say(...detail);
+}
+window.addEventListener('nelinka-language', renderStage);
 let finished = false;
 let timeout;
 const observer = new MutationObserver(() => {
@@ -23,8 +29,9 @@ function fail(error) {
   clearTimeout(timeout);
   observer.disconnect();
   document.body.dataset.error = String(error);
-  $('loading-label').textContent = say('Načítání se nezdařilo', 'Loading failed');
-  $('loading-detail').textContent = say('Zkontroluj připojení a zkus to znovu. Pokud problém trvá, aktualizuj prohlížeč.', 'Check your connection and try again. If the problem persists, update your browser.');
+  label = ['Načítání se nezdařilo', 'Loading failed'];
+  detail = ['Zkontroluj připojení a zkus to znovu. Pokud problém trvá, aktualizuj prohlížeč.', 'Check your connection and try again. If the problem persists, update your browser.'];
+  renderStage();
   $('loading-progress').hidden = true;
   $('loading-retry').hidden = false;
 }
@@ -33,7 +40,8 @@ window.addEventListener('error', event => fail(event.error || event.message));
 window.addEventListener('unhandledrejection', event => fail(event.reason));
 // A slow connection remains allowed; this message does not abort its download.
 timeout = setTimeout(() => {
-  $('loading-detail').textContent = say('Stále načítám. Na pomalém připojení to může trvat déle.', 'Still loading. A slow connection may need more time.');
+  detail = ['Stále načítám. Na pomalém připojení to může trvat déle.', 'Still loading. A slow connection may need more time.'];
+  renderStage();
   $('loading-retry').hidden = false;
 }, 60000);
 async function download() {
@@ -55,14 +63,16 @@ async function download() {
     transform(chunk, controller) {
       loaded += chunk.byteLength;
       if (total > 0) { progress.max = total; progress.value = Math.min(loaded, total); }
-      $('loading-label').textContent = say('Stahuji hru…', 'Downloading the game…');
-      $('loading-detail').textContent = `${(loaded / 1048576).toFixed(1)} MB${total > 0 ? ` / ${(total / 1048576).toFixed(1)} MB · ${Math.min(100, Math.floor(loaded / total * 100))}%` : ''}`;
+      label = ['Stahuji hru…', 'Downloading the game…'];
+      detail = `${(loaded / 1048576).toFixed(1)} MB${total > 0 ? ` / ${(total / 1048576).toFixed(1)} MB · ${Math.min(100, Math.floor(loaded / total * 100))}%` : ''}`;
+      renderStage();
       controller.enqueue(chunk);
     },
     flush() {
       progress.removeAttribute('value');
-      $('loading-label').textContent = say('Připravuji les…', 'Preparing the workshop…');
-      $('loading-detail').textContent = say('Spouštím grafiku a zvuky.', 'Starting graphics and sounds.');
+      label = ['Připravuji les…', window.nelinkaCampaign ? 'Preparing the forest…' : 'Preparing the workshop…'];
+      detail = ['Spouštím grafiku a zvuky.', 'Starting graphics and sounds.'];
+      renderStage();
     }
   }));
   return new Response(compressed ? await decompressPayload(stream) : stream, {headers:{'Content-Type':'application/wasm'}});

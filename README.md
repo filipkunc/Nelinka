@@ -10,6 +10,11 @@ levels, with campaign progression, checkpoint saves, touch controls and the
 original recorded bark in the browser. It lives independently of FilipKuncCom and IronJump. No runtime files are
 loaded from either repository.
 
+The campaign starts in Czech. Choose **English** in the menu or while paused,
+and **Čeština** to switch back. The browser remembers this separately from
+campaign progress. The native choice lasts for the session. Custom campaign
+and level names stay as authored.
+
 ## Run
 
 Install stable Rust (edition 2024), then from this directory:

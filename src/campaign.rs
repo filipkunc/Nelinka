@@ -218,3 +218,56 @@ impl Progress {
         }
     }
 }
+
+pub fn english_chapters() -> Vec<Chapter> {
+    serde_json::from_str(include_str!("../levels/campaign.en.json"))
+        .expect("English chapter metadata")
+}
+
+#[test]
+fn translations_follow_campaign_order() {
+    let english = english_chapters();
+    assert_eq!(english.len(), COUNT);
+    for (cs, en) in chapters().iter().zip(english) {
+        assert_eq!(cs.id, en.id);
+        assert!(!en.title.is_empty() && !en.subtitle.is_empty() && !en.description.is_empty());
+    }
+}
+
+/// Only apply to a bundled play snapshot. Custom signs belong to their author.
+pub fn localize_signs(level: &mut Level, chapter: &str, english: bool) {
+    for sign in level
+        .objects
+        .iter_mut()
+        .filter(|o| o.kind == ObjectKind::Sign)
+    {
+        let (cs, en) = match (chapter, sign.id) {
+            ("uvod", 15) => ("Stiskni šipku    dolů", "Press Down"),
+            ("voda", 17) => (
+                "E: štěknout      Mezerník: skok",
+                "E: bark          Space: jump",
+            ),
+            ("skoky", 64) => ("Nezapomeň klíč", "Remember the key"),
+            ("zacatek", 39) => ("Seskoč dolů", "Jump down"),
+            ("zacatek", 42) => ("Jdi zpátky", "Go back"),
+            _ => continue,
+        };
+        sign.text = if english { en } else { cs }.to_owned();
+    }
+}
+
+#[test]
+fn every_bundled_sign_switches_language() {
+    for (i, chapter) in chapters().iter().enumerate() {
+        let mut snapshot = level(i).unwrap();
+        localize_signs(&mut snapshot, &chapter.id, true);
+        let english = snapshot.clone();
+        localize_signs(&mut snapshot, &chapter.id, false);
+        for (cs, en) in snapshot.objects.iter().zip(english.objects) {
+            if cs.kind == ObjectKind::Sign && !cs.text.is_empty() {
+                assert_ne!(cs.text, en.text);
+                assert!(en.text.is_ascii());
+            }
+        }
+    }
+}

@@ -30,3 +30,37 @@
  .controls{display:none}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+
+/* The menu borrows the jumping pose and five landmarks from the game atlases. */
+#language{position:absolute;right:20px;top:12px;padding:6px 15px;font-size:14px;color:#365238;background:#fffaf0}
+html[lang=cs] .controls [lang=en],html[lang=en] .controls [lang=cs]{display:none}
+.sheet{background:radial-gradient(ellipse at top,#fffbee 12%,transparent 72%),linear-gradient(155deg,#f4f1d9fa,#dce9cafa)}
+h1{overflow-wrap:anywhere}
+h1::before{content:"";display:inline-block;width:1.75em;height:1.1em;background:url(nelinka-actions.png) 100% 16% / 200% auto no-repeat;vertical-align:-.1em;margin-right:.17em}
+.chapters:has(>:nth-child(5):last-child) .chapter:nth-child(4){grid-column:2/span 2}
+.chapter{min-width:0;overflow-wrap:anywhere;background:linear-gradient(155deg,#fffdf5,#f8f0d9);box-shadow:0 3px 0 #59693430,0 6px 14px #41501f0a}
+.chapter .number{color:#586943}
+.chapter small,.fine{color:#526345}
+.chapter::before{content:"";float:right;width:60px;aspect-ratio:var(--ratio,265/275);background:url(meadow-objects-v2.png) var(--sprite,3.74% 37.39% / 473.21% auto) no-repeat;filter:drop-shadow(0 3px 2px #76522624)}
+.chapter:nth-child(2){--ratio:261/228;--sprite:3.93% 11.01% / 480.46% auto}
+.chapter:nth-child(3){--ratio:306/230;--sprite:33.97% 39.36% / 409.8% auto}
+.chapter:nth-child(4){--ratio:290/140;--sprite:3.22% 91.47% / 432.41% auto}
+.chapter:nth-child(5){--ratio:268/275;--sprite:66.02% 95.2% / 467.91% auto}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .chapter{transition:transform .16s,box-shadow .16s}
+ .chapter:hover{transform:translateY(-3px);box-shadow:0 5px 0 #59693440,0 10px 16px #41501f16}
+}
+@media(max-width:820px){
+ #overlay{padding:12px}
+ .sheet{padding:48px 16px 18px}
+ #language{top:6px;right:12px}
+ .back{top:20px}
+ .chapter::before{width:44px}
+ .chapter{padding:12px}
+ .eyebrow{margin-top:5px}
+}
+@media(max-width:600px){
+ .chapters:has(>:nth-child(5):last-child) .chapter:nth-child(4){grid-column:auto}
+ .chapter::before{width:38px}
+ #touch button[data-bit="8"]{font-size:13px}
+}
