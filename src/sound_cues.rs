@@ -1,6 +1,6 @@
 //! Presentation-only sound transitions. No device, window, or gameplay mutations.
 use crate::{
-    animation::WALK_STRIDE,
+    animation::STEP_SPACING,
     objects::ObjectKind,
     simulation::{Game, GroundMaterial, RespawnCause},
 };
@@ -156,8 +156,7 @@ impl SoundCues {
             }
             if g.grounded
                 && self.grounded
-                && (g.distance / (WALK_STRIDE / 4.)).floor()
-                    > (self.distance / (WALK_STRIDE / 4.)).floor()
+                && (g.distance / STEP_SPACING).floor() > (self.distance / STEP_SPACING).floor()
                 && let Some(material) = g.ground_material
             {
                 emit(SoundCue::Step(material));

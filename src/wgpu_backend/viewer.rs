@@ -305,7 +305,12 @@ impl Viewer {
             play.advance(
                 elapsed,
                 nelinka::simulation::Input {
-                    direction,
+                    direction: direction
+                        * if held(KeyCode::ShiftLeft, KeyCode::ShiftRight) > 0. {
+                            nelinka::animation::WALK_PACE
+                        } else {
+                            1.
+                        },
                     jump: self.keys.contains(&KeyCode::Space)
                         || held(KeyCode::ArrowUp, KeyCode::KeyW) > 0.,
                     bark: false,

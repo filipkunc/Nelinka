@@ -1,7 +1,7 @@
 //! Sprite registration and instance recording, independent of graphics APIs.
 use super::{DrawList, Instance, Order, Quad, Texture, View};
 use crate::{
-    animation::walk_pose,
+    animation,
     document::Level,
     draw_order::{DrawItem, draw_order},
     presentation::RenderPose,
@@ -154,17 +154,13 @@ impl Sprites {
 
 /// Region is in source pixels; `Sprites` normalizes it against decoded artwork.
 pub fn puppy_instance(pose: RenderPose) -> (Texture, Instance) {
-    let walk = walk_pose(pose.distance);
-    let (texture, crop, size) = if pose.grounded {
-        (Texture::Walk, walk.crop, Vec2::from_array(walk.size))
+    let texture = if pose.grounded {
+        Texture::Walk
     } else {
-        let crop = if pose.velocity.y < -30. {
-            [661., 168., 553., 372.]
-        } else {
-            [22., 779., 602., 272.]
-        };
-        (Texture::Actions, crop, vec2(crop[2], crop[3]) * 0.16)
+        Texture::Actions
     };
+    let crop = animation::crop(animation::pose_index(pose));
+    let size = vec2(crop[2], crop[3]) * animation::WALK_SCALE;
     let squash = if pose.landing_age < 0.22 {
         (pose.landing_age / 0.22 * std::f32::consts::PI).sin() * 0.20
     } else {

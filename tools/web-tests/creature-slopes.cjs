@@ -29,8 +29,14 @@ const path=require('node:path');
   await page.mouse.move(832,520);await page.mouse.wheel(0,3);await page.waitForTimeout(200);await settle();await page.mouse.move(80,60);
   const shots=path.resolve(__dirname,'../../screenshots');fs.mkdirSync(shots,{recursive:true});
   await page.screenshot({path:path.join(shots,'creature-slopes-editor.png')});
+  await press('F8');
+  await page.screenshot({path:path.join(shots,'creature-bones-editor.png')});
+  await press('F8');
   await press('Tab');await page.mouse.move(832,520);await page.mouse.wheel(0,4);await page.waitForTimeout(2000);await settle();await page.mouse.move(80,60);
   await page.screenshot({path:path.join(shots,'creature-slopes-play.png')});
+  await press('F8');
+  await page.screenshot({path:path.join(shots,'creature-bones-play.png')});
+  await press('F8');
   await press('r');await page.waitForTimeout(300);await press('Tab');await press('Control+s');
   assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),fixture);
   // Reproduce a creature authored on a lower floor buried inside a raised bank.

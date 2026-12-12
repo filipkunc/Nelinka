@@ -6,7 +6,7 @@ use crate::platform::*;
 use crate::render::{View, label};
 use nelinka::{
     creature_animation::{
-        CreatureAtlas, CreaturePose, CreatureSheet, duckling_pose, hedgehog_pose,
+        Clip, CreatureAtlas, CreaturePose, CreatureSheet, duckling_pose, hedgehog_pose,
     },
     document::Season,
     objects::{Object, ObjectKind, ObjectState},
@@ -22,10 +22,15 @@ struct FinishAtlas {
     treat: [f32; 4],
     home: [f32; 4],
 }
+struct Animal {
+    texture: Texture2D,
+    sheet: CreatureSheet,
+    clip: Clip,
+}
 pub struct ObjectArt {
-    hedgehog: Texture2D,
-    duckling: Texture2D,
-    creatures: CreatureAtlas,
+    pub show_bones: bool,
+    hedgehog: Animal,
+    duckling: Animal,
     painted: Texture2D,
     active_checkpoint: Texture2D,
     wood: Texture2D,
@@ -37,11 +42,11 @@ pub struct ObjectArt {
 impl ObjectArt {
     pub fn new(wood: Texture2D) -> Self {
         let hedgehog = Texture2D::from_file_with_format(
-            include_bytes!("../assets/meadow-hedgehog-walk.png"),
+            include_bytes!("../assets/hedgehog-parts.png"),
             Some(ImageFormat::Png),
         );
         let duckling = Texture2D::from_file_with_format(
-            include_bytes!("../assets/meadow-duckling-walk.png"),
+            include_bytes!("../assets/duckling-parts.png"),
             Some(ImageFormat::Png),
         );
         let painted = Texture2D::from_file_with_format(
@@ -88,11 +93,23 @@ impl ObjectArt {
         hedgehog.set_filter(FilterMode::Linear);
         duckling.set_filter(FilterMode::Linear);
         painted.set_filter(FilterMode::Linear);
+        let atlas_creatures: CreatureAtlas =
+            serde_json::from_str(include_str!("../assets/meadow-creature-walks.json"))
+                .expect("Creature scales and anchors");
         Self {
-            hedgehog,
-            duckling,
-            creatures: serde_json::from_str(include_str!("../assets/meadow-creature-walks.json"))
-                .expect("Embedded creature frame registration"),
+            show_bones: false,
+            hedgehog: Animal {
+                texture: hedgehog,
+                sheet: atlas_creatures.hedgehog,
+                clip: serde_json::from_str(include_str!("animation/hedgehog.json"))
+                    .expect("Hedgehog poses"),
+            },
+            duckling: Animal {
+                texture: duckling,
+                sheet: atlas_creatures.duckling,
+                clip: serde_json::from_str(include_str!("animation/duckling.json"))
+                    .expect("Duckling poses"),
+            },
             painted,
             active_checkpoint,
             wood,
@@ -103,41 +120,39 @@ impl ObjectArt {
             atlas,
         }
     }
-    fn creature(
-        &self,
-        texture: &Texture2D,
-        sheet: &CreatureSheet,
-        pose: CreaturePose,
-        feet: Vec2,
-        view: View,
-        angle: f32,
-    ) {
-        let frame = sheet.frames[pose.frame];
-        let [x, y, w, h] = frame.crop;
-        let scale = pose.stretch * sheet.scale;
-        let anchor = vec2(
-            if pose.flip {
-                w - frame.anchor[0]
-            } else {
-                frame.anchor[0]
-            },
-            frame.anchor[1],
-        );
-        let p = view.screen(feet + pose.offset - anchor * scale);
-        draw_texture_ex(
-            texture,
-            p.x,
-            p.y,
-            WHITE,
-            DrawTextureParams {
-                source: Some(Rect::new(x, y, w, h)),
-                dest_size: Some(vec2(w, h) * scale * view.zoom),
-                flip_x: pose.flip,
-                rotation: angle,
-                pivot: Some(view.screen(feet)),
-                ..Default::default()
-            },
-        );
+    fn creature(&self, animal: &Animal, pose: CreaturePose, feet: Vec2, view: View, angle: f32) {
+        let screen = |p| view.screen(feet + pose.map(p, &animal.sheet, angle));
+        let texture = &animal.texture;
+        let size = vec2(texture.width(), texture.height());
+        let layers = &animal.clip[pose.frame];
+        for layer in layers {
+            let [x, y, w, h] = layer.crop;
+            let p = layer.origin;
+            let origin = screen(p);
+            draw_instance(
+                texture,
+                Instance {
+                    origin: origin.to_array(),
+                    axis_x: (screen(p + layer.axis * w) - origin).to_array(),
+                    axis_y: (screen(p + layer.axis.perp() * h) - origin).to_array(),
+                    uv_origin: (vec2(x, y) / size).to_array(),
+                    uv_x: [w / size.x, 0.],
+                    uv_y: [0., h / size.y],
+                    tint: if layer.far {
+                        [0.74, 0.70, 0.65, 1.]
+                    } else {
+                        [1.; 4]
+                    },
+                    ..Default::default()
+                },
+                false,
+            );
+        }
+        if self.show_bones {
+            for layer in layers {
+                crate::render::bone_chain(&layer.joints.map(screen), layer.far);
+            }
+        }
     }
     pub fn treat(&self, position: Vec2, view: View, time: f32) {
         let [x, y, w, h] = self.finish_atlas.treat;
@@ -368,14 +383,7 @@ impl ObjectArt {
                     state.map_or(1., |s| s.direction),
                     time,
                 );
-                self.creature(
-                    &self.hedgehog,
-                    &self.creatures.hedgehog,
-                    pose,
-                    pos,
-                    view,
-                    ground_angle,
-                );
+                self.creature(&self.hedgehog, pose, pos, view, ground_angle);
             }
             Frog => {
                 let hopping = state.is_some_and(|s| s.phase == 2 && !sleeping);
@@ -437,7 +445,6 @@ impl ObjectArt {
             Duckling if !activated => {
                 self.creature(
                     &self.duckling,
-                    &self.creatures.duckling,
                     duckling_pose(time, o.id),
                     pos + vec2(0., 19.),
                     view,

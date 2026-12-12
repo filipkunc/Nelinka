@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 #[derive(Default)]
 pub struct Performance {
     open: bool,
+    pub bones: bool,
     presentation: String,
     backend: String,
     adapter: String,
@@ -86,6 +87,9 @@ impl Performance {
         csv
     }
     pub fn ui(&mut self, ctx: &egui::Context) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F8)) {
+            self.bones = !self.bones;
+        }
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F10)) {
             self.toggle();
         }
@@ -124,6 +128,7 @@ impl Performance {
         egui::Window::new("Frame performance (F10)").open(&mut open)
             .default_pos(egui::pos2(12., 72.))
             .default_width(width).max_width(width).show(ctx, |ui| {
+                ui.checkbox(&mut self.bones,"Show bones (F8)");
                 ui.label(format!("{} | {}", Self::build_mode(), self.presentation));
                 ui.label(if self.adapter.is_empty() {
                     format!("GPU: {}", self.backend)

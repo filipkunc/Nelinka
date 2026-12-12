@@ -92,3 +92,24 @@ pub struct CreatureAtlas {
     pub hedgehog: CreatureSheet,
     pub duckling: CreatureSheet,
 }
+
+/// A painted cutout in the evaluated armature's side-view plane. The unit
+/// axis rotates the artwork. Joints are already in the same posed space.
+#[derive(Deserialize)]
+pub struct Layer {
+    pub crop: [f32; 4],
+    pub origin: Vec2,
+    pub axis: Vec2,
+    pub joints: [Vec2; 2],
+    pub far: bool,
+}
+pub type Clip = [Vec<Layer>; 8];
+
+impl CreaturePose {
+    pub fn map(self, point: Vec2, sheet: &CreatureSheet, angle: f32) -> Vec2 {
+        let anchor = Vec2::from_array(sheet.frames[self.frame].anchor);
+        let flip = vec2(if self.flip { -1. } else { 1. }, 1.);
+        Vec2::from_angle(angle)
+            .rotate(self.offset + (point - anchor) * flip * self.stretch * sheet.scale)
+    }
+}

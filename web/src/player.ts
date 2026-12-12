@@ -10,6 +10,7 @@ interface CampaignState {
   totalTreats: number;
   key: boolean;
   performanceOpen: boolean;
+  bones: boolean;
 }
 interface Window {
   nelinkaCampaign: {
@@ -87,6 +88,9 @@ interface Window {
       $('stats').textContent = `${tr('Kachňátka', 'Ducklings')} ${state.rescued}/${state.ducks}  ·  ${tr('Pamlsky', 'Treats')} ${state.treats}/${state.totalTreats}  ·  ${tr('Klíč', 'Key')} ${state.key ? '✓' : '—'}`;
       $('stats-compact').textContent = `🦆 ${state.rescued}/${state.ducks} · 🍪 ${state.treats}/${state.totalTreats} · 🔑 ${state.key ? '✓' : '—'}`;
       $('stats-compact').parentElement!.setAttribute('aria-label', `${$('chapter').textContent}. ${$('stats').textContent}`);
+      $('bones').hidden = state.mode !== 'paused';
+      $('bones').setAttribute('aria-pressed', String(state.bones));
+      $('bones').textContent = tr('Kosti', 'Bones') + ' (F8): ' + (state.bones ? tr('zapnuté', 'on') : tr('vypnuté', 'off'));
       $('performance').hidden = state.mode !== 'paused';
       $('performance').setAttribute('aria-pressed', String(!!state.performanceOpen));
       const status = state.performanceOpen ? tr('zapnutý', 'on') : tr('vypnutý', 'off');
@@ -154,7 +158,7 @@ interface Window {
     });
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) button.addEventListener(name, event => { held.delete(event.pointerId); bits(); });
   });
-  const keys: Record<string, number> = {ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, Space: 4, ArrowUp: 4, KeyW: 4, KeyE: 8, ArrowDown: 32};
+  const keys: Record<string, number> = {ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, Space: 4, ArrowUp: 4, KeyW: 4, KeyE: 8, ArrowDown: 32, ShiftLeft: 128, ShiftRight: 128};
   window.addEventListener('keydown', event => {
     if (event.code === 'Escape' && !event.repeat) { if (current?.mode === 'playing') action(5); else if (current?.mode === 'paused') action(2); }
     if (current?.mode === 'playing' && keys[event.code]) { event.preventDefault(); held.set(event.code, keys[event.code]); if (!event.repeat) player.latched |= keys[event.code] & 12; bits(); }

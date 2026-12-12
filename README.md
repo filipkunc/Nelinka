@@ -283,8 +283,12 @@ HTML menus and touch controls.
   fern and stone sprites follow exposed terrain edges, with subtle wind motion.
   Decoration is deterministic and cosmetic, including the distant stream;
   it does not add colliders or change the level document.
-- The eight-pose walk (`assets/nelinka-walk-v3.png`) has distinct hind-leg contact,
-  push-back and lifted recovery poses, with a fixed scale and aligned foot baseline. Its stride
+- Hold **Shift** while moving to walk at a quarter of normal speed. Release
+  Shift to run with the classic paired hind-leg push. The game builds eight
+  walking poses, 24 running poses and two airborne poses once at startup
+  from [Blender joint samples](art/nelinka/README.md) and shared painted parts.
+  Only re-exporting the poses requires Blender.
+  Seasonal coats follow the shoulders. The animation
   follows actual grounded travel, pauses in the air and against walls, and
   resumes without switching to a differently sized standing sprite.
 - Every terrain shape uses the same endpoints and thickness for visuals and
@@ -350,8 +354,8 @@ Object positions use the top-center of platforms/gates/water, the feet of
 enemies/checkpoints/signs, and the center of pickups/flower bells. Patrol ranges
 and travel paths appear when selected. The new object atlas uses painted bark, moss, leaf veins and warm textured animal
 artwork, with mesh animation for bee wings, leaves and pennants. The
-hedgehog and duckling use registered painted animation sheets; the original source
-files and puppy art are retained unchanged.
+hedgehog and duckling use Blender bones to move painted cutouts. The original
+source files and puppy art are retained unchanged.
 `assets/MEADOW-OBJECTS-V2-PROVENANCE.txt` records the new atlas prompt and references.
 
 Water uses WGSL fragment shaders: moving surface waves, distorted scene
@@ -734,7 +738,8 @@ visitors. GC pauses did not overlap the periodic stalls in those captures.
 For measurements in VS Code, select **Nelinka: Performance (Release, VSync)**
 or **Nelinka: Performance (Release, Uncapped)** and use **Run Without Debugging**
 (Ctrl+F5). The existing Editor/Play configurations are explicitly labeled Debug;
-they compile the application and dependencies without optimization. The frame
+they compile the application without optimization. The tiny-skia rasterizer
+uses optimization in both modes to speed up sprite assembly. The frame
 panel and CSV identify build mode and requested presentation mode. VSync targets
 the display cadence; uncapped mode requests no VSync but the compositor may still
 limit presentation.
@@ -745,6 +750,11 @@ The CSV records the final 300 frames, excluding startup from a sufficiently long
 run. It uses the ordinary startup level (`level.json`); use a disposable working
 directory containing a copy when benchmarking an authored level. Keep resolution,
 camera, scene and other GPU workloads consistent between comparisons.
+
+Press **F8** to show bones in the editor, playtest or campaign. The same
+switch appears in the F10 panel and the campaign pause menu. Cyan shows
+the body and visible limbs, amber shows the far legs. Closing the frame
+panel leaves the bones visible until you toggle them off.
 
 Press **F10** in the editor or campaign, or toggle **Výkon (F10)** in the
 campaign pause menu on any platform (including mobile), to show frame diagnostics: a rolling

@@ -149,7 +149,7 @@ impl eframe::App for Application {
             egui::Color32::WHITE,
         );
         if let Some(editor) = &mut self.editor {
-            editor.frame(ui);
+            editor.frame(ui, self.performance.bones);
             #[cfg(not(target_arch = "wasm32"))]
             if editor.should_quit() {
                 platform::with(|s| s.quit = true);

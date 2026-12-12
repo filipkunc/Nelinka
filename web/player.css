@@ -36,7 +36,7 @@
 html[lang=cs] .controls [lang=en],html[lang=en] .controls [lang=cs]{display:none}
 .sheet{background:radial-gradient(ellipse at top,#fffbee 12%,transparent 72%),linear-gradient(155deg,#f4f1d9fa,#dce9cafa)}
 h1{overflow-wrap:anywhere}
-h1::before{content:"";display:inline-block;width:1.75em;height:1.1em;background:url(nelinka-actions.png) 100% 16% / 200% auto no-repeat;vertical-align:-.1em;margin-right:.17em}
+h1::before{content:"";display:inline-block;width:1.75em;height:1.1em;background:url(nelinka-menu.png) center / contain no-repeat;vertical-align:-.1em;margin-right:.17em}
 .chapters:has(>:nth-child(5):last-child) .chapter:nth-child(4){grid-column:2/span 2}
 .chapter{min-width:0;overflow-wrap:anywhere;background:linear-gradient(155deg,#fffdf5,#f8f0d9);box-shadow:0 3px 0 #59693430,0 6px 14px #41501f0a}
 .chapter .number{color:#586943}

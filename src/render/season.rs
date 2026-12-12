@@ -1,4 +1,4 @@
-use super::{RenderPose, View};
+use super::View;
 use crate::platform::*;
 
 /// The top edge is exactly the authored edge. Mirrored tiles share the same
@@ -52,34 +52,19 @@ pub(super) fn winter_stems(a: Vec2, b: Vec2, scenery: &crate::scenery::Scenery, 
     }
 }
 
-/// Jacket registration is in sprite-local coordinates. The limbs, gait, and
-/// foot baseline still come from the original walk and airborne frames.
-pub(super) fn coat(texture: &Texture2D, origin: Vec2, x: Vec2, y: Vec2, pose: Option<&RenderPose>) {
-    let (canvas, collar_origin, back, hem) = match pose {
-        Some(p) if !p.grounded && p.velocity.y < -30. => (
-            vec2(384., 258.),
-            vec2(41., 128.),
-            vec2(185., -65.),
-            vec2(63., 102.),
-        ),
-        Some(p) if !p.grounded => (
-            vec2(384., 174.),
-            vec2(39., 24.),
-            vec2(203., 5.),
-            vec2(54., 112.),
-        ),
-        _ => {
-            let walk = nelinka::animation::walk_pose(pose.map_or(0., |p| p.distance));
-            let column = (walk.crop[0] / walk.crop[2]) as usize;
-            let shift = [0., -4., -11., -10.][column];
-            (
-                vec2(384., 228.),
-                vec2(49. + shift, 61.),
-                vec2(196., -5.),
-                vec2(56., 125.),
-            )
-        }
-    };
+/// Register every jacket against the same shoulder transform as the painted body.
+pub(super) fn coat(
+    texture: &Texture2D,
+    origin: Vec2,
+    x: Vec2,
+    y: Vec2,
+    pose: &nelinka::animation::Pose,
+) {
+    let canvas = vec2(nelinka::animation::CELL_WIDTH as f32, 228.);
+    let collar_origin = pose.body_point(vec2(69., 68.));
+    let rotation = Vec2::from_angle(pose.root[2].to_radians());
+    let back = rotation.rotate(vec2(196., -18.));
+    let hem = rotation.rotate(vec2(56., 125.));
     let map = |p: Vec2| x * (p.x / canvas.x) + y * (p.y / canvas.y);
     draw_instance(
         texture,

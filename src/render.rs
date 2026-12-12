@@ -3,7 +3,7 @@ mod branch;
 mod lighting;
 mod season;
 use crate::platform::*;
-use nelinka::animation::walk_pose;
+use nelinka::animation;
 use nelinka::document::Material;
 use nelinka::{
     document::*,
@@ -75,7 +75,26 @@ pub struct Renderer {
     cached_occluders: Vec<nelinka::lighting::Occluder>,
     shadow_textures: Vec<lighting::LightTexture>,
 }
+pub(crate) fn bone_chain(points: &[Vec2], far: bool) {
+    let color = if far {
+        Color::new(1., 0.63, 0.12, 1.)
+    } else {
+        Color::new(0.15, 1., 1., 1.)
+    };
+    for (width, ink) in [(3.5, INK), (1.6, color)] {
+        for pair in points.windows(2) {
+            draw_line(pair[0].x, pair[0].y, pair[1].x, pair[1].y, width, ink);
+        }
+        for p in points {
+            draw_circle(p.x, p.y, width * 0.65, ink);
+        }
+    }
+}
 impl Renderer {
+    pub fn show_bones(&mut self, show: bool) {
+        self.object_art.show_bones = show;
+    }
+
     pub fn new() -> Self {
         FONT.get_or_init(|| {
             let font = load_ttf_font_from_bytes(include_bytes!("../assets/NotoSans-Regular.ttf"))
@@ -87,14 +106,9 @@ impl Renderer {
             font
         });
         let scenery = Scenery::new();
-        let actions = Texture2D::from_file_with_format(
-            include_bytes!("../assets/nelinka-actions.png"),
-            Some(ImageFormat::Png),
-        );
-        let walk = Texture2D::from_file_with_format(
-            include_bytes!("../assets/nelinka-walk-v3.png"),
-            Some(ImageFormat::Png),
-        );
+        let (ground, air) = nelinka::animation::paint::textures();
+        let actions = Texture2D::from_rgba8(air.width(), air.height(), &air);
+        let walk = Texture2D::from_rgba8(ground.width(), ground.height(), &ground);
         actions.set_filter(FilterMode::Linear);
         walk.set_filter(FilterMode::Linear);
         let object_art = crate::object_render::ObjectArt::new(scenery.terrain.clone());
@@ -758,29 +772,21 @@ impl Renderer {
         draw_text(label, p.x - 15. * z, p.y + 20. * z, 14. * z, color);
     }
     fn puppy(&self, feet: Vec2, view: View, game: Option<&RenderPose>, season: Season) -> Rect {
-        let pose = walk_pose(game.map_or(0., |g| g.distance));
-        let grounded = game.is_none_or(|g| g.grounded);
-        let (texture, crop, width, height) = if grounded {
-            (&self.walk, pose.crop, pose.size[0], pose.size[1])
-        } else {
-            let crop = if game.is_some_and(|g| g.velocity.y < -30.) {
-                [661., 168., 553., 372.]
-            } else {
-                [22., 779., 602., 272.]
-            };
-            (&self.actions, crop, crop[2] * 0.16, crop[3] * 0.16)
-        };
-        let angle = game.map_or(0., |g| g.ground_angle);
-        let tangent = vec2(angle.cos(), angle.sin());
-        let normal = vec2(-angle.sin(), angle.cos());
-        let facing = game.map_or(1., |g| g.facing);
-        let squash = game.map_or(0., |g| {
-            if g.landing_age < 0.22 {
-                (g.landing_age / 0.22 * std::f32::consts::PI).sin() * 0.20
-            } else {
-                0.
-            }
+        let pose = game.copied().unwrap_or(RenderPose {
+            feet,
+            grounded: true,
+            facing: 1.,
+            landing_age: 1.,
+            ..Default::default()
         });
+        let (_, sprite) = nelinka::drawing::sprites::puppy_instance(pose);
+        let texture = if pose.grounded {
+            &self.walk
+        } else {
+            &self.actions
+        };
+        let crop = sprite.region;
+        let rig = &animation::poses()[animation::pose_index(pose)];
         let p = view.screen(feet);
         draw_ellipse(
             p.x,
@@ -790,9 +796,10 @@ impl Renderer {
             0.,
             Color::new(0.1, 0.15, 0.1, 0.15),
         );
-        let ax = tangent * width * (1. + squash) * facing * view.zoom;
-        let ay = normal * height * (1. - squash) * view.zoom;
-        let origin = view.screen(feet) - ax * 0.5 - ay;
+        let ax = sprite.axis_x * view.zoom;
+        let ay = sprite.axis_y * view.zoom;
+        let origin = view.screen(sprite.origin);
+        let bend = ay.normalize() * sprite.bend * view.zoom;
         draw_instance(
             texture,
             Instance {
@@ -802,26 +809,42 @@ impl Renderer {
                 uv_origin: [crop[0] / texture.width(), crop[1] / texture.height()],
                 uv_x: [crop[2] / texture.width(), 0.],
                 uv_y: [0., crop[3] / texture.height()],
-                bend: [
-                    normal.x * squash * 8. * view.zoom,
-                    normal.y * squash * 8. * view.zoom,
-                    0.,
-                    0.,
-                ],
+                bend: [bend.x, bend.y, 0., 0.],
                 ..Default::default()
             },
             true,
         );
         let mut lo = origin;
         if let Some(art) = self.scenery.seasonal(season) {
-            season::coat(&art.coat, origin, ax, ay, game);
+            season::coat(&art.coat, origin, ax, ay, rig);
+        }
+        if self.object_art.show_bones {
+            let map = |v: Vec2| {
+                let uv = v / vec2(crop[2], crop[3]);
+                origin
+                    + ax * uv.x
+                    + ay * uv.y
+                    + bend * (std::f32::consts::PI * uv.x).sin() * (1. - uv.y)
+            };
+            for (i, leg) in rig.legs.iter().enumerate().rev() {
+                let [a, b, c, d] = leg.joints.map(Vec2::from_array);
+                let tip = d + Vec2::from_angle(leg.toe.to_radians()) * 22.;
+                bone_chain(&[a, b, c, d, tip].map(map), i >= 2);
+            }
+            bone_chain(
+                &[animation::RUN_PIVOT, vec2(132., 139.)].map(|p| map(rig.body_point(p))),
+                false,
+            );
+            let ear = vec2(297., 58.);
+            let end = ear + Vec2::from_angle(rig.ear.to_radians()).rotate(vec2(-13., 56.));
+            bone_chain(&[ear, end].map(|p| map(rig.body_point(p))), false);
         }
         let mut hi = origin;
         for p in [origin + ax, origin + ay, origin + ax + ay] {
             lo = lo.min(p);
             hi = hi.max(p);
         }
-        let bend = Vec2::splat(squash * 8. * view.zoom);
+        let bend = bend.abs();
         lo -= bend;
         hi += bend;
         Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)

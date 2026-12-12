@@ -24,6 +24,14 @@
 - `nelinka-walk-v3.png` revises the hind-leg stride using `nelinka-walk-v2.png`
   as the edit target. Generated with the built-in imagegen tool on 2026-10-13;
   original RGBA preserved. `WALK-V3-PROVENANCE.txt` retains the complete prompt.
+- `nelinka-parts.png` contains the torso and ear from the second classic
+  `nelinka-walk.png` pose and leg texture samples from `nelinka-walk-v3.png`.
+  The painted cutouts are also packed into the Neli Blender files. The Rust
+  painter builds the walk, run and airborne poses from these parts.
+  `nelinka-walk-v4.png` is the offline ground pose review sheet.
+  `nelinka-menu.png` is a thumbnail from `nelinka-actions.png`.
+- `duckling-parts.png` and `hedgehog-parts.png` are cutouts from the
+  respective meadow walk sheets below. All sources and provenance are retained.
 - `meadow-atlas.json` records source pixel regions for the painted assets.
   The scenery code places these textures on authored surfaces; it adds no
   collision geometry.

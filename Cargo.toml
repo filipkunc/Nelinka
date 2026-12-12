@@ -18,11 +18,12 @@ winit = { version = "=0.30.13", optional = true }
 pollster = { version = "=0.4.0", optional = true }
 bytemuck = { version = "=1.25.2", features = ["derive"], optional = true }
 image = { version = "=0.24.9", default-features = false, features = ["png"], optional = true }
+tiny-skia = { optional = true, version = "=0.11.4", default-features = false, features = ["std"] }
 
 [features]
 default = ["desktop"]
-desktop = ["dep:eframe", "dep:fontdue", "dep:wgpu", "dep:bytemuck", "dep:image", "dep:pollster", "dep:rodio", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:js-sys"]
-wgpu-preview = ["dep:wgpu", "dep:winit", "dep:pollster", "dep:bytemuck", "dep:image"]
+desktop = ["dep:tiny-skia", "dep:eframe", "dep:fontdue", "dep:wgpu", "dep:bytemuck", "dep:image", "dep:pollster", "dep:rodio", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:js-sys"]
+wgpu-preview = ["dep:tiny-skia", "dep:wgpu", "dep:winit", "dep:pollster", "dep:bytemuck", "dep:image"]
 
 [[bin]]
 name = "nelinka"
@@ -46,3 +47,12 @@ wasm-bindgen = { version = "=0.2.129", optional = true }
 wasm-bindgen-futures = { version = "=0.4.79", optional = true }
 js-sys = { version = "=0.3.106", optional = true }
 web-sys = { version = "=0.3.106", features = ["Window", "Document", "HtmlCanvasElement", "Storage", "AudioContext", "AudioScheduledSourceNode", "AudioBuffer", "AudioBufferSourceNode", "AudioDestinationNode", "GainNode", "AudioParam"], optional = true }
+
+
+[[example]]
+name = "walk_cycle"
+required-features = ["desktop"]
+
+# Keep the one-time sprite assembly fast in the native debug editor.
+[profile.dev.package.tiny-skia]
+opt-level = 2

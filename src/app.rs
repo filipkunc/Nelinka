@@ -379,7 +379,7 @@ impl App {
             .to_string(),
         );
     }
-    pub fn frame(&mut self, root: &mut eframe::egui::Ui) {
+    pub fn frame(&mut self, root: &mut eframe::egui::Ui, bones: bool) {
         #[cfg(not(target_arch = "wasm32"))]
         self.workspace_shortcuts();
         if !self.ui.keyboard && is_key_pressed(KeyCode::Tab) {
@@ -441,9 +441,14 @@ impl App {
             } else {
                 Input {
                     bark: is_key_down(KeyCode::E),
-                    direction: (is_key_down(KeyCode::Right) || is_key_down(KeyCode::D)) as u8
+                    direction: ((is_key_down(KeyCode::Right) || is_key_down(KeyCode::D)) as u8
                         as f32
-                        - (is_key_down(KeyCode::Left) || is_key_down(KeyCode::A)) as u8 as f32,
+                        - (is_key_down(KeyCode::Left) || is_key_down(KeyCode::A)) as u8 as f32)
+                        * if is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift) {
+                            nelinka::animation::WALK_PACE
+                        } else {
+                            1.
+                        },
                     jump: is_key_down(KeyCode::Space)
                         || is_key_down(KeyCode::Up)
                         || is_key_down(KeyCode::W),
@@ -559,6 +564,8 @@ impl App {
         let level = preview
             .as_ref()
             .unwrap_or_else(|| self.game.as_ref().map_or(&self.editor.level, |g| &g.level));
+        // Keep diagnostics out of cached palette thumbnails.
+        self.renderer.show_bones(bones);
         self.renderer.scene(
             level,
             view,
@@ -576,6 +583,7 @@ impl App {
         if self.game.is_none() && self.ui.palette_drag.is_none() {
             self.ghost(view, mouse);
         }
+        self.renderer.show_bones(false);
         self.last_mouse = mouse;
     }
     fn pointer(&mut self, mouse: Vec2) {

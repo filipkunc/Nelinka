@@ -164,7 +164,7 @@ fn footsteps_follow_the_supporting_surface_and_shared_stride() {
         }
         assert_eq!(
             steps,
-            (g.distance / (nelinka::animation::WALK_STRIDE / 4.)).floor() as usize
+            (g.distance / nelinka::animation::STEP_SPACING).floor() as usize
         );
         assert!(steps > 0);
         // Coast to a stop before checking silence.

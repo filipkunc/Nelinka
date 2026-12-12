@@ -44,13 +44,14 @@ pub struct Artwork {
 }
 impl Artwork {
     pub fn load() -> Result<Self, image::ImageError> {
+        let (walk, actions) = nelinka::animation::paint::textures();
         let decode = |bytes: &[u8]| image::load_from_memory(bytes).map(|i| i.to_rgba8());
         Ok(Self {
             images: [
                 decode(include_bytes!("../../assets/meadow-terrain.png"))?,
                 decode(include_bytes!("../../assets/meadow-plants.png"))?,
-                decode(include_bytes!("../../assets/nelinka-walk-v3.png"))?,
-                decode(include_bytes!("../../assets/nelinka-actions.png"))?,
+                walk,
+                actions,
                 decode(include_bytes!("../../assets/meadow-treat.png"))?,
                 decode(include_bytes!("../../assets/meadow-home.png"))?,
                 decode(include_bytes!("../../assets/meadow-background.png"))?,

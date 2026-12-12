@@ -259,6 +259,10 @@ impl Player {
         if action == 6 && self.mode == "paused" {
             performance.toggle();
         }
+        if action == 7 && self.mode == "paused" {
+            performance.bones = !performance.bones;
+        }
+        self.renderer.show_bones(performance.bones);
         self.action(action);
         if !enabled() && is_key_pressed(KeyCode::Escape) {
             self.action(if self.mode == "playing" {
@@ -271,10 +275,18 @@ impl Player {
         }
         if self.mode == "playing" {
             let input = Input {
-                direction: (bits & 2 != 0 || key_down(KeyCode::Right) || key_down(KeyCode::D)) as u8
-                    as f32
+                direction: ((bits & 2 != 0 || key_down(KeyCode::Right) || key_down(KeyCode::D))
+                    as u8 as f32
                     - (bits & 1 != 0 || key_down(KeyCode::Left) || key_down(KeyCode::A)) as u8
-                        as f32,
+                        as f32)
+                    * if bits & 128 != 0
+                        || key_down(KeyCode::LeftShift)
+                        || key_down(KeyCode::RightShift)
+                    {
+                        nelinka::animation::WALK_PACE
+                    } else {
+                        1.
+                    },
                 jump: bits & 4 != 0
                     || key_down(KeyCode::Space)
                     || key_down(KeyCode::Up)
@@ -331,10 +343,10 @@ impl Player {
         if !enabled() {
             self.native_ui(performance);
         }
-        self.publish(performance.is_open());
+        self.publish(performance);
     }
-    fn publish(&mut self, performance_open: bool) {
-        let json = serde_json::json!({"performanceOpen": performance_open, "mode": self.mode, "index": self.index, "campaignName": self.custom.as_ref().map(|c| &c.name), "chapters": self.chapters, "progress": self.progress, "rescued": self.game.rescued().0, "ducks": self.game.rescued().1, "treats": self.game.collected.iter().filter(|v| **v).count(), "totalTreats": self.game.collected.len(), "key": self.game.has_key(), "barking": self.game.bark > 0.}).to_string();
+    fn publish(&mut self, performance: &crate::performance::Performance) {
+        let json = serde_json::json!({"performanceOpen": performance.is_open(),"bones":performance.bones, "mode": self.mode, "index": self.index, "campaignName": self.custom.as_ref().map(|c| &c.name), "chapters": self.chapters, "progress": self.progress, "rescued": self.game.rescued().0, "ducks": self.game.rescued().1, "treats": self.game.collected.iter().filter(|v| **v).count(), "totalTreats": self.game.collected.len(), "key": self.game.has_key(), "barking": self.game.bark > 0.}).to_string();
         if json == self.published {
             return;
         }
@@ -427,6 +439,15 @@ impl Player {
             )
         {
             performance.toggle();
+        }
+        if self.mode == "paused"
+            && button(
+                tr("Zobrazit kosti (F8)", "Show bones (F8)"),
+                Rect::new(420., 325., 300., 44.),
+                performance.bones,
+            )
+        {
+            performance.bones = !performance.bones;
         }
         label(
             tr(

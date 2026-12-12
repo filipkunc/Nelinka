@@ -38,7 +38,9 @@ fn view(time: f32) -> View {
     }
 }
 fn sizes() -> [Vec2; Texture::COUNT] {
-    [vec2(1536., 1024.); Texture::COUNT]
+    let mut sizes = [vec2(1536., 1024.); Texture::COUNT];
+    sizes[Texture::Walk as usize] = vec2(nelinka::animation::CELL_WIDTH as f32 * 4., 2048.);
+    sizes
 }
 
 #[test]
@@ -56,10 +58,10 @@ fn puppy_keeps_feet_registration_when_flipped_sloped_and_squashed() {
             let (texture, instance) = puppy_instance(pose);
             assert_eq!(texture, Texture::Walk);
             assert!(instance.position(vec2(0.5, 1.)).distance(pose.feet) < 0.001);
-            assert!((instance.axis_x.length() - 96. * 1.2).abs() < 0.001);
+            assert!((instance.axis_x.length() - 114. * 1.2).abs() < 0.001);
             assert!((instance.axis_y.length() - 57. * 0.8).abs() < 0.001);
             assert!((instance.bend - 1.6).abs() < 0.001);
-            assert_eq!(instance.region, [0., 200., 384., 228.]);
+            assert_eq!(instance.region, [0., 0., 456., 228.]);
         }
     }
     let (texture, up) = puppy_instance(RenderPose {
@@ -75,8 +77,8 @@ fn puppy_keeps_feet_registration_when_flipped_sloped_and_squashed() {
         ..Default::default()
     });
     assert_eq!(texture, Texture::Actions);
-    assert_eq!(up.region, [661., 168., 553., 372.]);
-    assert_eq!(down.region, [22., 779., 602., 272.]);
+    assert_eq!(up.region, [0., 0., 456., 228.]);
+    assert_eq!(down.region, [456., 0., 456., 228.]);
     assert_eq!(up.bend, 0.);
 }
 
@@ -159,4 +161,117 @@ fn playback_matches_fixed_step_simulation_and_freezes_without_time_debt() {
 fn unported_objects_cannot_become_invisible_playtest_hazards() {
     let level = nelinka::campaign::level(0).unwrap();
     assert!(Playback::new(&level, 720.).is_err());
+}
+
+#[test]
+#[cfg(feature = "desktop")]
+fn walk_atlas_has_eight_distinct_fore_and_hind_poses_on_one_baseline() {
+    use nelinka::animation::{WALK_FRAMES, WALK_STRIDE, walk_pose};
+    let atlas = image::load_from_memory(include_bytes!("../assets/nelinka-walk-v4.png"))
+        .unwrap()
+        .into_rgba8();
+    let mut tracks = [
+        std::collections::HashSet::new(),
+        std::collections::HashSet::new(),
+    ];
+    for frame in 0..WALK_FRAMES {
+        let pose = walk_pose(frame as f32 * WALK_STRIDE / WALK_FRAMES as f32);
+        assert_eq!(pose.frame, frame);
+        let [x, y, w, h] = pose.crop.map(|n| n as u32);
+        for (track, start) in tracks.iter_mut().zip([0, w / 2]) {
+            // Compare only the last 40 pixels of paw silhouettes, ignoring
+            // colour and body motion. At least one paw in each pair is down.
+            let feet =
+                image::imageops::crop_imm(&atlas, x + start, y + h - 40, w / 2, 40).to_image();
+            let mask: Vec<_> = feet.pixels().map(|p| p[3] > 128).collect();
+            let bottom = mask.iter().rposition(|&a| a).unwrap() / (w / 2) as usize;
+            assert_eq!(bottom, 36, "planted paws should reach row 224 in the cell");
+            assert!(
+                track.insert(mask),
+                "repeated paw silhouette in frame {frame}"
+            );
+        }
+    }
+}
+
+#[test]
+#[cfg(feature = "desktop")]
+fn rigged_bound_has_one_flight_phase_and_returns_to_contact() {
+    use nelinka::animation::{RUN_FRAMES, RUN_STRIDE, ground_pose};
+    let atlas = image::load_from_memory(include_bytes!("../assets/nelinka-walk-v4.png"))
+        .unwrap()
+        .into_rgba8();
+    for frame in 0..RUN_FRAMES {
+        let distance = frame as f32 * RUN_STRIDE / RUN_FRAMES as f32;
+        let run = ground_pose(distance, 285.);
+        assert_eq!(run.crop, ground_pose(distance, -285.).crop);
+        assert_eq!(run.frame, frame);
+        assert_ne!(run.crop, ground_pose(distance, 71.25).crop);
+        let [x, y, w, _] = run.crop.map(|n| n as u32);
+        let bottom = (0..228)
+            .rev()
+            .find(|row| (x..x + w).any(|px| atlas.get_pixel(px, y + row)[3] > 128))
+            .unwrap();
+        let contact = bottom >= 221;
+        assert_eq!(contact, !(7..18).contains(&frame), "frame {frame}");
+        assert!(bottom <= 224, "paw below the floor at frame {frame}");
+        // In the landing poses the hind feet are left of x=200. Check
+        // the painted soles, including the far paw, before weight shifts.
+        let planted = |left, right| {
+            (left..right)
+                .any(|px: u32| (221..225).any(|row| atlas.get_pixel(x + px, y + row)[3] > 128))
+        };
+        match frame + 1 {
+            19..=22 => {
+                assert!(planted(200, w), "missing front support");
+                assert!(!planted(0, 200), "hind paws landed too early");
+                if frame + 1 == 21 {
+                    assert!(
+                        planted(230, 250) && planted(263, 283),
+                        "both front paws should bear weight"
+                    );
+                }
+            }
+            23 => assert!(planted(0, 200), "missing hind landing"),
+            _ => {}
+        }
+        if frame == 10 {
+            assert!(bottom < 190, "the paired push should lift all four paws");
+        }
+        let next = ground_pose(distance + RUN_STRIDE, 285.);
+        assert_eq!(run.crop, next.crop);
+    }
+}
+
+#[test]
+#[cfg(feature = "desktop")]
+fn shipped_bones_rebuild_the_review_sheet_and_two_air_poses() {
+    use nelinka::animation::{CELL_WIDTH, RUN_PIVOT, paint, poses};
+    let (ground, air) = paint::textures();
+    let review = image::load_from_memory(include_bytes!("../assets/nelinka-walk-v4.png"))
+        .unwrap()
+        .into_rgba8();
+    assert!(
+        ground == review,
+        "Regenerate the review sheet and parts together"
+    );
+    assert_eq!(air.dimensions(), (CELL_WIDTH * 2, 228));
+    assert!(
+        image::imageops::crop_imm(&air, 0, 0, CELL_WIDTH, 228).to_image()
+            != image::imageops::crop_imm(&air, CELL_WIDTH, 0, CELL_WIDTH, 228).to_image()
+    );
+    for pose in poses() {
+        for (i, leg) in pose.legs.iter().enumerate() {
+            let root = if i % 2 == 0 {
+                vec2(132., 139.)
+            } else {
+                RUN_PIVOT
+            };
+            assert!(
+                pose.body_point(root)
+                    .distance(Vec2::from_array(leg.joints[0]))
+                    < 0.001
+            );
+        }
+    }
 }

@@ -108,3 +108,48 @@ fn creature_frames_use_fixed_scale_and_registered_feet_inside_each_png() {
         }
     }
 }
+
+#[test]
+fn blender_layers_fit_shared_skins_and_follow_the_same_flip_and_slope() {
+    use nelinka::creature_animation::Clip;
+    let atlas: CreatureAtlas =
+        serde_json::from_str(include_str!("../assets/meadow-creature-walks.json")).unwrap();
+    for (sheet, json, counts) in [
+        (
+            atlas.duckling,
+            include_str!("../src/animation/duckling.json"),
+            [3; 8],
+        ),
+        (
+            atlas.hedgehog,
+            include_str!("../src/animation/hedgehog.json"),
+            [5, 5, 5, 5, 5, 5, 1, 1],
+        ),
+    ] {
+        let clip: Clip = serde_json::from_str(json).unwrap();
+        for (frame, layers) in clip.iter().enumerate() {
+            assert_eq!(layers.len(), counts[frame]);
+            for layer in layers {
+                let [x, y, w, h] = layer.crop;
+                assert!(x >= 0. && y >= 0. && w > 0. && h > 0. && x + w <= 384. && y + h <= 840.);
+                assert!((layer.axis.length() - 1.).abs() < 1e-5);
+                for joint in layer.joints {
+                    let v = vec2(layer.axis.x, -layer.axis.y).rotate(joint - layer.origin);
+                    assert!(v.min_element() >= 0. && v.x <= w && v.y <= h);
+                }
+            }
+            let mut pose = hedgehog_pose(0., true, false, 1., 0.);
+            pose.frame = frame;
+            let anchor = glam::Vec2::from_array(sheet.frames[frame].anchor);
+            let p = anchor + vec2(23., -2.);
+            let right = pose.map(p, &sheet, 0.);
+            pose.flip = true;
+            assert_eq!(pose.map(anchor, &sheet, 0.3), glam::Vec2::ZERO);
+            assert!(
+                pose.map(p, &sheet, 0.3)
+                    .distance(glam::Vec2::from_angle(0.3).rotate(vec2(-right.x, right.y)))
+                    < 1e-5
+            );
+        }
+    }
+}

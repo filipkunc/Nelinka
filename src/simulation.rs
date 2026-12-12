@@ -618,7 +618,7 @@ impl Game {
             self.landing_age = 0.;
         }
         if previously_grounded && self.grounded && !jumped {
-            let stride = crate::animation::WALK_STRIDE / 4.;
+            let stride = crate::animation::STEP_SPACING;
             let previous_step = (self.distance / stride) as u32;
             self.distance += (self.position.x - old_position.x).abs();
             let step = (self.distance / stride) as u32;
