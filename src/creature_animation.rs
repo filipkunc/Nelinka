@@ -113,3 +113,65 @@ impl CreaturePose {
             .rotate(self.offset + (point - anchor) * flip * self.stretch * sheet.scale)
     }
 }
+
+/// A weighted atlas mesh, in world units relative to bottom center.
+/// Facing mirrors the paint only. The bend stays in the slope's local axes.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct MeshPose {
+    pub sprite: usize,
+    pub size: Vec2,
+    pub bend: Vec2,
+    pub joint: Vec2,
+}
+
+impl MeshPose {
+    fn oscillate(self, positive: Self, negative: Self, wave: f32) -> Self {
+        let target = if wave < 0. { negative } else { positive };
+        let t = wave.abs();
+        Self {
+            size: self.size.lerp(target.size, t),
+            bend: self.bend.lerp(target.bend, t),
+            joint: self.joint.lerp(target.joint, t),
+            ..self
+        }
+    }
+
+    pub fn joints(self) -> [Vec2; 3] {
+        [Vec2::ZERO, self.joint, self.bend - Vec2::Y * self.size.y]
+    }
+
+    /// Same weight as the vertex shader, for attachments such as closed lids.
+    pub fn map(self, uv: Vec2, flip: bool) -> Vec2 {
+        let u = if flip { 1. - uv.x } else { uv.x };
+        let weight = (u * std::f32::consts::PI).sin() * (1. - uv.y);
+        vec2(u - 0.5, uv.y - 1.) * self.size + self.bend * weight
+    }
+}
+
+pub fn bee_pose(time: f32, sleeping: bool) -> MeshPose {
+    static CLIP: std::sync::OnceLock<[MeshPose; 4]> = std::sync::OnceLock::new();
+    let &[flight, down, up, sleep] = CLIP.get_or_init(|| {
+        serde_json::from_str(include_str!("animation/bee.json")).expect("Bee poses")
+    });
+    if sleeping {
+        sleep
+    } else {
+        flight.oscillate(down, up, (time * 36.).sin())
+    }
+}
+
+pub fn frog_pose(phase: u8, sleeping: bool, wind: f32) -> MeshPose {
+    static CLIP: std::sync::OnceLock<[MeshPose; 6]> = std::sync::OnceLock::new();
+    let &[rest, crouch, hop, sleep, exhale, inhale] = CLIP.get_or_init(|| {
+        serde_json::from_str(include_str!("animation/frog.json")).expect("Frog poses")
+    });
+    if sleeping {
+        sleep.oscillate(exhale, inhale, wind)
+    } else {
+        match phase {
+            1 => crouch,
+            2 => hop,
+            _ => rest,
+        }
+    }
+}

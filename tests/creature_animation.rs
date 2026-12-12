@@ -153,3 +153,50 @@ fn blender_layers_fit_shared_skins_and_follow_the_same_flip_and_slope() {
         }
     }
 }
+
+#[test]
+fn bee_rig_keeps_flight_registration_and_continuous_flutter() {
+    use nelinka::creature_animation::bee_pose;
+    for tick in 0..=120 {
+        let time = tick as f32 / 120.;
+        let pose = bee_pose(time, false);
+        assert_eq!(pose.sprite, 2);
+        assert!(pose.size.distance(vec2(59., 61.)) < 1e-5);
+        let sway = (time * 36.).sin() * 4.;
+        assert!(pose.bend.distance(vec2(0.3 * sway, sway)) < 1e-5);
+        assert_eq!(pose.joints()[0], Vec2::ZERO);
+        assert_eq!(pose.joints()[2], pose.map(vec2(0.5, 0.), false));
+        let sleep = bee_pose(time, true);
+        assert_eq!(sleep.sprite, 3);
+        assert_eq!(sleep.size, vec2(62., 41.));
+        assert_eq!(sleep.bend, Vec2::ZERO);
+    }
+}
+
+#[test]
+fn frog_rig_keeps_feet_planted_and_sleep_overrides_each_phase() {
+    use nelinka::creature_animation::frog_pose;
+    for (phase, sprite, size) in [
+        (0, 0, vec2(53., 45.)),
+        (1, 0, vec2(53., 33.)),
+        (2, 1, vec2(70., 43.)),
+    ] {
+        let pose = frog_pose(phase, false, 1.);
+        assert_eq!(pose.sprite, sprite);
+        assert_eq!(pose.size, size);
+        assert_eq!(pose.bend, Vec2::ZERO);
+        for wind in [-1., -0.25, 0., 0.75, 1.] {
+            let sleep = frog_pose(phase, true, wind);
+            assert_eq!(sleep.sprite, 0);
+            assert_eq!(sleep.size, vec2(53., 45.));
+            for flip in [false, true] {
+                assert_eq!(sleep.map(vec2(0.5, 1.), flip), Vec2::ZERO);
+                let eye = vec2(191. / 261., 47. / 228.);
+                let u = if flip { 1. - eye.x } else { eye.x };
+                let sway = (u * std::f32::consts::PI).sin() * (1. - eye.y) * wind * 0.4;
+                let expected = vec2((u - 0.5) * 53. + 0.3 * sway, (eye.y - 1.) * 45. + sway);
+                assert!(sleep.map(eye, flip).distance(expected) < 1e-5);
+            }
+        }
+    }
+}

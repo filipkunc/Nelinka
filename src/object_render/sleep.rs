@@ -4,34 +4,23 @@ use super::*;
 impl ObjectArt {
     pub(super) fn closed_eye(
         &self,
-        index: usize,
-        rect: Rect,
+        pose: nelinka::creature_animation::MeshPose,
+        feet: Vec2,
         view: View,
         flip: bool,
-        sway: f32,
         angle: f32,
     ) {
         // Source-pixel eye bounds and a small nearby patch of the creature's
         // skin/fur. Sampling that paint keeps the lid's texture in the same style.
-        let (eye, radius, skin) = match index {
+        let (eye, radius, skin) = match pose.sprite {
             0 => (vec2(230., 160.), vec2(25., 31.), vec2(268., 175.)),
             3 => (vec2(1166., 238.), vec2(18., 24.), vec2(1131., 231.)),
             _ => return,
         };
-        let [sx, sy, sw, sh] = self.atlas.sprites[index];
+        let [sx, sy, sw, sh] = self.atlas.sprites[pose.sprite];
         let screen = |source: Vec2| {
-            let u = (source.x - sx) / sw;
-            let u = if flip { 1. - u } else { u };
-            let v = (source.y - sy) / sh;
-            let offset = (u * std::f32::consts::PI).sin() * (1. - v) * sway;
-            let local = vec2(
-                (u - 0.5) * rect.w + offset * 0.3,
-                (v - 1.) * rect.h + offset,
-            );
-            let tangent = vec2(angle.cos(), angle.sin());
-            view.screen(
-                vec2(rect.center().x, rect.bottom()) + tangent * local.x + tangent.perp() * local.y,
-            )
+            let uv = (source - vec2(sx, sy)) / vec2(sw, sh);
+            view.screen(feet + Vec2::from_angle(angle).rotate(pose.map(uv, flip)))
         };
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
@@ -71,7 +60,7 @@ impl ObjectArt {
                     a.y,
                     p.x,
                     p.y,
-                    5. * rect.w / sw * view.zoom,
+                    5. * pose.size.x / sw * view.zoom,
                     Color::from_hex(0x382a18),
                 );
             }

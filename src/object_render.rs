@@ -6,7 +6,8 @@ use crate::platform::*;
 use crate::render::{View, label};
 use nelinka::{
     creature_animation::{
-        Clip, CreatureAtlas, CreaturePose, CreatureSheet, duckling_pose, hedgehog_pose,
+        Clip, CreatureAtlas, CreaturePose, CreatureSheet, bee_pose, duckling_pose, frog_pose,
+        hedgehog_pose,
     },
     document::Season,
     objects::{Object, ObjectKind, ObjectState},
@@ -215,7 +216,14 @@ impl ObjectArt {
     }
     /// A small mesh lets wings, pennants and leaves move without changing collision.
     fn sprite(&self, index: usize, rect: Rect, view: View, flip: bool, sway: f32) {
-        Self::sprite_on_slope(self.atlas_region(index), rect, view, flip, sway, 0.);
+        Self::sprite_on_slope(
+            self.atlas_region(index),
+            rect,
+            view,
+            flip,
+            vec2(0.3, 1.) * sway,
+            0.,
+        );
     }
     fn atlas_region(&self, index: usize) -> (&Texture2D, [f32; 4]) {
         (&self.painted, self.atlas.sprites[index])
@@ -225,7 +233,7 @@ impl ObjectArt {
         rect: Rect,
         view: View,
         flip: bool,
-        sway: f32,
+        bend: Vec2,
         angle: f32,
     ) {
         let tangent = vec2(angle.cos(), angle.sin());
@@ -234,7 +242,7 @@ impl ObjectArt {
         let ax = tangent * rect.w * view.zoom;
         let ay = normal * rect.h * view.zoom;
         let origin = view.screen(feet) - ax * 0.5 - ay;
-        let bend = (tangent * 0.3 + normal) * sway * view.zoom;
+        let bend = tangent.rotate(bend) * view.zoom;
         draw_instance(
             texture,
             Instance {
@@ -427,68 +435,35 @@ impl ObjectArt {
                     ));
                 }
             }
-            Frog => {
-                let hopping = state.is_some_and(|s| s.phase == 2 && !sleeping);
-                let crouch = state.is_some_and(|s| s.phase == 1 && !sleeping);
-                let size = if hopping {
-                    vec2(70., 43.)
-                } else {
-                    vec2(53., if crouch { 33. } else { 45. })
-                };
-                let frame = usize::from(hopping);
-                if let Some(out) = shadows {
-                    out.push(lighting::painted(frame, pos, size, flip, ground_angle));
-                }
-                Self::sprite_on_slope(
-                    self.atlas_region(frame),
-                    Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
-                    view,
-                    flip,
-                    if sleeping { wind * 0.4 } else { 0. },
-                    ground_angle,
-                );
-                if sleeping {
-                    self.closed_eye(
-                        0,
-                        Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
-                        view,
-                        flip,
-                        wind * 0.4,
+            Frog | Bee => {
+                let (pose, angle) = if o.kind == Frog {
+                    (
+                        frog_pose(state.map_or(0, |s| s.phase), sleeping, wind),
                         ground_angle,
-                    );
-                }
-            }
-            Bee => {
-                // Preserve body registration; flutter the wing mesh rather than
-                // alternate differently cropped silhouettes every frame.
-                let size = if sleeping {
-                    vec2(62., 41.)
+                    )
                 } else {
-                    vec2(59., 61.)
+                    (bee_pose(time, sleeping), 0.)
                 };
-                let frame = if sleeping { 3 } else { 2 };
                 if let Some(out) = shadows {
-                    out.push(lighting::painted(frame, pos, size, flip, 0.));
+                    out.push(lighting::painted(pose.sprite, pos, pose.size, flip, angle));
                 }
-                self.sprite(
-                    frame,
+                let size = pose.size;
+                Self::sprite_on_slope(
+                    self.atlas_region(pose.sprite),
                     Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
                     view,
                     flip,
-                    if sleeping {
-                        0.
-                    } else {
-                        (time * 36.).sin() * 4.
-                    },
+                    pose.bend,
+                    angle,
                 );
                 if sleeping {
-                    self.closed_eye(
-                        3,
-                        Rect::new(pos.x - size.x * 0.5, pos.y - size.y, size.x, size.y),
-                        view,
-                        flip,
-                        0.,
-                        0.,
+                    self.closed_eye(pose, pos, view, flip, angle);
+                }
+                if self.show_bones {
+                    let axis = Vec2::from_angle(angle);
+                    crate::render::bone_chain(
+                        &pose.joints().map(|p| view.screen(pos + axis.rotate(p))),
+                        false,
                     );
                 }
             }
@@ -616,7 +591,7 @@ impl ObjectArt {
                         rect,
                         view,
                         winter_texture.is_some() && o.flip_x,
-                        if leaf { wind * 0.65 } else { wobble * 0.6 },
+                        vec2(0.3, 1.) * if leaf { wind * 0.65 } else { wobble * 0.6 },
                         0.,
                     );
                     if o.kind == SinkingStone

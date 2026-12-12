@@ -1,4 +1,4 @@
-//! Export five Blender clips, shared cutouts and offline review sheets.
+//! Export seven Blender clips, shared cutouts and offline review sheets.
 use nelinka::animation::{CELL_WIDTH, POSES, Pose, paint};
 use tiny_skia::*;
 const WIDTH: usize = CELL_WIDTH as usize;
@@ -62,9 +62,14 @@ fn main() {
         return shadows::bake(&ground, &air);
     }
     creatures::cutouts();
-    for animal in ["Hedgehog", "Duckling"] {
-        let clip = sample_blender("creatures", animal, "creatures");
-        assert_eq!(clip.len(), 8);
+    for (animal, script, count) in [
+        ("Hedgehog", "creatures", 8),
+        ("Duckling", "creatures", 8),
+        ("Bee", "bent", 4),
+        ("Frog", "bent", 6),
+    ] {
+        let clip = sample_blender("creatures", animal, script);
+        assert_eq!(clip.len(), count);
         std::fs::write(
             format!("src/animation/{}.json", animal.to_lowercase()),
             serde_json::to_string(&clip).unwrap(),

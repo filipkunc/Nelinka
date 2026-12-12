@@ -353,8 +353,8 @@ or runtime dependency on the website checkout is needed.
 Object positions use the top-center of platforms/gates/water, the feet of
 enemies/checkpoints/signs, and the center of pickups/flower bells. Patrol ranges
 and travel paths appear when selected. The new object atlas uses painted bark, moss, leaf veins and warm textured animal
-artwork, with mesh animation for bee wings, leaves and pennants. The
-hedgehog and duckling use Blender bones to move painted cutouts. The original
+artwork. [Blender rigs](art/nelinka/README.md) animate weighted meshes for
+bees and frogs and rigid cutouts for hedgehogs and ducklings. The original
 source files and puppy art are retained unchanged.
 `assets/MEADOW-OBJECTS-V2-PROVENANCE.txt` records the new atlas prompt and references.
 

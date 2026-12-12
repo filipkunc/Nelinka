@@ -1,7 +1,9 @@
 # Editing the Blender animations
 
-Open the relevant file in Blender 5.0.1. All five rigs use the XY plane,
-100 source pixels per Blender unit, and a top view (Numpad 7).
+Open the relevant file in Blender 5.0.1. All seven rigs use the XY plane
+and a top view (Numpad 7). Neli, the hedgehog and the duckling use 100
+source pixels per Blender unit. The bee and frog use 100 world units per
+Blender unit.
 
 | File | Frames | Playback |
 | --- | --- | --- |
@@ -10,6 +12,25 @@ Open the relevant file in Blender 5.0.1. All five rigs use the XY plane,
 | `Air.blend` | 1, 2 | Rising below −30 vertical velocity, then falling |
 | `../creatures/Duckling.blend` | 1–6, 7, 8 | Waddle, rest, blink |
 | `../creatures/Hedgehog.blend` | 1–6, 7–8 | Walk, curled sleeping poses |
+| `../creatures/Bee.blend` | 1–3, 4 | Flight center, down, up, sleep |
+| `../creatures/Frog.blend` | 1–3, 4–6 | Rest, crouch, hop, sleep center, exhale, inhale |
+
+## Bee and frog
+
+In Pose Mode, scale **Body** along X or Y around the bottom center.
+Move **Wings** or **Breath** in XY to bend the weighted mesh. Key the
+change at the marked frame. Keep the rest bones, mesh weights, sprite
+properties and visibility keys intact. Both files pack the meadow atlas
+for preview. The game samples the same crops from the original atlas.
+
+The frames are control poses. Rust blends from center toward either extreme
+using the flight or breathing sine wave. Gameplay selects the frog phase
+and sleep state. The exporter checks each evaluated vertex against the
+shader deformation. Run `cargo run --locked --example walk_cycle` and
+`cargo test --locked --test creature_animation` after editing. Commit the
+Blender file and corresponding JSON in `src/animation/` together.
+
+## Duckling and hedgehog
 
 For the duckling and hedgehog, pose the body and feet independently.
 The image empties follow the bones. Their visibility keys select the
